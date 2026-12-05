@@ -212,9 +212,6 @@ export function QuestionPager({ questions, labelFor, onSubmit, onAnswered, onFin
               >
                 <QuestionCard
                   question={question}
-                  sectionLabel=""
-                  questionNo={index + 1}
-                  total={count}
                   label={labelFor(question, index, count)}
                   isLast={remainingCount(queue) === 0}
                   initialResult={remembered?.result}

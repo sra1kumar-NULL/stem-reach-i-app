@@ -56,9 +56,8 @@ export function PreviewPanel({ form, sectionName }: Props) {
         <QuestionCard
           key={key}
           question={question}
-          sectionLabel={sectionName || 'Preview'}
-          questionNo={1}
-          total={1}
+          label={`${sectionName || 'Preview'} · Question 1 of 1`}
+          isLast
           onSubmit={onSubmit}
           onAnswered={noop}
           onAdvance={again}

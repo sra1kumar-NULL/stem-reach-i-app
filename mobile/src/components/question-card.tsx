@@ -17,32 +17,22 @@ export type AnswerResult = Pick<SubmissionResponse, 'is_correct' | 'correct_opti
 
 interface Props {
   question: QuestionDto;
-  sectionLabel: string;
-  /** Position shown on the card, consistent with the feed header counter (answered + 1). */
-  questionNo: number;
-  total: number;
-  /** Overrides "Question {questionNo} of {total}" (e.g. "Extra practice"). */
-  positionLabel?: string;
-  /** Replaces the "{sectionLabel} · Question n of total" meta line when given. */
-  label?: string;
+  /** Meta line next to the type badge, e.g. "Electricity · Card 2 of 12". */
+  label: string;
   onSubmit: (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => Promise<AnswerResult>;
   onAnswered: (isCorrect: boolean, result: AnswerResult, selected?: number) => void;
+  onAdvance: () => void;
+  /** True when nothing else is left to answer; the Next button reads "Finish". */
+  isLast?: boolean;
   /** Mount already answered (the pager remembers results when a card scrolls out of the render window). */
   initialResult?: AnswerResult;
   /** The MCQ option picked with `initialResult`. */
   initialSelected?: number;
-  onAdvance: () => void;
-  /** Present only while the card can be skipped (unanswered, under the cap, another card left). */
-  onSkip?: () => void;
-  /** Shown under the card while unanswered, e.g. "2 skipped - answer them to finish". */
-  skipNote?: string;
-  /** True when nothing else is left to answer; the Next button reads "Finish". Defaults to the last numbered card. */
-  isLast?: boolean;
 }
 
 /** One full-screen question card (MCQ or flashcard) for the vertical feed. */
-export function QuestionCard({ question, sectionLabel, questionNo, total, positionLabel, label, onSubmit, onAnswered, onAdvance, onSkip, skipNote, isLast, initialResult, initialSelected }: Props) {
-  const finishing = isLast ?? questionNo >= total;
+export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance, isLast = false, initialResult, initialSelected }: Props) {
+  const finishing = isLast;
   const [selected, setSelected] = useState<number | null>(initialSelected ?? null);
   const [result, setResult] = useState<AnswerResult | null>(initialResult ?? null);
   /** True until the first effect run when the card mounted already answered: no re-announce, no auto-advance. */
@@ -192,7 +182,7 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
               </UIText>
             </Box>
             <UIText className="text-sm text-muted-foreground" style={[Type.bodySemi, styles.metaLabel]} numberOfLines={2}>
-              {label ?? `${sectionLabel} · ${positionLabel ?? `Question ${questionNo} of ${total}`}`}
+              {label}
             </UIText>
           </View>
 
@@ -356,32 +346,6 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
             </Box>
           )}
 
-          {result == null && !flipped && (onSkip != null || skipNote != null) && (
-            <View style={styles.skipArea}>
-              {skipNote != null && (
-                <UIText accessibilityLiveRegion="polite" className="text-sm text-muted-foreground text-center" style={Type.bodySemi}>
-                  {skipNote}
-                </UIText>
-              )}
-              {onSkip != null && (
-                <Button
-                  variant="ghost"
-                  className="min-h-11 min-w-24 rounded-xl px-5"
-                  onPress={onSkip}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Skip this question"
-                  accessibilityHint="Moves it to the end. Nothing is recorded."
-                  accessibilityState={{ disabled: busy }}
-                >
-                  <ButtonText className="text-muted-foreground" style={Type.bodySemi}>
-                    Skip
-                  </ButtonText>
-                </Button>
-              )}
-            </View>
-          )}
-
           {result != null && (
             <Button
               variant="default"
@@ -425,5 +389,4 @@ const styles = StyleSheet.create({
   // In normal flow (not absolute) so a long answer + feedback grows the card
   // instead of overflowing onto the Next button at large font scales.
   flipBack: { gap: 12, backfaceVisibility: 'hidden' },
-  skipArea: { alignItems: 'center', gap: 2 },
 });

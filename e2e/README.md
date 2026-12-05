@@ -6,7 +6,7 @@ Nothing here ever contacts your Supabase project.
 
 | Suite | Covers |
 |---|---|
-| `student.mjs` | forgot-password screen, first-run tour, answer lock, grading, profile (tour, name edit, language filter, password change), per-account decks |
+| `student.mjs` | forgot-password screen, first-run tour, free navigation, grading, profile (tour, name edit, language filter, password change), per-account decks |
 | `teacher-a.mjs` | tabs, draft + Kannada questions, student visibility, edit, history/restore, archive, delete rules, in-use lock |
 | `teacher-b.mjs` | chapters/topics, bulk import (dry run + commit), export, calendar, plan ahead |
 | `teacher-c.mjs` | student roster, teacher-set password, forced change at next sign-in, invite-code signup, teacher profile |
