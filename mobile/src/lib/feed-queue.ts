@@ -104,3 +104,39 @@ export function positionLabel(position: number, total: number): string {
   if (total <= 0 || position > total) return 'Extra practice';
   return `Question ${Math.max(position, 1)} of ${total}`;
 }
+
+/** Position `dir` steps from `from`, or -1 when that falls off either end. */
+export function stepIndex(q: FeedQueue, from: number, dir: 1 | -1): number {
+  const to = from + dir;
+  return to >= 0 && to < q.order.length ? to : -1;
+}
+
+/**
+ * Where the Next control goes from `current`: the following card, else the
+ * first unanswered card (wrapping), `'finish'` once everything is answered,
+ * or null when the only unanswered card is the current one.
+ */
+export function nextTarget(q: FeedQueue, current: number): number | 'finish' | null {
+  if (isComplete(q)) return 'finish';
+  const step = stepIndex(q, current, 1);
+  if (step !== -1) return step;
+  const wrap = nextIndex(q, current);
+  return wrap === -1 ? null : wrap;
+}
+
+export interface StripItem {
+  id: string;
+  index: number;
+  answered: boolean;
+  current: boolean;
+}
+
+/** One entry per card for the numbered navigation strip. */
+export function stripItems(q: FeedQueue, current: number): StripItem[] {
+  return q.order.map((id, index) => ({ id, index, answered: isAnswered(q, id), current: index === current }));
+}
+
+/** Card label for free navigation: its place in this session's queue (0-based index in). */
+export function cardLabel(index: number, count: number): string {
+  return `Card ${index + 1} of ${count}`;
+}
