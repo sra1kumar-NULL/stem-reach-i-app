@@ -12,6 +12,9 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { toFriendlyError } from '@/lib/friendly-error';
 import type { QuestionDto, SelfEval, SubmissionResponse } from '@stemreach/core';
 
+/** What a card needs back from a submit: the daily feed and practice both return at least this. */
+export type AnswerResult = Pick<SubmissionResponse, 'is_correct' | 'correct_option' | 'explanation'>;
+
 interface Props {
   question: QuestionDto;
   sectionLabel: string;
@@ -20,8 +23,14 @@ interface Props {
   total: number;
   /** Overrides "Question {questionNo} of {total}" (e.g. "Extra practice"). */
   positionLabel?: string;
-  onSubmit: (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => Promise<SubmissionResponse>;
-  onAnswered: (isCorrect: boolean) => void;
+  /** Replaces the "{sectionLabel} · Question n of total" meta line when given. */
+  label?: string;
+  onSubmit: (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => Promise<AnswerResult>;
+  onAnswered: (isCorrect: boolean, result: AnswerResult, selected?: number) => void;
+  /** Mount already answered (the pager remembers results when a card scrolls out of the render window). */
+  initialResult?: AnswerResult;
+  /** The MCQ option picked with `initialResult`. */
+  initialSelected?: number;
   onAdvance: () => void;
   /** Present only while the card can be skipped (unanswered, under the cap, another card left). */
   onSkip?: () => void;
@@ -32,20 +41,23 @@ interface Props {
 }
 
 /** One full-screen question card (MCQ or flashcard) for the vertical feed. */
-export function QuestionCard({ question, sectionLabel, questionNo, total, positionLabel, onSubmit, onAnswered, onAdvance, onSkip, skipNote, isLast }: Props) {
+export function QuestionCard({ question, sectionLabel, questionNo, total, positionLabel, label, onSubmit, onAnswered, onAdvance, onSkip, skipNote, isLast, initialResult, initialSelected }: Props) {
   const finishing = isLast ?? questionNo >= total;
-  const [selected, setSelected] = useState<number | null>(null);
-  const [result, setResult] = useState<SubmissionResponse | null>(null);
+  const [selected, setSelected] = useState<number | null>(initialSelected ?? null);
+  const [result, setResult] = useState<AnswerResult | null>(initialResult ?? null);
+  /** True until the first effect run when the card mounted already answered: no re-announce, no auto-advance. */
+  const restoredRef = useRef(initialResult != null);
   const [busy, setBusy] = useState(false);
   const [confetti, setConfetti] = useState(false);
   /** Last submit failure — shown inline with Retry instead of silently resetting the card. */
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Flashcard grade whose submit failed, for Retry. */
   const [pendingEval, setPendingEval] = useState<SelfEval | null>(null);
-  const [flipped, setFlipped] = useState(false);
+  const restoredFlashcard = initialResult != null && question.type !== 'mcq';
+  const [flipped, setFlipped] = useState(restoredFlashcard);
   const entry = useRef(new Animated.Value(0)).current;
-  const pop = useRef(new Animated.Value(0)).current;
-  const flip = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(initialResult != null ? 1 : 0)).current;
+  const flip = useRef(new Animated.Value(restoredFlashcard ? 1 : 0)).current;
   // Latest onAdvance without re-running the post-answer effect (parents pass a fresh closure every render).
   const advanceRef = useRef(onAdvance);
   advanceRef.current = onAdvance;
@@ -73,6 +85,10 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
   // otherwise the explicit Next button is the way on (WCAG 2.2.1).
   useEffect(() => {
     if (result == null) return;
+    if (restoredRef.current) {
+      restoredRef.current = false;
+      return;
+    }
     settle(pop, 1, 5, 90);
     const verdict = isMcq
       ? result.is_correct
@@ -104,7 +120,7 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
     try {
       const res = await onSubmit(question.id, { selected_option: option });
       setResult(res);
-      onAnswered(res.is_correct);
+      onAnswered(res.is_correct, res, option);
       if (res.is_correct) {
         hapticSuccess();
         if (!reduceRef.current) setConfetti(true);
@@ -128,7 +144,7 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
     try {
       const res = await onSubmit(question.id, { self_eval: selfEval });
       setResult(res);
-      onAnswered(res.is_correct);
+      onAnswered(res.is_correct, res);
       if (res.is_correct) hapticSuccess();
       else hapticError();
     } catch (e) {
@@ -176,7 +192,7 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
               </UIText>
             </Box>
             <UIText className="text-sm text-muted-foreground" style={[Type.bodySemi, styles.metaLabel]} numberOfLines={2}>
-              {sectionLabel} · {positionLabel ?? `Question ${questionNo} of ${total}`}
+              {label ?? `${sectionLabel} · ${positionLabel ?? `Question ${questionNo} of ${total}`}`}
             </UIText>
           </View>
 
