@@ -6,8 +6,8 @@
  */
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { and, inArray, isNull, sql } from "drizzle-orm";
-import { chapters, dailySets, dailySetSections, passwordResets, questionRevisions, questions, reviewStates, sections, streaks, submissions } from "@stemreach/core/db/schema";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { chapters, dailySetCohorts, dailySets, dailySetSections, passwordResets, profiles, questionRevisions, questions, reviewStates, sections, streaks, submissions } from "@stemreach/core/db/schema";
 import { SeedContent } from "@stemreach/core/content";
 import { addDaysIso, todayInTz } from "@stemreach/core";
 import {
@@ -2150,6 +2150,116 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       expectStatus(feed, 200);
       assert.equal(feed.body.empty, true);
       assert.equal((await syllabusSection(stemriOnly)).enabled_question_count, 0);
+    });
+  });
+
+  // ── feedback round D: practice on past days ────────────────────────────────
+  describe("practice", () => {
+    type Day = { daily_set_id: string; date: string; answered: number; total: number; missed: number; practiced: number };
+    let oldSec: string;
+    let bothSec: string;
+    let eligibleSet: string;
+    let yesterdaySet: string;
+    let answeredQ: string;
+    let missedQs: string[];
+    let bothQs: string[];
+    const d = (n: number) => addDaysIso(today(), n);
+
+    before(async () => {
+      await env.reset();
+      // STUDENT_1 (class 10A, en) joined 10 days ago.
+      await env.db.update(profiles).set({ createdAt: new Date(`${d(-10)}T06:00:00Z`) }).where(eq(profiles.id, STUDENT_1));
+      const ch = await mkChapter(42);
+      oldSec = await mkSection(ch, "42.1", "Older topic");
+      bothSec = await mkSection(ch, "42.2", "Yesterday and today");
+      const old = [];
+      for (let i = 0; i < 5; i++) old.push(await mkQ(oldSec));
+      bothQs = [];
+      for (let i = 0; i < 3; i++) bothQs.push((await mkQ(bothSec)).id);
+      answeredQ = old[0]!.id;
+      missedQs = old.slice(1).map((q) => q.id);
+
+      await mkSet(d(-20), [oldSec]); // before the student joined
+      eligibleSet = await mkSet(d(-5), [oldSec]);
+      await mkSub(STUDENT_1, answeredQ, eligibleSet);
+      const tenB = await mkSet(d(-3), [oldSec]);
+      await env.db.insert(dailySetCohorts).values({ dailySetId: tenB, classSection: "10B" });
+      yesterdaySet = await mkSet(d(-1), [bothSec]);
+      await mkSet(today(), [bothSec]);
+    });
+
+    it("lists only eligible past days, with missed counted per topic", async () => {
+      const res = await get("/api/practice/days", T.student1);
+      expectStatus(res, 200);
+      const days = res.body.days as Day[];
+      assert.deepEqual(
+        days.map((x) => x.date),
+        [d(-1), d(-5)],
+        "no today, no 10B-only day, no day before joining",
+      );
+      const eligible = days.find((x) => x.daily_set_id === eligibleSet)!;
+      assert.deepEqual([eligible.answered, eligible.total, eligible.missed, eligible.practiced], [1, 5, 4, 0]);
+      const y = days.find((x) => x.daily_set_id === yesterdaySet)!;
+      assert.equal(y.missed, 0, "a topic that is also on today's feed is never 'missed'");
+    });
+
+    it("pages with next_before; the 10B-only day never takes a page slot", async () => {
+      const first = await get("/api/practice/days?limit=1", T.student1);
+      expectStatus(first, 200);
+      assert.deepEqual((first.body.days as Day[]).map((x) => x.date), [d(-1)]);
+      assert.equal(first.body.next_before, d(-1));
+      const second = await get(`/api/practice/days?limit=1&before=${first.body.next_before}`, T.student1);
+      assert.deepEqual((second.body.days as Day[]).map((x) => x.daily_set_id), [eligibleSet]);
+    });
+
+    it("day view: answered then missed, no answer key; other students' class rules apply", async () => {
+      const res = await get(`/api/practice/days/${eligibleSet}`, T.student1);
+      expectStatus(res, 200);
+      const qs = res.body.questions as { id: string; status: string; correct_option?: unknown }[];
+      assert.deepEqual(qs[0], { ...qs[0], id: answeredQ, status: "correct" });
+      assert.deepEqual(qs.slice(1).map((q) => q.id).sort(), [...missedQs].sort());
+      assert.ok(qs.slice(1).every((q) => q.status === "missed"));
+      assert.ok(qs.every((q) => !("correct_option" in q)));
+      expectStatus(await get(`/api/practice/days/${eligibleSet}`), 403);
+    });
+
+    it("an attempt is graded and recorded as practice only: no submission, streak or SRS change", async () => {
+      const before = [await count("submissions"), await count("streaks"), await count("review_states")];
+      const res = await post("/api/practice/attempts", { question_id: missedQs[0], daily_set_id: eligibleSet, self_eval: "good" }, T.student1);
+      expectStatus(res, 200);
+      assert.equal(res.body.is_correct, true);
+      assert.equal(res.body.explanation, "because");
+      assert.deepEqual([await count("submissions"), await count("streaks"), await count("review_states")], before);
+      assert.equal(await count("practice_attempts"), 1);
+      const days = (await get("/api/practice/days", T.student1)).body.days as Day[];
+      const eligible = days.find((x) => x.daily_set_id === eligibleSet)!;
+      assert.equal(eligible.practiced, 1);
+      assert.equal(eligible.missed, 4, "practice never reduces the missed count");
+    });
+
+    it("a topic active yesterday and today: not offered as missed, and its questions cannot be attempted", async () => {
+      const res = await get(`/api/practice/days/${yesterdaySet}`, T.student1);
+      expectStatus(res, 200);
+      assert.deepEqual(res.body.questions, []);
+      const attempt = await post("/api/practice/attempts", { question_id: bothQs[0], daily_set_id: yesterdaySet, self_eval: "good" }, T.student1);
+      expectStatus(attempt, 400);
+    });
+
+    it("today's set is 409 practice_today for attempts and 404 for the day view", async () => {
+      const todays = (await env.db.select({ id: dailySets.id }).from(dailySets).where(eq(dailySets.setDate, today())))[0]!.id;
+      const attempt = await post("/api/practice/attempts", { question_id: bothQs[0], daily_set_id: todays, self_eval: "good" }, T.student1);
+      expectStatus(attempt, 409);
+      assert.equal((attempt.body.error as { code: string }).code, "practice_today");
+      expectStatus(await get(`/api/practice/days/${todays}`, T.student1), 404);
+    });
+
+    it("disabling the answered question removes it from the day, and attempts on it are 400", async () => {
+      await env.db.update(questions).set({ enabled: false }).where(eq(questions.id, answeredQ));
+      const res = await get(`/api/practice/days/${eligibleSet}`, T.student1);
+      expectStatus(res, 200);
+      assert.ok(!idsOf(res).includes(answeredQ));
+      const attempt = await post("/api/practice/attempts", { question_id: answeredQ, daily_set_id: eligibleSet, self_eval: "good" }, T.student1);
+      expectStatus(attempt, 400);
     });
   });
 });

@@ -37,7 +37,9 @@ export const setSectionKey = (setId: string, sectionId: string): string => `${se
  * Day rows for the past-days list. Counted per section, like the feed:
  * `total` = sum of targets; `answered` = sum of min(answered, target) so
  * reviews or a re-activated topic never push one section over and hide
- * another's gap; `missed` = sum of max(0, target - answered).
+ * another's gap; `missed` = sum of max(0, target - answered). Sections in
+ * `noMissed` (also in today's set, so their questions are on the feed) count
+ * only what was answered: no missed, and their total is the answered count.
  */
 export function summarizeDays(
   sets: readonly { id: string; date: string }[],
@@ -45,6 +47,7 @@ export function summarizeDays(
   targetBySection: ReadonlyMap<string, number>,
   answered: ReadonlyMap<string, number>,
   practiced: ReadonlyMap<string, number>,
+  noMissed: ReadonlySet<string> = new Set(),
 ): PracticeDayDto[] {
   return sets.map((set) => {
     let total = 0;
@@ -53,9 +56,14 @@ export function summarizeDays(
     for (const sectionId of sectionsBySet.get(set.id) ?? []) {
       const target = targetBySection.get(sectionId) ?? 0;
       const done = answered.get(setSectionKey(set.id, sectionId)) ?? 0;
-      total += target;
-      counted += Math.min(done, target);
-      missed += Math.max(0, target - done);
+      const got = Math.min(done, target);
+      counted += got;
+      if (noMissed.has(sectionId)) {
+        total += got;
+      } else {
+        total += target;
+        missed += target - got;
+      }
     }
     return { daily_set_id: set.id, date: set.date, answered: counted, total, missed, practiced: practiced.get(set.id) ?? 0 };
   });

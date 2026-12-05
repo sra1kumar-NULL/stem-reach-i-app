@@ -73,3 +73,15 @@ test("pickMissed is capped (default MAX_QUEUE, or the given cap)", () => {
 test("pickMissed: a section already at its target contributes nothing", () => {
   assert.deepEqual(pickMissed(new Map([["A", 2]]), new Map([["A", 2]]), [row("q1", "A")]), []);
 });
+
+test("summarizeDays: sections also in today's set report no missed (total = what was answered)", () => {
+  const [d] = summarizeDays(
+    [{ id: "S1", date: "2026-12-01" }],
+    new Map([["S1", ["A", "B"]]]),
+    new Map([["A", 5], ["B", 5]]),
+    new Map([["S1:A", 2], ["S1:B", 1]]),
+    new Map(),
+    new Set(["A"]),
+  );
+  assert.deepEqual({ total: d!.total, answered: d!.answered, missed: d!.missed }, { total: 7, answered: 3, missed: 4 });
+});
