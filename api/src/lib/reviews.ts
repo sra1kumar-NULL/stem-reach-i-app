@@ -1,7 +1,16 @@
-import { and, eq, lte, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
 import { questions, reviewStates, submissions } from "@stemreach/core/db/schema";
 import type { AppContext } from "./http.js";
 import { languageFilterFor } from "./language.js";
+
+/**
+ * THE definition of a STEMRI default question: one no teacher created (loaded
+ * from content/ by the seed script). Written only here, so moving to an
+ * explicit column later is a one-helper change plus a backfill (ADR-0002).
+ */
+export function isDefaultBank(): SQL {
+  return isNull(questions.createdBy);
+}
 
 /**
  * THE definition of a servable question: enabled AND published AND in the

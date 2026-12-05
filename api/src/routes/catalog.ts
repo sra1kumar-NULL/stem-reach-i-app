@@ -26,7 +26,14 @@ function chapterDto(row: typeof chapters.$inferSelect): ChapterDto {
 }
 
 function sectionDto(row: typeof sections.$inferSelect): SectionDetailDto {
-  return { id: row.id, chapter_id: row.chapterId, section_no: row.sectionNo, name: row.name, sort_order: row.sortOrder };
+  return {
+    id: row.id,
+    chapter_id: row.chapterId,
+    section_no: row.sectionNo,
+    name: row.name,
+    sort_order: row.sortOrder,
+    include_default: row.includeDefault ?? true,
+  };
 }
 
 const CHAPTER_CLASH = "a chapter with this ncert_no already exists";
@@ -180,6 +187,7 @@ export function sectionRoutes(ctx: AppContext): Hono {
           ...(body.section_no !== undefined ? { sectionNo: body.section_no } : {}),
           ...(body.name !== undefined ? { name: body.name } : {}),
           ...(body.sort_order !== undefined ? { sortOrder: body.sort_order } : {}),
+          ...(body.include_default !== undefined ? { includeDefault: body.include_default } : {}),
         })
         .where(eq(sections.id, id))
         .returning();

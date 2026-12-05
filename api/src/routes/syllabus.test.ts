@@ -27,3 +27,26 @@ test("students cannot read the syllabus (403)", async () => {
   const res = await harness(syllabus.routes(fakeCtx(db)), "student").request("/");
   assert.equal(res.status, 403);
 });
+
+test("syllabus reports the STEMRI switch and STEMRI question count per topic", async () => {
+  const { db } = fakeDb([
+    [
+      {
+        ...chap("c1", 1, "Motion"),
+        sectionId: "s1",
+        sectionNo: "1.1",
+        sectionName: "Speed",
+        sectionSortOrder: 1,
+        sectionIncludeDefault: false,
+        questionCount: 6,
+        enabledCount: 2,
+        defaultCount: 4,
+      },
+    ],
+  ]);
+  const body = (await (await harness(syllabus.routes(fakeCtx(db))).request("/")).json()) as SyllabusResponse;
+  const s = body.chapters[0]!.sections[0]!;
+  assert.equal(s.include_default, false);
+  assert.equal(s.default_question_count, 4);
+  assert.equal(s.enabled_question_count, 2);
+});

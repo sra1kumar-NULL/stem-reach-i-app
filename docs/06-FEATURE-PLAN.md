@@ -125,6 +125,9 @@ Sprint 4 respectively by theme.
 - `core/src/db/schema.ts`: new `organizations` table; `org_id uuid not null references
   organizations(id)` added to **every** business table — `profiles`, `chapters`, `sections`,
   `questions`, `daily_sets`, `daily_set_sections`, `submissions`, `streaks`, `review_states`.
+  *Note (Dec 2026):* `sections.include_default` (STEMRI switch, ADR-0002) is school-wide per
+  section today. If orgs share one catalog instead of per-org rows, move it to
+  `org_section_settings(org_id, section_id, include_default)` seeded from the column.
   Replace `daily_sets_set_date_unique` with `daily_sets_org_date_unique (org_id, set_date)`.
 - `core/src/contracts.ts`: `MeResponse.profile` gains optional `org: {id, name}` (additive).
 - `api/src/lib/auth.ts`: after profile load, attach `orgId` (and org row) to `AuthUser`
@@ -138,7 +141,8 @@ Sprint 4 respectively by theme.
   `scripts/src/metrics.ts` reporting §6 baseline (DAU, D1/D7 retention, questions/day,
   median streak). Pruning >180-day events noted in the script.
 - `docs/ARCHITECTURE.md` "Current status → Next: multi-tenant organizations" flipped to
-  landed; ADR-0002 (org scope from token) filed — *docs land with the PR; this plan is the
+  landed; ADR-0004 (org scope from token) filed (0002/0003 were taken by the Dec 2026
+  feedback round) — *docs land with the PR; this plan is the
   only file written now*.
 
 **Depends on** PR #1 baseline. **Unblocks** every later PR (all new tables carry `org_id`);

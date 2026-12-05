@@ -29,6 +29,8 @@ export const sections = pgTable(
     sectionNo: text("section_no").notNull(),
     name: text("name").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Serve STEMRI default questions (created_by IS NULL) in this topic. Off = only teacher-written ones. */
+    includeDefault: boolean("include_default").notNull().default(true),
   },
   (t) => [uniqueIndex("sections_chapter_no_unique").on(t.chapterId, t.sectionNo)],
 );

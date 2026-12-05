@@ -88,7 +88,8 @@ CREATE TABLE "sections" (
 	"chapter_id" uuid NOT NULL,
 	"section_no" text NOT NULL,
 	"name" text NOT NULL,
-	"sort_order" integer DEFAULT 0 NOT NULL
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"include_default" boolean DEFAULT true NOT NULL
 );
 
 CREATE TABLE "streaks" (

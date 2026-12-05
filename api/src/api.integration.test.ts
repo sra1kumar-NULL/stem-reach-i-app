@@ -2078,4 +2078,40 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.equal(restored.body.hint, "think");
     });
   });
+
+  // ── feedback round C: per-topic STEMRI switch ──────────────────────────────
+  describe("STEMRI default-bank switch", () => {
+    let ch: string;
+    let mixed: string;
+    let stemriOnly: string;
+    before(async () => {
+      await env.reset();
+      ch = await mkChapter(41);
+      mixed = await mkSection(ch, "41.1", "Mixed topic");
+      stemriOnly = await mkSection(ch, "41.2", "STEMRI-only topic");
+      for (let i = 0; i < 4; i++) await mkQ(mixed); // STEMRI (created_by null)
+      for (let i = 0; i < 2; i++) await mkQ(mixed, { createdBy: TEACHER_A });
+      for (let i = 0; i < 3; i++) await mkQ(stemriOnly);
+    });
+
+    const syllabusSection = async (id: string) => {
+      const res = await get("/api/syllabus");
+      expectStatus(res, 200);
+      return (res.body.chapters as { sections: Record<string, unknown>[] }[]).flatMap((c) => c.sections).find((s) => s.id === id)!;
+    };
+
+    it("PATCH include_default=false: syllabus counts only teacher questions, still reports the STEMRI count", async () => {
+      const off = await patch(`/api/sections/${mixed}`, { include_default: false });
+      expectStatus(off, 200);
+      assert.equal(off.body.include_default, false);
+      const s = await syllabusSection(mixed);
+      assert.deepEqual([s.include_default, s.default_question_count, s.enabled_question_count], [false, 4, 2]);
+      expectStatus(await patch(`/api/sections/${mixed}`, { include_default: true }), 200);
+      assert.equal((await syllabusSection(mixed)).enabled_question_count, 6);
+    });
+
+    it("students cannot flip the switch", async () => {
+      expectStatus(await patch(`/api/sections/${mixed}`, { include_default: false }, T.student1), 403);
+    });
+  });
 });

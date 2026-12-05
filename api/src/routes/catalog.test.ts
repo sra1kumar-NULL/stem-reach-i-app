@@ -132,7 +132,7 @@ test("POST /sections: sort_order is max+1 within the chapter (201)", async () =>
   const { spy, app } = sectionsApp([[{ id: CH }], [], [{ top: 3 }], [sectionRow]]);
   const res = await send(app, "POST", "/", { chapter_id: CH, section_no: "12.1", name: "Fields" });
   assert.equal(res.status, 201);
-  assert.deepEqual(await res.json(), { id: SEC, chapter_id: CH, section_no: "12.1", name: "Fields", sort_order: 4 });
+  assert.deepEqual(await res.json(), { id: SEC, chapter_id: CH, section_no: "12.1", name: "Fields", sort_order: 4, include_default: true });
   const inserted = spy.values.find((v) => v.op === "insert")?.args as { sortOrder: number };
   assert.equal(inserted.sortOrder, 4);
 });
@@ -183,4 +183,24 @@ test("DELETE /sections/:id: 404; 409 with questions; 409 once activated; success
   const ok = await send(app, "DELETE", `/${SEC}`);
   assert.equal(ok.status, 200);
   assert.equal(spy.calls.at(-1), "delete");
+});
+
+// ── STEMRI default-bank switch (feedback round C) ──────────────────────────
+
+test("PATCH /sections/:id { include_default: false } writes the switch and returns it", async () => {
+  const { spy, app } = sectionsApp([[sectionRow], [{ ...sectionRow, includeDefault: false }]]);
+  const res = await send(app, "PATCH", `/${SEC}`, { include_default: false });
+  assert.equal(res.status, 200);
+  assert.deepEqual(spy.sets[0]?.args, { includeDefault: false });
+  assert.equal(((await res.json()) as { include_default: boolean }).include_default, false);
+});
+
+test("PATCH /sections/:id include_default: students 403, non-boolean 400", async () => {
+  assert.equal((await send(sectionsApp([], "student").app, "PATCH", `/${SEC}`, { include_default: false })).status, 403);
+  assert.equal((await send(sectionsApp([]).app, "PATCH", `/${SEC}`, { include_default: "no" })).status, 400);
+});
+
+test("section rows without the column (older DB fixture) report include_default true", async () => {
+  const res = await send(sectionsApp([[sectionRow], [sectionRow]]).app, "PATCH", `/${SEC}`, { name: "Renamed" });
+  assert.equal(((await res.json()) as { include_default: boolean }).include_default, true);
 });

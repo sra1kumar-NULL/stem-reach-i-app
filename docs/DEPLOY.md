@@ -302,3 +302,16 @@ Each part ships with its own SQL file in `docs/migrations/2026-12-05-*.sql`. For
 | Part | SQL file | Adds |
 |---|---|---|
 | B (hints) | `2026-12-05-question-hints.sql` | `questions.hint` |
+| C (STEMRI switch) | `2026-12-05-section-default-bank.sql` | `sections.include_default` (default true) |
+
+**Before shipping C**, the owner runs this read-only query on production and confirms that every STEMRI
+default question has `created_by IS NULL` (no default content was loaded through the in-app CSV import,
+which stamps the importing teacher):
+
+```sql
+select (q.created_by is null) as stemri, p.full_name, count(*)
+from questions q left join profiles p on p.id = q.created_by
+group by 1, 2 order by 1, 2;
+```
+
+If staff imported default content through the app, stop and agree a backfill before shipping C.

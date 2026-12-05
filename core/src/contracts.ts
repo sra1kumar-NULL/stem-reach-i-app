@@ -303,6 +303,10 @@ export const SyllabusResponse = z.object({
           enabled_question_count: z.number().int(),
           /** Display order within the chapter (additive; older API builds omit it). */
           sort_order: z.number().int().optional(),
+          /** STEMRI default questions are served in this topic (additive; older API builds omit it). */
+          include_default: z.boolean().optional(),
+          /** Enabled, published STEMRI questions in the topic, whatever the switch says (additive). */
+          default_question_count: z.number().int().optional(),
         }),
       ),
     }),
@@ -465,6 +469,8 @@ export const SectionDetailDto = z.object({
   section_no: z.string(),
   name: z.string(),
   sort_order: z.number().int(),
+  /** STEMRI default questions are served in this topic (additive). */
+  include_default: z.boolean().optional(),
 });
 export type SectionDetailDto = z.infer<typeof SectionDetailDto>;
 export const CreateSectionRequest = z.object({
@@ -478,6 +484,8 @@ export const UpdateSectionRequest = z
     section_no: z.string().trim().min(1).max(20).refine(noNul, NUL_MSG).optional(),
     name: z.string().trim().min(1).max(120).refine(noNul, NUL_MSG).optional(),
     sort_order: z.number().int().min(0).max(10000).optional(),
+    /** Serve STEMRI default questions in this topic. */
+    include_default: z.boolean().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: "nothing to update" });
