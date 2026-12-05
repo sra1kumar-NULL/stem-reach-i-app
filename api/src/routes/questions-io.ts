@@ -132,6 +132,7 @@ export function routes(ctx: AppContext): Hono {
                 correctOption: r.type === "mcq" ? (r.correct ?? null) : null,
                 answer: r.answer ?? null,
                 explanation: r.explanation,
+                hint: r.hint ?? null,
                 difficulty: r.difficulty,
                 status,
                 createdBy: teacherId,
@@ -190,6 +191,7 @@ export function routes(ctx: AppContext): Hono {
         language: q.language,
         text: q.questionText,
         explanation: q.explanation && q.explanation.length > 0 ? q.explanation : EXPORT_FALLBACK_EXPLANATION,
+        ...(q.hint ? { hint: q.hint } : {}),
         ...(q.qtype === "mcq"
           ? { options: q.options ?? undefined, correct: q.correctOption ?? undefined }
           : { answer: q.answer ?? undefined }),

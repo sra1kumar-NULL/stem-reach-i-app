@@ -23,6 +23,7 @@ export interface EditableQuestion {
   correctOption: number | null;
   answer: string | null;
   explanation: string | null;
+  hint: string | null;
   status: Row["status"];
   enabled: boolean;
 }
@@ -38,6 +39,7 @@ export function editableOf(row: Row): EditableQuestion {
     correctOption: row.correctOption ?? null,
     answer: row.answer ?? null,
     explanation: row.explanation ?? null,
+    hint: row.hint ?? null,
     status: row.status ?? "published",
     enabled: row.enabled,
   };
@@ -54,6 +56,8 @@ export const RevisionSnapshot = z.object({
   correct: z.number().int().min(0).max(3).nullable(),
   answer: z.string().nullable(),
   explanation: z.string().nullable(),
+  /** Absent in snapshots taken before hints existed; restoring those clears the hint. */
+  hint: z.string().nullable().optional(),
   status: QUESTION_STATUS,
   enabled: z.boolean(),
 });
@@ -70,6 +74,7 @@ export function toSnapshot(e: EditableQuestion): RevisionSnapshot {
     correct: e.correctOption,
     answer: e.answer,
     explanation: e.explanation,
+    hint: e.hint,
     status: e.status,
     enabled: e.enabled,
   };
@@ -86,6 +91,7 @@ export function fromSnapshot(s: RevisionSnapshot): EditableQuestion {
     correctOption: s.correct,
     answer: s.answer,
     explanation: s.explanation,
+    hint: s.hint ?? null,
     status: s.status,
     enabled: s.enabled,
   };
@@ -181,6 +187,7 @@ export async function applyQuestionEdit(
         correctOption: next.correctOption,
         answer: next.answer,
         explanation: next.explanation,
+        hint: next.hint,
         status: next.status,
         enabled: next.enabled,
         editedAt: new Date(),

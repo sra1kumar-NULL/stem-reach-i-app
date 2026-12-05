@@ -2044,4 +2044,38 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       expectStatus(res, 403);
     });
   });
+
+  // ── feedback round B: question hints ───────────────────────────────────────
+  describe("question hints", () => {
+    let sec: string;
+    before(async () => {
+      await env.reset();
+      const ch = await mkChapter(40);
+      sec = await mkSection(ch, "40.1");
+      await mkSet(today(), [sec]);
+    });
+
+    it("a hint set on create is served in the feed, cleared by PATCH null, and restored with its revision", async () => {
+      const created = await post("/api/questions", { section_id: sec, type: "flashcard", text: "Hinted card", answer: "A", explanation: "E", hint: "think" });
+      expectStatus(created, 201);
+      assert.equal(created.body.hint, "think");
+
+      const feed = await get("/api/feed/today", T.student1);
+      expectStatus(feed, 200);
+      const served = (feed.body.questions as { id: string; hint: string | null }[]).find((q) => q.id === created.body.id);
+      assert.equal(served?.hint, "think");
+
+      const cleared = await patch(`/api/questions/${created.body.id}`, { hint: null });
+      expectStatus(cleared, 200);
+      assert.equal(cleared.body.hint, null);
+      const kept = await patch(`/api/questions/${created.body.id}`, { text: "Hinted card, renamed" });
+      expectStatus(kept, 200);
+      assert.equal(kept.body.hint, null, "a PATCH without hint keeps the (now cleared) value");
+
+      // Revision 1 is the state before the clearing edit, so it still has the hint.
+      const restored = await post(`/api/questions/${created.body.id}/restore`, { revision_no: 1 });
+      expectStatus(restored, 200);
+      assert.equal(restored.body.hint, "think");
+    });
+  });
 });

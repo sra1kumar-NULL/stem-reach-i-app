@@ -36,3 +36,8 @@ test("toTeacherQuestionDto: submission_count only when supplied (0 counts)", () 
   assert.equal(toTeacherQuestionDto(row, 0).submission_count, 0);
   assert.equal(toTeacherQuestionDto(row, 7).submission_count, 7);
 });
+
+test("toTeacherQuestionDto: hint is passed through, null when absent", () => {
+  assert.equal(toTeacherQuestionDto({ ...row, hint: "h" } as typeof row).hint, "h");
+  assert.equal(toTeacherQuestionDto({ ...row, hint: null } as typeof row).hint, null);
+});

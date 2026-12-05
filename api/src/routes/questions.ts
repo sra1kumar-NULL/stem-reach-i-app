@@ -91,6 +91,7 @@ export function routes(ctx: AppContext): Hono {
           correctOption: body.type === "mcq" ? body.correct ?? null : null,
           answer: body.answer ?? null,
           explanation: body.explanation,
+          hint: body.hint ?? null,
           difficulty: body.difficulty,
           status: body.status ?? "published",
           createdBy: c.var.user.id,
@@ -218,6 +219,7 @@ export function routes(ctx: AppContext): Hono {
         correctOption: patch.correct !== undefined ? patch.correct : dropMcq ? null : cur.correctOption,
         answer: patch.answer !== undefined ? patch.answer : cur.answer,
         explanation: patch.explanation ?? cur.explanation,
+        hint: patch.hint === undefined ? cur.hint : patch.hint,
         status: patch.status ?? cur.status,
         enabled: patch.enabled ?? cur.enabled,
       };

@@ -94,6 +94,7 @@ async function main() {
         correctOption: q.correct ?? null,
         answer: q.answer ?? null,
         explanation: q.explanation,
+        hint: q.hint ?? null,
         difficulty: q.difficulty,
       };
       const already = existing.find((e) => e.questionText === q.text);
