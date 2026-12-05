@@ -33,6 +33,7 @@ export function PreviewPanel({ form, sectionName }: Props) {
       question_text: shown.text.trim() || PLACEHOLDER.text,
       options: shown.type === 'mcq' ? shown.options.map((o, i) => o.trim() || `${PLACEHOLDER.option} ${i + 1}`) : null,
       answer: shown.type === 'flashcard' ? shown.answer.trim() || 'Answer' : null,
+      hint: shown.hint.trim() || null,
       is_review: false,
     }),
     [shown],
@@ -45,7 +46,7 @@ export function PreviewPanel({ form, sectionName }: Props) {
   const noop = useCallback(() => {}, []);
   const again = useCallback(() => setRound((r) => r + 1), []);
 
-  const key = `${round}|${question.type}|${question.question_text}|${(question.options ?? []).join('¦')}|${question.answer}|${shown.correct}|${shown.explanation}`;
+  const key = `${round}|${question.type}|${question.question_text}|${(question.options ?? []).join('¦')}|${question.answer}|${shown.correct}|${shown.explanation}|${question.hint ?? ''}`;
 
   return (
     <View style={[styles.frame, { borderColor: Accents.border, backgroundColor: theme.background }]}>

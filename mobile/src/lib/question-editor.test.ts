@@ -46,8 +46,8 @@ test('validate: empty form flags every required field in screen order', () => {
   assert.equal(firstErrorField(e), 'section_id');
 });
 
-test('validate: limits mirror the Zod schema (500 / 200 / 1000 / 1000)', () => {
-  assert.deepEqual({ ...LIMITS }, { text: 500, option: 200, answer: 1000, explanation: 1000 });
+test('validate: limits mirror the Zod schema (500 / 200 / 1000 / 1000 / hint 300)', () => {
+  assert.deepEqual({ ...LIMITS }, { text: 500, option: 200, answer: 1000, explanation: 1000, hint: 300 });
   const f = mcq();
   f.text = 'x'.repeat(501);
   f.options = ['a'.repeat(201), 'b', 'c', 'd'];
@@ -232,4 +232,42 @@ test('formatQuestionCounts: live vs hidden wording', () => {
 test('deleteBlockedHint pluralises', () => {
   assert.equal(deleteBlockedHint(1), 'Move or delete its 1 question first');
   assert.equal(deleteBlockedHint(16), 'Move or delete its 16 questions first');
+});
+
+// ── hints (feedback round B) ───────────────────────────────────────────────
+
+test('hint: optional; blank is valid and left out of the create body', () => {
+  const f = { ...mcq(), hint: '   ' };
+  assert.equal(hasErrors(validateForm(f)), false);
+  assert.equal('hint' in buildCreatePayload(f), false);
+  assert.equal(buildCreatePayload({ ...mcq(), hint: '  think newtons ' }).hint, 'think newtons');
+});
+
+test('hint: over 300 characters is an error on the hint field', () => {
+  const e = validateForm({ ...mcq(), hint: 'x'.repeat(LIMITS.hint + 1) });
+  assert.match(e.hint ?? '', /300/);
+  assert.equal(hasErrors(e), true);
+  assert.equal(firstErrorField(e), 'hint');
+});
+
+test('hint: patch sets, clears (null) or leaves the hint', () => {
+  const original = { ...mcq(), hint: 'old' };
+  assert.deepEqual(buildPatchPayload(original, { ...original, hint: 'new' }), { hint: 'new' });
+  assert.deepEqual(buildPatchPayload(original, { ...original, hint: '  ' }), { hint: null });
+  assert.deepEqual(buildPatchPayload(original, { ...original, hint: ' old ' }), {});
+  assert.deepEqual(buildPatchPayload({ ...mcq(), hint: '' }, { ...mcq(), hint: '' }), {});
+});
+
+test('hint: loaded from the question, kept by duplicate, cleared by save-and-add-another', () => {
+  const f = formFromQuestion({
+    section_id: SEC, type: 'flashcard', language: 'en', difficulty: 'easy', question_text: 'Q', options: null, answer: 'A', explanation: 'E', hint: 'h',
+  });
+  assert.equal(f.hint, 'h');
+  assert.equal(formFromQuestion({ section_id: SEC, type: 'flashcard', language: 'en', difficulty: 'easy', question_text: 'Q', options: null, answer: 'A', explanation: 'E' }).hint, '');
+  assert.equal(duplicateForm(f).hint, 'h');
+  assert.equal(nextFormKeepingSettings(f).hint, '');
+});
+
+test('hint: server errors about the hint land on the hint field', () => {
+  assert.equal(mapServerError(400, 'bad_request', 'hint: String must contain at most 300 character(s)').field, 'hint');
 });

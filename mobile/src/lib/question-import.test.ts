@@ -393,3 +393,22 @@ test('trailing blank rows in a CSV are silently ignored', () => {
   assert.equal(r.rows.length, 1);
   assert.equal(r.fatal, undefined);
 });
+
+// ── hints (feedback round B) ───────────────────────────────────────────────
+
+test('hint column: kept when present, optional when missing', () => {
+  const base = { type: 'flashcard', text: 'Q?', answer: 'A', explanation: 'E' };
+  assert.equal(normalizeRow({ ...base, hint: '  think  ' }, { hasDefaultTarget: true }).row?.hint, 'think');
+  const none = normalizeRow(base, { hasDefaultTarget: true });
+  assert.deepEqual(none.errors, []);
+  assert.equal(none.row && 'hint' in none.row, false);
+});
+
+test('hint column: over 300 characters is a row error', () => {
+  const r = normalizeRow({ type: 'flashcard', text: 'Q?', answer: 'A', explanation: 'E', hint: 'x'.repeat(301) }, { hasDefaultTarget: true });
+  assert.deepEqual(r.errors, ['hint is 301 characters (max 300)']);
+});
+
+test('CSV template lists the optional hint column', () => {
+  assert.match(csvTemplate().split('\n')[0], /(^|,)hint(,|$)/);
+});

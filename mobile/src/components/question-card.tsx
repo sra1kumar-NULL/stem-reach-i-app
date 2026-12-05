@@ -52,6 +52,9 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
   const advanceRef = useRef(onAdvance);
   advanceRef.current = onAdvance;
   const isMcq = question.type === 'mcq';
+  const hintText = question.hint?.trim() || null;
+  /** Local to the card: closed whenever a card mounts; toggling never submits or changes progress. */
+  const [hintOpen, setHintOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const reduceRef = useRef(reduceMotion);
   reduceRef.current = reduceMotion;
@@ -189,6 +192,29 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
           <UIText className="text-2xl leading-9 font-semibold text-foreground" style={Type.heading}>
             {question.question_text}
           </UIText>
+
+          {hintText != null && (isMcq || !flipped) && (
+            <View style={styles.hintArea}>
+              <Pressable
+                onPress={() => setHintOpen((o) => !o)}
+                style={({ pressed }) => [styles.hintToggle, pressed && { opacity: 0.6 }]}
+                accessibilityRole="button"
+                accessibilityLabel={hintOpen ? 'Hide hint' : 'Show hint'}
+                accessibilityState={{ expanded: hintOpen }}
+              >
+                <UIText className="text-sm font-bold text-warn-text" style={Type.bodyBold}>
+                  {hintOpen ? '💡 Hide hint' : '💡 Show hint'}
+                </UIText>
+              </Pressable>
+              {hintOpen && (
+                <Box className="rounded-2xl bg-warn-soft p-3">
+                  <UIText accessibilityLiveRegion="polite" className="text-base text-foreground" style={Type.body}>
+                    {hintText}
+                  </UIText>
+                </Box>
+              )}
+            </View>
+          )}
 
           {isMcq ? (
             <Box className="gap-3">
@@ -389,4 +415,6 @@ const styles = StyleSheet.create({
   // In normal flow (not absolute) so a long answer + feedback grows the card
   // instead of overflowing onto the Next button at large font scales.
   flipBack: { gap: 12, backfaceVisibility: 'hidden' },
+  hintArea: { gap: 8, marginTop: -8 },
+  hintToggle: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: 12 },
 });

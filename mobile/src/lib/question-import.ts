@@ -29,6 +29,8 @@ export const CSV_COLUMNS = [
   'explanation',
   'chapter_no',
   'section_no',
+  /** Optional clue shown before answering (last so older files still line up). */
+  'hint',
 ] as const;
 
 export interface ImportRow {
@@ -43,6 +45,7 @@ export interface ImportRow {
   explanation: string;
   chapter_no?: number;
   section_no?: string;
+  hint?: string;
 }
 
 export interface ImportProblem {
@@ -140,11 +143,12 @@ export function csvTemplate(): string {
       'mcq', 'easy', 'en', 'Which gas do plants take in for photosynthesis, mainly?',
       'Oxygen', 'Carbon dioxide', 'Nitrogen', 'Hydrogen', 'B', '',
       'Plants take in carbon dioxide and, using light, make glucose.', '1', '1.1',
+      'Think about what animals breathe out.',
     ],
     [
       'flashcard', 'medium', 'kn', 'ದ್ಯುತಿಸಂಶ್ಲೇಷಣೆ ಎಂದರೇನು?',
       '', '', '', '', '', 'ಸಸ್ಯಗಳು ಬೆಳಕಿನಿಂದ ಆಹಾರ ತಯಾರಿಸುವ ಕ್ರಿಯೆ',
-      'Photosynthesis is how plants make food using light.', '1', '1.1',
+      'Photosynthesis is how plants make food using light.', '1', '1.1', '',
     ],
   ])}\n`;
 }
@@ -180,6 +184,7 @@ export function normalizeRow(raw: Raw, opts: ParseOptions = {}): { row?: ImportR
   const text = str(raw.text ?? raw.question_text);
   const explanation = str(raw.explanation);
   const answer = str(raw.answer);
+  const hint = str(raw.hint);
 
   let options: string[] | undefined;
   if (Array.isArray(raw.options)) {
@@ -232,6 +237,7 @@ export function normalizeRow(raw: Raw, opts: ParseOptions = {}): { row?: ImportR
     if (hasCorrect) errors.push('a flashcard must not have a correct option');
   }
   if (answer && answer.length > 1000) errors.push(`answer is ${answer.length} characters (max 1000)`);
+  if (hint && hint.length > 300) errors.push(`hint is ${hint.length} characters (max 300)`);
 
   const chapterRaw = str(raw.chapter_no);
   const sectionNo = str(raw.section_no);
@@ -252,6 +258,7 @@ export function normalizeRow(raw: Raw, opts: ParseOptions = {}): { row?: ImportR
   const row: ImportRow = { type, text: text!, explanation: explanation! };
   if (diffRaw) row.difficulty = diffRaw as ImportRow['difficulty'];
   if (langRaw) row.language = langRaw as ImportRow['language'];
+  if (hint) row.hint = hint;
   if (type === 'mcq') {
     row.options = options;
     row.correct = correct;

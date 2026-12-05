@@ -5,7 +5,7 @@
  */
 
 // Mirror of AuthoredQuestion limits in core/src/contracts.ts. Keep in sync.
-export const LIMITS = { text: 500, option: 200, answer: 1000, explanation: 1000 } as const;
+export const LIMITS = { text: 500, option: 200, answer: 1000, explanation: 1000, hint: 300 } as const;
 export const SIMILAR_MIN_CHARS = 8;
 
 export type QType = 'mcq' | 'flashcard';
@@ -26,6 +26,8 @@ export interface EditorForm {
   correct: number | null;
   answer: string;
   explanation: string;
+  /** Optional clue shown before answering. '' = none. */
+  hint: string;
 }
 
 /** Subset of TeacherQuestionDto the editor reads (the server may also send `correct_option`). */
@@ -38,12 +40,13 @@ export interface QuestionLike {
   options: string[] | null;
   answer: string | null;
   explanation: string | null;
+  hint?: string | null;
   status?: QStatus;
   correct?: number | null;
   correct_option?: number | null;
 }
 
-export type FieldKey = 'text' | 'opt0' | 'opt1' | 'opt2' | 'opt3' | 'answer' | 'explanation';
+export type FieldKey = 'text' | 'opt0' | 'opt1' | 'opt2' | 'opt3' | 'answer' | 'explanation' | 'hint';
 
 export interface FormErrors {
   section_id?: string;
@@ -52,6 +55,7 @@ export interface FormErrors {
   correct?: string;
   answer?: string;
   explanation?: string;
+  hint?: string;
 }
 
 export function emptyForm(defaults: Partial<EditorForm> = {}): EditorForm {
@@ -66,6 +70,7 @@ export function emptyForm(defaults: Partial<EditorForm> = {}): EditorForm {
     correct: null,
     answer: '',
     explanation: '',
+    hint: '',
     ...defaults,
   };
 }
@@ -84,6 +89,7 @@ export function formFromQuestion(q: QuestionLike): EditorForm {
     correct: q.type === 'mcq' ? correct : null,
     answer: q.answer ?? '',
     explanation: q.explanation ?? '',
+    hint: q.hint ?? '',
   };
 }
 
@@ -123,11 +129,14 @@ export function validateForm(f: EditorForm, opts: { correctUnknownOk?: boolean }
   const ex = f.explanation.trim();
   if (!ex) e.explanation = 'Add a short explanation students see after answering.';
   else if (ex.length > LIMITS.explanation) e.explanation = `Keep it to ${LIMITS.explanation} characters (now ${ex.length}).`;
+
+  const hint = f.hint.trim();
+  if (hint.length > LIMITS.hint) e.hint = `Keep the hint to ${LIMITS.hint} characters (now ${hint.length}).`;
   return e;
 }
 
 export function hasErrors(e: FormErrors): boolean {
-  return Boolean(e.section_id || e.text || e.options?.some(Boolean) || e.correct || e.answer || e.explanation);
+  return Boolean(e.section_id || e.text || e.options?.some(Boolean) || e.correct || e.answer || e.explanation || e.hint);
 }
 
 /** First field with an error, in on-screen order — used to focus/scroll after a failed save. */
@@ -139,6 +148,7 @@ export function firstErrorField(e: FormErrors): FieldKey | 'correct' | 'section_
   if (e.correct) return 'correct';
   if (e.answer) return 'answer';
   if (e.explanation) return 'explanation';
+  if (e.hint) return 'hint';
   return null;
 }
 
@@ -153,6 +163,8 @@ export interface CreatePayload {
   options?: string[];
   correct?: number;
   answer?: string;
+  /** Omitted when blank. */
+  hint?: string;
 }
 
 /** POST /api/questions body. MCQ never carries `answer`; flashcard never carries options/correct. */
@@ -165,12 +177,14 @@ export function buildCreatePayload(f: EditorForm): CreatePayload {
     status: f.status,
     text: f.text.trim(),
     explanation: f.explanation.trim(),
+    ...(f.hint.trim() ? { hint: f.hint.trim() } : {}),
   };
   if (f.type === 'mcq') return { ...base, options: f.options.map((o) => o.trim()), correct: f.correct ?? 0 };
   return { ...base, answer: f.answer.trim() };
 }
 
-export type PatchPayload = Partial<CreatePayload>;
+/** `hint: null` clears a stored hint. */
+export type PatchPayload = Partial<Omit<CreatePayload, 'hint'>> & { hint?: string | null };
 
 const same = (a: string, b: string) => a.trim() === b.trim();
 
@@ -183,6 +197,7 @@ export function buildPatchPayload(original: EditorForm, f: EditorForm): PatchPay
   if (f.status !== original.status) p.status = f.status;
   if (!same(f.text, original.text)) p.text = f.text.trim();
   if (!same(f.explanation, original.explanation)) p.explanation = f.explanation.trim();
+  if (!same(f.hint, original.hint)) p.hint = f.hint.trim() || null;
 
   const typeChanged = f.type !== original.type;
   if (typeChanged) p.type = f.type;
@@ -232,6 +247,7 @@ export function fieldLimit(key: FieldKey): number {
   if (key === 'text') return LIMITS.text;
   if (key === 'answer') return LIMITS.answer;
   if (key === 'explanation') return LIMITS.explanation;
+  if (key === 'hint') return LIMITS.hint;
   return LIMITS.option;
 }
 
@@ -251,6 +267,7 @@ export function mapServerError(status: number, code: string, message: string): S
     return { field: 'text', message: message || 'A question with this text already exists in this topic.' };
   }
   if (status === 400) {
+    if (/\bhint\b/.test(m)) return { field: 'hint', message };
     if (/section|topic/.test(m)) return { field: 'section_id', message };
     if (/option/.test(m)) return { field: 'opt0', message };
     if (/correct/.test(m)) return { field: 'correct', message };
