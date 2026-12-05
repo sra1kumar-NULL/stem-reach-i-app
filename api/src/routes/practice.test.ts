@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 import { addDaysIso, todayInTz } from "@stemreach/core";
 import { fakeCtx, harness, STUDENT_ID } from "../test-utils.js";
-import { spyDb } from "../test-spy.js";
+import { render, spyDb } from "../test-spy.js";
 import { FailureLimiter } from "../lib/rate-limit.js";
 import * as practice from "./practice.js";
 
@@ -119,6 +119,39 @@ test("GET /days/:id lists answered then missed questions, never the answer key",
     assert.equal("correct_option" in q, false);
     assert.equal("explanation" in q, false);
   }
+});
+
+test("GET /days/:id: a topic also in today's set lists nothing, answered questions included (no answer lookup)", async () => {
+  const results = dayResults();
+  results[3] = [{ id: SEC }];
+  const res = await app(results).http.request(`/days/${SET}`);
+  assert.deepEqual(((await res.json()) as { questions: unknown[] }).questions, []);
+  const again = dayResults();
+  again[3] = [{ id: SEC }];
+  const attempt = await app(again).http.request("/attempts", post({ question_id: Q1, daily_set_id: SET, selected_option: 2 }));
+  assert.equal(attempt.status, 400);
+});
+
+test("GET /days/:id: an answer to a question no longer served still counts, but is not listed", async () => {
+  const results = dayResults();
+  results[4] = [{ question: qrow(Q1), isCorrect: true, servable: false }];
+  const res = await app(results).http.request(`/days/${SET}`);
+  const qs = ((await res.json()) as { questions: { id: string; status: string }[] }).questions;
+  assert.deepEqual(
+    qs.map((q) => [q.id, q.status]),
+    [
+      [Q2, "missed"],
+      [Q3, "missed"],
+    ],
+  );
+});
+
+test("GET /days counts every answer of the day, servable or not (switching STEMRI off never un-completes a day)", async () => {
+  const { spy, http } = app([[{ id: SET, date: past }], [{ dailySetId: SET, sectionId: SEC }], [], [{ sectionId: SEC, count: 7 }], [], []]);
+  assert.equal((await http.request("/days")).status, 200);
+  const answeredWhere = render(spy.wheres[spy.wheres.length - 2] as never).sql;
+  assert.ok(answeredWhere.includes('"submissions"."student_id"'), answeredWhere);
+  assert.ok(!answeredWhere.includes("include_default"), answeredWhere);
 });
 
 test("GET /days/:id: today's set, an unknown set or a bad uuid", async () => {

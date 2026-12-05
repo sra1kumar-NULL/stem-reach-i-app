@@ -20,6 +20,11 @@ test("practiceEligibility: today is 'today' (its questions are on the feed)", ()
   assert.equal(elig({ setDate: "2026-12-05" }), "today");
 });
 
+test("practiceEligibility: today's set for another class or before joining is not_found, not 'today'", () => {
+  assert.equal(elig({ setDate: "2026-12-05", cohorts: ["10B"] }), "not_found");
+  assert.equal(elig({ setDate: "2026-12-05", joinedOn: "2026-12-06" }), "not_found");
+});
+
 test("practiceEligibility: future, before joining, or another class is not_found", () => {
   assert.equal(elig({ setDate: "2026-12-06" }), "not_found");
   assert.equal(elig({ joinedOn: "2026-12-02" }), "not_found");
@@ -74,7 +79,7 @@ test("pickMissed: a section already at its target contributes nothing", () => {
   assert.deepEqual(pickMissed(new Map([["A", 2]]), new Map([["A", 2]]), [row("q1", "A")]), []);
 });
 
-test("summarizeDays: sections also in today's set report no missed (total = what was answered)", () => {
+test("summarizeDays: sections also in today's set are left out entirely (they are on the feed)", () => {
   const [d] = summarizeDays(
     [{ id: "S1", date: "2026-12-01" }],
     new Map([["S1", ["A", "B"]]]),
@@ -83,5 +88,5 @@ test("summarizeDays: sections also in today's set report no missed (total = what
     new Map(),
     new Set(["A"]),
   );
-  assert.deepEqual({ total: d!.total, answered: d!.answered, missed: d!.missed }, { total: 7, answered: 3, missed: 4 });
+  assert.deepEqual({ total: d!.total, answered: d!.answered, missed: d!.missed }, { total: 5, answered: 1, missed: 4 });
 });

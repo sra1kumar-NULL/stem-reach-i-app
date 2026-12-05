@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { and, eq, lte, sql } from "drizzle-orm";
-import { dailySetCohorts, dailySetSections, dailySets, questions, reviewStates, streaks, submissions } from "@stemreach/core/db/schema";
+import { dailySetCohorts, dailySetSections, dailySets, questions, reviewStates, sections, streaks, submissions } from "@stemreach/core/db/schema";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
 import { badRequest, conflict, notFound } from "../lib/http.js";
@@ -182,6 +182,15 @@ export function routes(ctx: AppContext): Hono {
       // to let students score (and extend streaks) on past or future days.
       if (set.setDate !== today) throw conflict("this revision set is not today's — refresh to get today's questions");
       if (!question.enabled || question.status !== "published") throw badRequest("question is no longer available");
+      // STEMRI question (created_by null, ADR-0002) in a topic whose switch is off: not served, so not answerable.
+      if (question.createdBy === null) {
+        const [section] = await ctx.db
+          .select({ includeDefault: sections.includeDefault })
+          .from(sections)
+          .where(eq(sections.id, question.sectionId))
+          .limit(1);
+        if (section && !section.includeDefault) throw badRequest("question is no longer available");
+      }
       // In today's activated sections, or a flashcard the student has due for
       // review (due reviews are served from any section — see lib/reviews.ts).
       if (!sectionIds.includes(question.sectionId)) {

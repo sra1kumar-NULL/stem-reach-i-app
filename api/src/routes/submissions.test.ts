@@ -55,6 +55,12 @@ test("rejects a new answer to a draft question", async () => {
   assert.ok(!calls.includes("insert"));
 });
 
+test("rejects a new answer to a STEMRI question in a topic whose STEMRI switch is off", async () => {
+  const { res, calls } = post([[set()], [mcq({ createdBy: null })], [{ id: SEC }], [], [], [{ includeDefault: false }]], { selected_option: 2 });
+  assert.equal((await res).status, 400);
+  assert.ok(!calls.includes("insert"));
+});
+
 test("replays a stored answer even when the set is no longer today's", async () => {
   const { res, calls } = post(
     [[set("2020-01-01")], [mcq()], [{ id: SEC }], [{ isCorrect: true }], [{ sectionId: SEC, count: 5 }], [{ n: 1 }]],

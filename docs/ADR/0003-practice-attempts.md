@@ -27,8 +27,11 @@ repetition or teacher reports.
   the same 404.
 - A day's missed questions are rebuilt from **current** servability (min(5, servable) per topic,
   ordered by question id so a day shows the same questions each time). Archived, draft and STEMRI-off
-  questions drop out. Topics that are also in **today's** set are left out of the missed list, so
-  practice can never reveal today's feed answers.
+  questions are not listed, but every answer the student gave that day still counts toward its topic,
+  so a later archive or STEMRI switch never turns a completed day into a missed one.
+- Topics that are also in **today's** set (as this student sees it) are left out of the day entirely,
+  answered questions included: an MCQ answered on an earlier day can be served again today, and a
+  practice attempt would otherwise grade it.
 - This is a subset of feature plan PR-08: no XP, no SRS, no streak, no `org_id` yet.
 
 ## Consequences
@@ -47,3 +50,11 @@ repetition or teacher reports.
   which questions the feed served would fix that; it is deferred (V2 backlog).
 - Attempts are rate limited per student (300/hour) because each one returns the correct answer and
   writes a row.
+- **Accepted risk:** the today exclusion is evaluated when the student asks. A student can practise a
+  past topic in the morning and meet the same MCQ later if a teacher re-activates that topic (that day
+  or later), or if it is on another class's feed today. Past-day submissions already reveal answers the
+  same way; the real fix (excluding practised/seen MCQs from the feed's top-up) changes how many
+  questions a topic can serve, so it is left for the feed-history work in the V2 backlog.
+- The per-process limiter multiplies with replicas and resets on restart; it bounds write volume only
+  (each attempt returns the answer anyway). A shared limiter and a retention rule for
+  `practice_attempts` come before scaling out.

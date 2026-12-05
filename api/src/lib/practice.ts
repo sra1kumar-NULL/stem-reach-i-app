@@ -25,9 +25,9 @@ export function practiceEligibility(i: {
   cohorts: readonly string[];
   classSection: string | null | undefined;
 }): Eligibility {
-  if (i.setDate === i.today) return "today";
+  // Visibility first, so a set the student could never see answers 404 even when it is today's.
   if (i.setDate > i.today || i.setDate < i.joinedOn || !inCohort(i.cohorts, i.classSection)) return "not_found";
-  return "ok";
+  return i.setDate === i.today ? "today" : "ok";
 }
 
 /** Key for the per-(set, section) answered counts. */
@@ -38,8 +38,8 @@ export const setSectionKey = (setId: string, sectionId: string): string => `${se
  * `total` = sum of targets; `answered` = sum of min(answered, target) so
  * reviews or a re-activated topic never push one section over and hide
  * another's gap; `missed` = sum of max(0, target - answered). Sections in
- * `noMissed` (also in today's set, so their questions are on the feed) count
- * only what was answered: no missed, and their total is the answered count.
+ * `noMissed` (also in today's set, so their questions are on the feed) are
+ * left out entirely, matching the day view, which lists nothing from them.
  */
 export function summarizeDays(
   sets: readonly { id: string; date: string }[],
@@ -54,16 +54,13 @@ export function summarizeDays(
     let counted = 0;
     let missed = 0;
     for (const sectionId of sectionsBySet.get(set.id) ?? []) {
+      if (noMissed.has(sectionId)) continue;
       const target = targetBySection.get(sectionId) ?? 0;
       const done = answered.get(setSectionKey(set.id, sectionId)) ?? 0;
       const got = Math.min(done, target);
       counted += got;
-      if (noMissed.has(sectionId)) {
-        total += got;
-      } else {
-        total += target;
-        missed += target - got;
-      }
+      total += target;
+      missed += target - got;
     }
     return { daily_set_id: set.id, date: set.date, answered: counted, total, missed, practiced: practiced.get(set.id) ?? 0 };
   });

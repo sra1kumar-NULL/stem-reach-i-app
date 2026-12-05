@@ -2163,6 +2163,7 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
     let answeredQ: string;
     let missedQs: string[];
     let bothQs: string[];
+    let bothMcq: string;
     const d = (n: number) => addDaysIso(today(), n);
 
     before(async () => {
@@ -2185,6 +2186,9 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       const tenB = await mkSet(d(-3), [oldSec]);
       await env.db.insert(dailySetCohorts).values({ dailySetId: tenB, classSection: "10B" });
       yesterdaySet = await mkSet(d(-1), [bothSec]);
+      // An MCQ answered yesterday can be served again on today's feed (same topic).
+      bothMcq = (await mkQ(bothSec, { qtype: "mcq" })).id;
+      await mkSub(STUDENT_1, bothMcq, yesterdaySet);
       await mkSet(today(), [bothSec]);
     });
 
@@ -2243,6 +2247,9 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.deepEqual(res.body.questions, []);
       const attempt = await post("/api/practice/attempts", { question_id: bothQs[0], daily_set_id: yesterdaySet, self_eval: "good" }, T.student1);
       expectStatus(attempt, 400);
+      // Answered there yesterday, but on today's feed again: practice must not grade it (answer lookup).
+      const lookup = await post("/api/practice/attempts", { question_id: bothMcq, daily_set_id: yesterdaySet, selected_option: 1 }, T.student1);
+      expectStatus(lookup, 400);
     });
 
     it("today's set is 409 practice_today for attempts and 404 for the day view", async () => {
@@ -2260,6 +2267,25 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.ok(!idsOf(res).includes(answeredQ));
       const attempt = await post("/api/practice/attempts", { question_id: answeredQ, daily_set_id: eligibleSet, self_eval: "good" }, T.student1);
       expectStatus(attempt, 400);
+    });
+  });
+
+  describe("practice after the STEMRI switch", () => {
+    it("a day completed with STEMRI questions stays completed when the topic's switch is turned off", async () => {
+      await env.reset();
+      await env.db.update(profiles).set({ createdAt: new Date(`${addDaysIso(today(), -10)}T06:00:00Z`) }).where(eq(profiles.id, STUDENT_1));
+      const sec = await mkSection(await mkChapter(43), "43.1");
+      const stemri = [await mkQ(sec), await mkQ(sec)];
+      const day = await mkSet(addDaysIso(today(), -4), [sec]);
+      for (const q of stemri) await mkSub(STUDENT_1, q.id, day);
+      await mkQ(sec, { createdBy: TEACHER_A }); // written later by a teacher
+
+      expectStatus(await patch(`/api/sections/${sec}`, { include_default: false }), 200);
+      const days = (await get("/api/practice/days", T.student1)).body.days as { daily_set_id: string; missed: number }[];
+      assert.equal(days.find((x) => x.daily_set_id === day)?.missed, 0);
+      const view = await get(`/api/practice/days/${day}`, T.student1);
+      expectStatus(view, 200);
+      assert.deepEqual(view.body.questions, [], "switched-off answers are not listed, and nothing is missed");
     });
   });
 });

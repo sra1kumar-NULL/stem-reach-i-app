@@ -53,9 +53,9 @@ function visibleToStudent(db: AppContext["db"], classSection: string | null | un
 }
 
 /**
- * Sections of TODAY's set as this student sees it. Their unanswered questions
- * are on today's feed, so practice must not list them as missed (it would
- * reveal today's answers through the attempt grade).
+ * Sections of TODAY's set as this student sees it. Their questions can be on
+ * today's feed (MCQs answered on an earlier day are served again), so practice
+ * lists nothing from them: an attempt would reveal today's answers.
  */
 async function todaysSections(ctx: AppContext, profile: Profile, today: string): Promise<Set<string>> {
   const rows = await ctx.db
@@ -86,8 +86,11 @@ async function loadDay(ctx: AppContext, profile: Profile, setId: string, today: 
 
 /**
  * THE list of questions a day offers for practice; the day view shows it and
- * attempts are accepted only for questions in it. Answered (servable) ones
- * first, then the missed ones rebuilt from current servability.
+ * attempts are accepted only for questions in it. Answered ones first, then
+ * the missed ones rebuilt from current servability. Only servable questions
+ * are listed, but every answer of that day counts toward its topic, so a
+ * question archived or switched off later never turns a done day into missed.
+ * Topics also in today's set are left out entirely.
  * Reads: set sections, today's sections, answered, targets, missed pool.
  */
 async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string, set: DaySet, today: string) {
@@ -97,10 +100,10 @@ async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string
   const onFeedToday = await todaysSections(ctx, profile, today);
 
   const answered = await ctx.db
-    .select({ question: questions, isCorrect: submissions.isCorrect })
+    .select({ question: questions, isCorrect: submissions.isCorrect, servable: sql<boolean>`(${servableWhere(pref)})` })
     .from(submissions)
     .innerJoin(questions, eq(questions.id, submissions.questionId))
-    .where(and(eq(submissions.studentId, studentId), eq(submissions.dailySetId, set.id), servableWhere(pref)))
+    .where(and(eq(submissions.studentId, studentId), eq(submissions.dailySetId, set.id)))
     .orderBy(asc(submissions.answeredAt), asc(questions.id));
 
   const answeredBySection = new Map<string, number>();
@@ -125,8 +128,9 @@ async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string
     missed = pickMissed(targets, answeredBySection, pool);
   }
 
+  const listed = answered.filter((a) => a.servable !== false && !onFeedToday.has(a.question.sectionId));
   const items: { row: QuestionRow; status: PracticeStatus }[] = [
-    ...answered.map((a) => ({ row: a.question, status: (a.isCorrect === true ? "correct" : "wrong") as PracticeStatus })),
+    ...listed.map((a) => ({ row: a.question, status: (a.isCorrect === true ? "correct" : "wrong") as PracticeStatus })),
     ...missed.map((row) => ({ row, status: "missed" as PracticeStatus })),
   ];
   return items;
@@ -174,7 +178,8 @@ export function routes(
       .from(submissions)
       .innerJoin(questions, eq(questions.id, submissions.questionId))
       .innerJoin(dailySetSections, and(eq(dailySetSections.dailySetId, submissions.dailySetId), eq(dailySetSections.sectionId, questions.sectionId)))
-      .where(and(eq(submissions.studentId, studentId), inArray(submissions.dailySetId, setIds), servableWhere(profile.questionLanguage)))
+      // Every answer counts, servable or not, like the day view (see dayQuestions).
+      .where(and(eq(submissions.studentId, studentId), inArray(submissions.dailySetId, setIds)))
       .groupBy(submissions.dailySetId, questions.sectionId);
     const practicedRows = await ctx.db
       .select({ dailySetId: practiceAttempts.dailySetId, n: sql<number>`count(distinct ${practiceAttempts.questionId})::int` })

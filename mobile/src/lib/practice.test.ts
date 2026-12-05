@@ -27,3 +27,7 @@ test('dayLabel: missed, practised, and all done', () => {
   assert.equal(dayLabel(day('a', { answered: 8, missed: 0 })), '8 of 8 done');
   assert.equal(dayLabel(day('a', { answered: 8, missed: 0, practiced: 1 })), '8 of 8 done · practised 1');
 });
+
+test('dayLabel: a day with nothing to practise (topics on today\'s feed, or none servable)', () => {
+  assert.equal(dayLabel(day('a', { total: 0, answered: 0, missed: 0 })), 'Nothing to practise');
+});
