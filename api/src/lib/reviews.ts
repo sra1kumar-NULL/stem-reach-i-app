@@ -1,5 +1,5 @@
-import { and, eq, isNull, lte, notInArray, sql, type SQL } from "drizzle-orm";
-import { questions, reviewStates, submissions } from "@stemreach/core/db/schema";
+import { and, eq, isNull, lte, not, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { questions, reviewStates, sections, submissions } from "@stemreach/core/db/schema";
 import type { AppContext } from "./http.js";
 import { languageFilterFor } from "./language.js";
 
@@ -13,12 +13,43 @@ export function isDefaultBank(): SQL {
 }
 
 /**
- * THE definition of a servable question: enabled AND published AND in the
- * student's language (`both` = every language). Used by the feed, submissions,
+ * Servable regardless of language: enabled AND published AND (teacher-written,
+ * or STEMRI in a topic whose switch includes it). The section check is an
+ * uncorrelated subquery so Postgres evaluates it once (hashed SubPlan), not
+ * per row; `sections` is tiny.
+ */
+export function servableBaseWhere(): SQL {
+  return and(
+    eq(questions.enabled, true),
+    eq(questions.status, "published"),
+    or(
+      not(isDefaultBank()),
+      sql`${questions.sectionId} in (select ${sections.id} from ${sections} where ${sections.includeDefault})`,
+    ),
+  ) as SQL;
+}
+
+/**
+ * THE definition of a servable question: the base rule AND in the student's
+ * language (`both` = every language). Used by the feed, submissions progress,
  * reports, /me and the due-review queries; see lib/progress.ts.
  */
 export function servableWhere(pref?: string | null): SQL {
-  return and(eq(questions.enabled, true), eq(questions.status, "published"), languageFilterFor(pref)) as SQL;
+  return and(servableBaseWhere(), languageFilterFor(pref)) as SQL;
+}
+
+/**
+ * Join condition for "questions students can receive in this section", for
+ * queries that already join `sections` (activation question counts): uses the
+ * joined row's switch directly instead of the subquery.
+ */
+export function servableJoin(): SQL {
+  return and(
+    eq(questions.sectionId, sections.id),
+    eq(questions.enabled, true),
+    eq(questions.status, "published"),
+    or(not(isDefaultBank()), eq(sections.includeDefault, true)),
+  ) as SQL;
 }
 
 /** Hard cap on the whole daily queue (reviews take priority). */

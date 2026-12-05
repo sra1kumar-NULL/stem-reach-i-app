@@ -6,7 +6,7 @@
  */
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { sql } from "drizzle-orm";
+import { and, inArray, isNull, sql } from "drizzle-orm";
 import { chapters, dailySets, dailySetSections, passwordResets, questionRevisions, questions, reviewStates, sections, streaks, submissions } from "@stemreach/core/db/schema";
 import { SeedContent } from "@stemreach/core/content";
 import { addDaysIso, todayInTz } from "@stemreach/core";
@@ -2112,6 +2112,44 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
 
     it("students cannot flip the switch", async () => {
       expectStatus(await patch(`/api/sections/${mixed}`, { include_default: false }, T.student1), 403);
+    });
+
+    it("switch off: feed, daily target and activation count use only teacher questions; back on restores them", async () => {
+      const activate = async () => {
+        const res = await post("/api/activations", { section_ids: [mixed] });
+        expectStatus(res, 200);
+        return (res.body.sections as { id: string; question_count: number }[]).find((x) => x.id === mixed)!.question_count;
+      };
+      assert.equal(await activate(), 6);
+      const onFeed = await get("/api/feed/today", T.student1);
+      expectStatus(onFeed, 200);
+      assert.equal(onFeed.body.progress.total, 5);
+
+      expectStatus(await patch(`/api/sections/${mixed}`, { include_default: false }), 200);
+      assert.equal(await activate(), 2, "activation count drops to the teacher questions");
+      const offFeed = await get("/api/feed/today", T.student1);
+      expectStatus(offFeed, 200);
+      assert.equal(offFeed.body.progress.total, 2, "daily target counts only servable questions");
+      const served = (offFeed.body.questions as { id: string }[]).map((q) => q.id);
+      assert.ok(served.length > 0, "teacher questions are still served");
+      const stemriServed = await env.db
+        .select({ id: questions.id })
+        .from(questions)
+        .where(and(inArray(questions.id, served), isNull(questions.createdBy)));
+      assert.equal(stemriServed.length, 0, "no STEMRI question is served while the switch is off");
+
+      expectStatus(await patch(`/api/sections/${mixed}`, { include_default: true }), 200);
+      const backFeed = await get("/api/feed/today", T.student1);
+      assert.equal(backFeed.body.progress.total, 5);
+    });
+
+    it("a topic with only STEMRI questions and the switch off gives an empty feed", async () => {
+      expectStatus(await patch(`/api/sections/${stemriOnly}`, { include_default: false }), 200);
+      expectStatus(await post("/api/activations", { section_ids: [stemriOnly] }), 200);
+      const feed = await get("/api/feed/today", T.student1);
+      expectStatus(feed, 200);
+      assert.equal(feed.body.empty, true);
+      assert.equal((await syllabusSection(stemriOnly)).enabled_question_count, 0);
     });
   });
 });
