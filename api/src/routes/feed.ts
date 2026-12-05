@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { eq, inArray } from "drizzle-orm";
 import { dailySetCohorts, dailySetSections, dailySets, sections, chapters } from "@stemreach/core/db/schema";
 import { buildDailyQueue } from "../lib/progress.js";
+import { inCohort } from "../lib/cohort.js";
 import { toStudentQuestionDto } from "../lib/student-question-dto.js";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
@@ -33,12 +34,7 @@ export function routes(ctx: AppContext): Hono {
       .from(dailySetCohorts)
       .where(eq(dailySetCohorts.dailySetId, set.id));
 
-    if (cohorts.length > 0) {
-      const studentSection = c.var.user.profile.classSection ?? null;
-      if (!studentSection || !cohorts.some((ch) => ch.classSection === studentSection)) {
-        return c.json(empty);
-      }
-    }
+    if (!inCohort(cohorts.map((ch) => ch.classSection), c.var.user.profile.classSection)) return c.json(empty);
 
     const setSections = await ctx.db
       .select({ id: dailySetSections.sectionId })

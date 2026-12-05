@@ -5,6 +5,7 @@ import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
 import { badRequest, conflict, notFound } from "../lib/http.js";
 import { buildDailyQueue } from "../lib/progress.js";
+import { inCohort } from "../lib/cohort.js";
 import { parseBody } from "../lib/validate.js";
 import {
   SubmissionRequest,
@@ -169,11 +170,8 @@ export function routes(ctx: AppContext): Hono {
       .from(dailySetCohorts)
       .where(eq(dailySetCohorts.dailySetId, set.id));
 
-    if (cohorts.length > 0 && !existing) {
-      const studentSection = c.var.user.profile.classSection ?? null;
-      if (!studentSection || !cohorts.some((ch) => ch.classSection === studentSection)) {
-        throw badRequest("question is not part of your daily set");
-      }
+    if (!existing && !inCohort(cohorts.map((ch) => ch.classSection), c.var.user.profile.classSection)) {
+      throw badRequest("question is not part of your daily set");
     }
 
     let isCorrect: boolean;
