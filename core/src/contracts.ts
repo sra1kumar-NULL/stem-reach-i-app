@@ -43,6 +43,9 @@ export type Subject = z.infer<typeof SUBJECT>;
 
 // ── Canonical authored-question shape (shared by seed content & teacher input) ──
 
+/** Optional clue shown before answering (never the answer). Trimmed; 1-300 chars. */
+export const HINT = z.string().trim().min(1).max(300).refine(noNul, NUL_MSG);
+
 /**
  * The fields every question has, regardless of who authored it. `content/*.json`
  * (SeedQuestion) and teacher API input (CreateQuestionRequest) are both built from
@@ -57,6 +60,7 @@ export const AuthoredQuestion = z.object({
   correct: z.number().int().min(0).max(3).optional(),
   answer: z.string().min(1).max(1000).refine(noNul, NUL_MSG).optional(),
   explanation: z.string().min(1).max(1000).refine(noNul, NUL_MSG),
+  hint: HINT.optional(),
 });
 export type AuthoredQuestion = z.infer<typeof AuthoredQuestion>;
 
@@ -100,6 +104,8 @@ export const QuestionDto = z.object({
   answer: z.string().nullable(),
   /** True when this flashcard is a scheduled review (due via SRS), false for new cards. */
   is_review: z.boolean().optional(),
+  /** Optional clue (additive; older API builds omit it). */
+  hint: z.string().nullable().optional(),
 });
 export type QuestionDto = z.infer<typeof QuestionDto>;
 
@@ -148,6 +154,8 @@ export const TeacherQuestionDto = z.object({
   submission_count: z.number().int().min(0).optional(),
   /** Index (0-3) of the correct option for MCQs; null for flashcards. Teachers only (this DTO is never sent to students). */
   correct_option: z.number().int().min(0).max(3).nullable().optional(),
+  /** Optional clue students can reveal (additive). */
+  hint: z.string().nullable().optional(),
 });
 export type TeacherQuestionDto = z.infer<typeof TeacherQuestionDto>;
 
@@ -390,6 +398,8 @@ export const UpdateQuestionRequest = z
     correct: AuthoredQuestion.shape.correct,
     answer: AuthoredQuestion.shape.answer,
     explanation: AuthoredQuestion.shape.explanation.optional(),
+    /** null clears the hint; an absent key keeps it. */
+    hint: HINT.nullable().optional(),
     status: QUESTION_STATUS.optional(),
     /** false = archive, true = restore. */
     enabled: z.boolean().optional(),

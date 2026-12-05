@@ -283,3 +283,22 @@ Every reset is recorded in `password_resets`. Limit: 20 resets per teacher per h
 - Real-database suite (65 tests, runs the real routes and SQL): start any empty Postgres 16, then
   `TEST_DATABASE_URL=postgresql://postgres:test@localhost:55432/stem npm test -w api`.
   **It truncates every table — never point it at a database you care about.** CI runs it automatically (job `db-integration`).
+
+---
+
+## Feedback round (Dec 2026): hints, STEMRI switch, past questions
+
+Each part ships with its own SQL file in `docs/migrations/2026-12-05-*.sql`. For each part, in order:
+
+1. Run that part's SQL file in Supabase -> SQL Editor (idempotent; safe to re-run).
+2. Deploy the API.
+3. Release the app build.
+
+> **A skipped migration takes down the whole API, not just the new feature.** The API's startup
+> schema check (`api/src/lib/schema-check.ts`) compares the database with the Drizzle schema and
+> refuses to boot when a column or table is missing. If that happens, run every SQL file in
+> `docs/migrations/` (oldest first; all are idempotent) and restart.
+
+| Part | SQL file | Adds |
+|---|---|---|
+| B (hints) | `2026-12-05-question-hints.sql` | `questions.hint` |

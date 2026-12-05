@@ -36,7 +36,8 @@ test("findMissing reports missing tables and columns, none when complete", () =>
 test("message names the missing items and the migration file", () => {
   const msg = formatMissingMessage(["profiles.question_language", "password_resets"]);
   assert.match(msg, /Database is missing: profiles\.question_language, password_resets/);
-  assert.match(msg, /2026-10-04-round2-ALL\.sql/);
+  assert.match(msg, /docs\/migrations\//);
+  assert.match(msg, /every SQL file/);
   assert.match(msg, /SQL editor/);
 });
 

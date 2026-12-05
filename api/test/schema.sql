@@ -61,6 +61,7 @@ CREATE TABLE "questions" (
 	"correct_option" smallint,
 	"answer" text,
 	"explanation" text,
+	"hint" text,
 	"difficulty" text DEFAULT 'medium' NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"status" text DEFAULT 'published' NOT NULL,

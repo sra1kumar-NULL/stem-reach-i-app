@@ -47,6 +47,8 @@ export const questions = pgTable(
     correctOption: smallint("correct_option"),
     answer: text("answer"),
     explanation: text("explanation"),
+    /** Optional clue shown before answering. Nullable — existing rows stay valid. */
+    hint: text("hint"),
     difficulty: text("difficulty", { enum: ["easy", "medium", "hard"] }).notNull().default("medium"),
     enabled: boolean("enabled").notNull().default(true),
     /** `draft` questions are never served to students. */

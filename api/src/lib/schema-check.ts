@@ -12,7 +12,7 @@ export type ExistingColumn = {
   column_name: string;
 };
 
-export const MIGRATION_HINT = "docs/migrations/2026-10-04-round2-ALL.sql";
+export const MIGRATION_HINT = "docs/migrations/";
 
 /** Tables and columns the code expects, read from the Drizzle schema (no hand-written list). */
 export function expectedFromSchema(mod: Record<string, unknown> = schema): ExpectedTable[] {
@@ -48,7 +48,7 @@ export function findMissing(expected: ExpectedTable[], existing: ExistingColumn[
 export function formatMissingMessage(missing: string[]): string {
   return [
     `Database is missing: ${missing.join(", ")}`,
-    `Run ${MIGRATION_HINT} in the Supabase SQL editor, then redeploy/restart.`,
+    `Run every SQL file in ${MIGRATION_HINT} (oldest first; all are idempotent) in the Supabase SQL editor, then redeploy/restart.`,
     "(Set SKIP_SCHEMA_CHECK=1 to bypass this check.)",
   ].join("\n");
 }

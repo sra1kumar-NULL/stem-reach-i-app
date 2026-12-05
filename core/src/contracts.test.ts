@@ -5,6 +5,7 @@ import {
   CreateQuestionRequest,
   DeleteQuestionParams,
   ListQuestionsQuery,
+  QuestionDto,
   SignupRequest,
 } from "./contracts.ts";
 import { SeedQuestion } from "./content.ts";
@@ -195,4 +196,24 @@ test("teacher-set reset contracts: optional temp password, strict, length bounds
   assert.equal(ResetStudentPasswordRequest.safeParse({ student_id: "x" }).success, false, "strict");
   assert.equal(ChangePasswordRequest.safeParse({ new_password: "x".repeat(73) }).success, false, "bcrypt limit");
   assert.equal(ChangePasswordRequest.safeParse({ new_password: "longenough1", id: "x" }).success, false, "strict");
+});
+
+test("hint: optional, trimmed, 1-300 chars, no NUL", () => {
+  const base = { type: "flashcard", text: "Q", answer: "A", explanation: "E" };
+  assert.equal(SeedQuestion.parse({ ...base, hint: "  think volts  " }).hint, "think volts");
+  assert.ok(SeedQuestion.safeParse(base).success);
+  for (const bad of ["   ", "x".repeat(301), "a\u0000b"]) assert.equal(SeedQuestion.safeParse({ ...base, hint: bad }).success, false, JSON.stringify(bad));
+  assert.equal(CreateQuestionRequest.parse({ ...base, section_id: SECTION_ID, hint: "h" }).hint, "h");
+});
+
+test("UpdateQuestionRequest accepts hint: null to clear", () => {
+  assert.equal(UpdateQuestionRequest.parse({ hint: null }).hint, null);
+  assert.equal(UpdateQuestionRequest.safeParse({ hint: "x".repeat(301) }).success, false);
+});
+
+test("QuestionDto keeps hint and still parses without it", () => {
+  const q = { id: QUESTION_ID, section_id: SECTION_ID, type: "mcq", question_text: "Q", options: ["a", "b", "c", "d"], answer: null };
+  assert.equal(QuestionDto.parse({ ...q, hint: "h" }).hint, "h");
+  assert.equal(QuestionDto.parse({ ...q, hint: null }).hint, null);
+  assert.ok(QuestionDto.safeParse(q).success);
 });
