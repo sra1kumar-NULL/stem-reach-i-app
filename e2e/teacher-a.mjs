@@ -84,7 +84,7 @@ check('API created a throwaway question', tmp.status === 201);
 const del = await api(await tokenFor('teacher@stemri.local'), 'DELETE', `/api/questions/${tmp.json.id}`);
 check('unused question can be deleted', del.status === 200);
 const used = await dbq("select id from questions where qtype='mcq' and enabled and status='published' limit 1");
-await api(await tokenFor('s2@stemri.local'), 'POST', '/api/submissions', { question_id: used, daily_set_id: await dbq('select id from daily_sets limit 1'), selected_option: 0 });
+await api(await tokenFor('s2@stemri.local'), 'POST', '/api/submissions', { question_id: used, daily_set_id: await dbq("select id from daily_sets where set_date=(now() at time zone 'Asia/Kolkata')::date"), selected_option: 0 });
 const lock = await api(await tokenFor('teacher@stemri.local'), 'PATCH', `/api/questions/${used}`, { correct: 3 });
 const inUse = Number(await dbq(`select count(*) from submissions where question_id='${used}'`)) > 0;
 check('answered question: changing the correct option is refused (409)', !inUse || lock.status === 409, `${lock.status} ${JSON.stringify(lock.json)}`);

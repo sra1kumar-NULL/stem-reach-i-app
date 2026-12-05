@@ -1,0 +1,134 @@
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { getPracticeDay, submitPracticeAttempt } from '@/api/practice';
+import { BackButton } from '@/components/back-button';
+import { ErrorState } from '@/components/error-state';
+import { type PagerStats, QuestionPager } from '@/components/student/question-pager';
+import { Box } from '@/components/ui/box';
+import { Button, ButtonText } from '@/components/ui/button';
+import { Heading } from '@/components/ui/heading';
+import { LoadingScreen } from '@/components/ui/loading-screen';
+import { Text as UIText } from '@/components/ui/text';
+import { Type } from '@/constants/theme';
+import { formatShortDate } from '@/lib/calendar';
+import { cardLabel } from '@/lib/feed-queue';
+import { toFriendlyError } from '@/lib/friendly-error';
+import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus, QuestionDto, SelfEval } from '@stemreach/core';
+
+const STATUS_LABEL: Record<PracticeStatus, string> = {
+  missed: 'Missed',
+  wrong: 'Got it wrong',
+  correct: 'Got it right',
+};
+
+const PAST: Href = '/(student)/past' as Href;
+
+export default function PracticeScreen() {
+  const insets = useSafeAreaInsets();
+  const { set } = useLocalSearchParams<{ set?: string }>();
+  const [day, setDay] = useState<PracticeDayResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<PagerStats | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    setDone(null);
+    setDay(null);
+    if (!set) {
+      setError('That day could not be found.');
+      return;
+    }
+    try {
+      setDay(await getPracticeDay(set));
+    } catch (e) {
+      setError(toFriendlyError(e, 'Could not load that day.'));
+    }
+  }, [set]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const labelFor = useCallback((q: QuestionDto, index: number, count: number) => {
+    const status = (q as PracticeQuestionDto).status;
+    return `${STATUS_LABEL[status] ?? 'Practice'} · ${cardLabel(index, count)}`;
+  }, []);
+
+  const handleSubmit = useCallback(
+    (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => {
+      if (!day) return Promise.reject(new Error('day not loaded'));
+      return submitPracticeAttempt({ question_id: questionId, daily_set_id: day.daily_set_id, ...body });
+    },
+    [day],
+  );
+
+  if (error) {
+    return (
+      <ErrorState fill message={error} onRetry={load}>
+        <BackButton fallback={PAST} label="Back to past questions" />
+      </ErrorState>
+    );
+  }
+  if (!day) return <LoadingScreen label="Loading that day's questions" />;
+
+  const header = (
+    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <BackButton fallback={PAST} iconOnly label="Back to past questions" />
+      <View style={styles.headerText}>
+        <Heading accessibilityRole="header" className="text-xl" style={Type.heading} numberOfLines={1}>
+          {`Practice · ${formatShortDate(day.date)}`}
+        </Heading>
+        <UIText className="text-xs text-muted-foreground" style={Type.body}>
+          Practice doesn&apos;t change your streak or scores
+        </UIText>
+      </View>
+    </View>
+  );
+
+  if (done || day.questions.length === 0) {
+    const empty = day.questions.length === 0;
+    return (
+      <Box className="flex-1 bg-background">
+        {header}
+        <Box className="flex-1 items-center justify-center p-8 gap-4">
+          <Text style={{ fontSize: 56 }} accessible={false}>
+            {empty ? '🗂️' : '✅'}
+          </Text>
+          <Heading accessibilityRole="header" className="text-center text-2xl" style={Type.heading}>
+            {empty ? 'Nothing to practise here' : 'Day done'}
+          </Heading>
+          <UIText className="text-muted-foreground text-center" style={Type.body}>
+            {empty
+              ? "This day's topics are on today's feed, or its questions are no longer available."
+              : done && done.attempted > 0
+                ? `${done.correct} of ${done.attempted} right this time.`
+                : 'You went through every card.'}
+          </UIText>
+          <Button
+            variant="default"
+            className="min-h-11 rounded-xl"
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(PAST))}
+            accessibilityRole="button"
+          >
+            <ButtonText style={Type.bodyBold}>Back to past questions</ButtonText>
+          </Button>
+        </Box>
+      </Box>
+    );
+  }
+
+  return (
+    <Box className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
+      {header}
+      <QuestionPager questions={day.questions} labelFor={labelFor} onSubmit={handleSubmit} onFinish={setDone} />
+    </Box>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingBottom: 8 },
+  headerText: { flex: 1, gap: 2 },
+});

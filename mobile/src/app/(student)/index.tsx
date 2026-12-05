@@ -155,6 +155,7 @@ export default function FeedScreen() {
 
   const openProfile = () => router.push('/profile' as Href);
   const openStudy = () => router.push('/(self-study)');
+  const openPast = () => router.push('/(student)/past' as Href);
 
   // Offline self-study / profile (theme and sign out live there): shared by the
   // empty and error states so a student is never stuck on a screen with only Retry.
@@ -169,6 +170,17 @@ export default function FeedScreen() {
         <Ionicons name="library-outline" size={14} color={theme.textSecondary} />
         <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
           My decks
+        </UIText>
+      </Pressable>
+      <Pressable
+        onPress={openPast}
+        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]}
+        accessibilityRole="button"
+        accessibilityLabel="Past questions"
+      >
+        <Ionicons name="time-outline" size={14} color={theme.textSecondary} />
+        <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
+          Past questions
         </UIText>
       </Pressable>
       <Pressable
