@@ -217,3 +217,29 @@ test("QuestionDto keeps hint and still parses without it", () => {
   assert.equal(QuestionDto.parse({ ...q, hint: null }).hint, null);
   assert.ok(QuestionDto.safeParse(q).success);
 });
+
+// ── Practice (feedback round D) ────────────────────────────────────────────
+
+import { PracticeAttemptRequest, PracticeDaysQuery, PracticeQuestionDto } from "./contracts.ts";
+
+test("PracticeDaysQuery: limit defaults to 30, max 60, before must be a real date", () => {
+  assert.equal(PracticeDaysQuery.parse({}).limit, 30);
+  assert.equal(PracticeDaysQuery.parse({ limit: "60" }).limit, 60);
+  assert.equal(PracticeDaysQuery.safeParse({ limit: "61" }).success, false);
+  assert.equal(PracticeDaysQuery.safeParse({ limit: "0" }).success, false);
+  assert.equal(PracticeDaysQuery.safeParse({ before: "2026-02-30" }).success, false);
+});
+
+test("PracticeAttemptRequest: exactly one of selected_option / self_eval", () => {
+  const base = { question_id: QUESTION_ID, daily_set_id: SECTION_ID };
+  assert.ok(PracticeAttemptRequest.safeParse({ ...base, selected_option: 2 }).success);
+  assert.ok(PracticeAttemptRequest.safeParse({ ...base, self_eval: "good" }).success);
+  assert.equal(PracticeAttemptRequest.safeParse({ ...base, selected_option: 2, self_eval: "good" }).success, false);
+  assert.equal(PracticeAttemptRequest.safeParse(base).success, false);
+});
+
+test("PracticeQuestionDto: a student question plus correct / wrong / missed", () => {
+  const q = { id: QUESTION_ID, section_id: SECTION_ID, type: "flashcard", question_text: "Q", options: null, answer: "A" };
+  assert.ok(PracticeQuestionDto.safeParse({ ...q, status: "missed" }).success);
+  assert.equal(PracticeQuestionDto.safeParse({ ...q, status: "skipped" }).success, false);
+});

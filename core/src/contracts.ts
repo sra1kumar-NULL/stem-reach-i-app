@@ -633,3 +633,62 @@ export const StudentSectionsResponse = z.object({
   sections: z.array(z.string()),
 });
 export type StudentSectionsResponse = z.infer<typeof StudentSectionsResponse>;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Feedback round (Dec 2026) — practice: past days and missed questions.
+// ADDITIVE ONLY. Practice attempts never touch submissions, streaks, SRS or
+// reports (ADR-0003).
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** GET /api/practice/days — newest first; `before` pages to older days (exclusive). */
+export const PracticeDaysQuery = z.object({
+  before: ISO_DATE.optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(30),
+});
+export type PracticeDaysQuery = z.infer<typeof PracticeDaysQuery>;
+
+/** One past day the student could see. `missed` comes from daily submissions only; practice shows as `practiced`. */
+export const PracticeDayDto = z.object({
+  daily_set_id: z.string().uuid(),
+  date: ISO_DATE,
+  /** Daily answers that counted toward the target (per topic, capped at its target). */
+  answered: z.number().int().min(0),
+  /** The day's target with today's servable questions (min(5, servable) per topic). */
+  total: z.number().int().min(0),
+  missed: z.number().int().min(0),
+  /** Distinct questions of that day the student has practised. */
+  practiced: z.number().int().min(0),
+});
+export type PracticeDayDto = z.infer<typeof PracticeDayDto>;
+
+export const PracticeDaysResponse = z.object({
+  days: z.array(PracticeDayDto),
+  /** Pass as `before` for the next (older) page; null when there is none. */
+  next_before: z.string().nullable(),
+});
+export type PracticeDaysResponse = z.infer<typeof PracticeDaysResponse>;
+
+export const PRACTICE_STATUS = z.enum(["correct", "wrong", "missed"]);
+export type PracticeStatus = z.infer<typeof PRACTICE_STATUS>;
+
+/** A question as served for practice: same fields as the feed (no answer key) plus how the student did that day. */
+export const PracticeQuestionDto = QuestionDto.extend({ status: PRACTICE_STATUS });
+export type PracticeQuestionDto = z.infer<typeof PracticeQuestionDto>;
+
+export const PracticeDayResponse = z.object({
+  daily_set_id: z.string().uuid(),
+  date: ISO_DATE,
+  questions: z.array(PracticeQuestionDto),
+});
+export type PracticeDayResponse = z.infer<typeof PracticeDayResponse>;
+
+/** POST /api/practice/attempts — same shape and rule as a daily submission. */
+export const PracticeAttemptRequest = SubmissionRequest;
+export type PracticeAttemptRequest = z.infer<typeof PracticeAttemptRequest>;
+
+export const PracticeAttemptResponse = z.object({
+  is_correct: z.boolean(),
+  correct_option: z.number().int().min(0).max(3).nullable(),
+  explanation: z.string().nullable(),
+});
+export type PracticeAttemptResponse = z.infer<typeof PracticeAttemptResponse>;

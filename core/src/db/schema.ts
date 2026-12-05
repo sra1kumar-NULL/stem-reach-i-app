@@ -186,6 +186,36 @@ export const reviewStates = pgTable(
   ],
 );
 
+/**
+ * Practice answers on past days (retakes and missed questions). Kept apart
+ * from `submissions` so they never change streaks, SRS, progress or reports
+ * (ADR-0003). `question_id` is RESTRICT on purpose: a question with practice
+ * history must be archived, not deleted.
+ */
+export const practiceAttempts = pgTable(
+  "practice_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+    dailySetId: uuid("daily_set_id")
+      .notNull()
+      .references(() => dailySets.id, { onDelete: "cascade" }),
+    selectedOption: smallint("selected_option"),
+    selfEval: text("self_eval", { enum: ["got_it", "need_practice", "again", "hard", "good", "easy"] }),
+    isCorrect: boolean("is_correct").notNull(),
+    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("idx_practice_attempts_student_set").on(t.studentId, t.dailySetId),
+    index("idx_practice_attempts_question").on(t.questionId),
+  ],
+);
+
 /** Audit trail of teacher-initiated student password resets. Never holds the password. */
 export const passwordResets = pgTable(
   "password_resets",

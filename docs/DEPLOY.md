@@ -303,6 +303,7 @@ Each part ships with its own SQL file in `docs/migrations/2026-12-05-*.sql`. For
 |---|---|---|
 | B (hints) | `2026-12-05-question-hints.sql` | `questions.hint` |
 | C (STEMRI switch) | `2026-12-05-section-default-bank.sql` | `sections.include_default` (default true) |
+| D (past questions) | `2026-12-05-practice-attempts.sql` | table `practice_attempts` (RLS on, no policies) |
 
 **Before shipping C**, the owner runs this read-only query on production and confirms that every STEMRI
 default question has `created_by IS NULL` (no default content was loaded through the in-app CSV import,

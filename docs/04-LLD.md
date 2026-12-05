@@ -119,6 +119,14 @@ Idempotent: same (student, question, set) → returns stored result, never dupli
 
 **`GET /api/me`** → `{profile, streak: {current, best, last_active_date}, totals: {questions_answered, accuracy}}`
 
+**Practice (past days, ADR-0003)** — student only; never changes streaks, progress, SRS or reports.
+- `GET /api/practice/days?before=&limit=` → `{days: [{daily_set_id, date, answered, total, missed, practiced}], next_before}`
+  (newest first; days before the student joined or for other classes are not listed; `limit` 1-60, default 30).
+- `GET /api/practice/days/:setId` → `{daily_set_id, date, questions: [question + status: correct|wrong|missed]}`
+  (no answer key; 404 for today, future, other-class or pre-join days).
+- `POST /api/practice/attempts` (same body as `/api/submissions`) → `{is_correct, correct_option, explanation}`;
+  409 `practice_today` for today's set, 400 when the question is not part of that day, 429 over 300 attempts/hour.
+
 ### Teacher endpoints
 
 **`GET /api/syllabus`** → chapters+sections tree incl. question counts + `enabled` status. Each section
