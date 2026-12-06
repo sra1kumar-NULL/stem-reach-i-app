@@ -97,7 +97,9 @@ export async function loadWindow(
   const links = await ctx.db
     .select({ dailySetId: dailySetSections.dailySetId, sectionId: dailySetSections.sectionId })
     .from(dailySetSections)
-    .where(inArray(dailySetSections.dailySetId, setIds));
+    .where(inArray(dailySetSections.dailySetId, setIds))
+    // Stable topic order, so a day lists its pending questions in the same order on every fetch.
+    .orderBy(asc(dailySetSections.sectionId));
   const onFeedToday = await todaysSections(ctx, profile, today);
 
   const sectionsBySet = new Map<string, string[]>();
