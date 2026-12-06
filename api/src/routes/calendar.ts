@@ -11,7 +11,7 @@ import {
   type CalendarMonthResponse,
 } from "@stemreach/core";
 import { requireRole } from "../lib/auth.js";
-import { localDayOf, localDayStart } from "../lib/dates.js";
+import { isLateSql, localDayOf, localDayStart } from "../lib/dates.js";
 import { badRequest, type AppContext } from "../lib/http.js";
 import { toTeacherQuestionDto } from "../lib/question-dto.js";
 import { parseOr400 } from "../lib/validate.js";
@@ -107,13 +107,16 @@ export function routes(ctx: AppContext): Hono {
       .limit(DAY_QUESTION_LIMIT);
 
     let participation: CalendarDayResponse["participation"] = null;
+    let lateAnswers = 0;
     if (set) {
+      // Late answers (ADR-0004) count toward the day's participation and are counted separately.
       const [answered] = await ctx.db
-        .select({ n: countDistinct(submissions.studentId) })
+        .select({ n: countDistinct(submissions.studentId), late: sql<number>`count(*) filter (where ${isLateSql(tz, set.date)})::int` })
         .from(submissions)
         .where(eq(submissions.dailySetId, set.daily_set_id));
       const [students] = await ctx.db.select({ n: count() }).from(profiles).where(eq(profiles.role, "student"));
       participation = { answered_students: Number(answered?.n ?? 0), total_students: Number(students?.n ?? 0) };
+      lateAnswers = Number(answered?.late ?? 0);
     }
 
     const body: CalendarDayResponse = {
@@ -121,6 +124,7 @@ export function routes(ctx: AppContext): Hono {
       activated_sections: set?.sections ?? [],
       questions_created: created.map((q) => toTeacherQuestionDto(q)),
       participation,
+      late_answers: lateAnswers,
     };
     return c.json(body);
   });

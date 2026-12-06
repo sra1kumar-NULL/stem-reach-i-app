@@ -145,8 +145,27 @@ test("calendar day: activated sections, created questions and participation", as
 test("calendar day: nothing activated -> participation null; empty day is fine", async () => {
   const { spy, app } = mk([[], [], []]);
   const res = await app.request("/day?date=2026-10-05");
-  assert.deepEqual(await res.json(), { date: "2026-10-05", activated_sections: [], questions_created: [], participation: null });
+  assert.deepEqual(await res.json(), { date: "2026-10-05", activated_sections: [], questions_created: [], participation: null, late_answers: 0 });
   assert.equal(spy.calls.length, 2); // set lookup + created questions, no participation queries
+});
+
+test("calendar day: late_answers counts answers given after the day, with the one late rule (isLateSql)", async () => {
+  const { spy, app } = mk([
+    [{ id: SET, date: "2026-10-04" }],
+    [{ daily_set_id: SET, id: S1, section_no: "12.1", name: "Fields", question_count: 6 }],
+    [],
+    [],
+    [{ n: 3, late: 2 }], // answered students + late answers to that set
+    [{ n: 5 }],
+  ]);
+  const body = (await (await app.request("/day?date=2026-10-04")).json()) as { late_answers: number; participation: unknown };
+  assert.equal(body.late_answers, 2);
+  assert.deepEqual(body.participation, { answered_students: 3, total_students: 5 });
+  const late = spy.selects.find((s) => s && "late" in s)?.late;
+  assert.ok(late, "late is selected with the answered count");
+  const sqlText = render(late as never);
+  assert.match(sqlText.sql, /answered_at" at time zone \$1\)::date > \$2::date/);
+  assert.deepEqual(sqlText.params, ["Asia/Kolkata", "2026-10-04"]);
 });
 
 test("calendar day: the question window is local midnight to local midnight in the school zone", async () => {

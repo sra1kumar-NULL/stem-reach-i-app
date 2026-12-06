@@ -1225,6 +1225,7 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.deepEqual(day.body.activated_sections.map((s: { id: string }) => s.id), [sA, sB]);
       assert.deepEqual(day.body.activated_sections.map((s: { question_count: number }) => s.question_count), [7, 0]);
       assert.deepEqual(day.body.participation, { answered_students: 3, total_students: 5 });
+      assert.equal(day.body.late_answers, 4, "the fixture's answers are stamped now, long after 16 Sep");
 
       const only15 = await get("/api/calendar/day?date=2026-09-15");
       assert.deepEqual(only15.body.questions_created.map((q: { question_text: string }) => q.question_text), ["lastSecondOf15"]);
@@ -1233,8 +1234,9 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
 
       const quiet = await get("/api/calendar/day?date=2026-09-20");
       assert.deepEqual(quiet.body.participation, { answered_students: 0, total_students: 5 });
+      assert.equal(quiet.body.late_answers, 0);
       const empty = await get("/api/calendar/day?date=2026-09-25");
-      assert.deepEqual(empty.body, { date: "2026-09-25", activated_sections: [], questions_created: [], participation: null });
+      assert.deepEqual(empty.body, { date: "2026-09-25", activated_sections: [], questions_created: [], participation: null, late_answers: 0 });
     });
   });
 
@@ -1749,7 +1751,7 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       const res = await get(`/api/reports/participation?date=${today()}`);
       expectStatus(res, 200);
       const byId = new Map((res.body.done as { id: string; answered: number; completed: boolean }[]).map((d) => [d.id, d]));
-      assert.deepEqual(byId.get(STUDENT_2), { id: STUDENT_2, name: "Bhavana Student", answered: 2, completed: true });
+      assert.deepEqual(byId.get(STUDENT_2), { id: STUDENT_2, name: "Bhavana Student", answered: 2, completed: true, late: 0 });
       assert.equal(byId.get(STUDENT_1)!.completed, true, "en student answered the full dose of 5");
       assert.equal(byId.get(STUDENT_3)!.completed, false, "both student answered 1 of 5");
     });

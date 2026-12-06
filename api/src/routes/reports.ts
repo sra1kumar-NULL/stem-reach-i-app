@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { dailySetCohorts, dailySetSections, dailySets, profiles, questions, reviewStates, sections, submissions } from "@stemreach/core/db/schema";
 import { requireRole } from "../lib/auth.js";
+import { answeredDaySql, isLateSql } from "../lib/dates.js";
 import type { AppContext } from "../lib/http.js";
 import { HttpError } from "../lib/http.js";
 import { parseOr400 } from "../lib/validate.js";
@@ -66,19 +67,25 @@ export function routes(ctx: AppContext): Hono {
 
     // Count only answers to the day's activated sections so participation
     // matches feed progress (answers to de-selected sections never counted).
+    // Late answers (ADR-0004) count toward their day and are flagged.
     const subs = activatedIds.length
       ? await ctx.db
-          .select({ studentId: submissions.studentId, questionId: submissions.questionId })
+          .select({ studentId: submissions.studentId, questionId: submissions.questionId, late: isLateSql(ctx.timezone, set.setDate) })
           .from(submissions)
           .innerJoin(questions, eq(questions.id, submissions.questionId))
           .where(and(eq(submissions.dailySetId, set.id), inArray(questions.sectionId, activatedIds)))
       : [];
 
     const perStudent = new Map<string, Set<string>>();
+    const latePerStudent = new Map<string, Set<string>>();
     for (const s of subs) {
       const ids = perStudent.get(s.studentId) ?? new Set();
       ids.add(s.questionId);
       perStudent.set(s.studentId, ids);
+      if (s.late !== true) continue;
+      const late = latePerStudent.get(s.studentId) ?? new Set();
+      late.add(s.questionId);
+      latePerStudent.set(s.studentId, late);
     }
 
     // Day's target: the same language-aware dose the feed serves (lib/progress.ts), per student preference.
@@ -91,7 +98,13 @@ export function routes(ctx: AppContext): Hono {
       const answered = perStudent.get(student.id)?.size ?? 0;
       const name = student.fullName;
       if (answered > 0) {
-        done.push({ id: student.id, name, answered, completed: answered >= targetFor(targets, student.questionLanguage) });
+        done.push({
+          id: student.id,
+          name,
+          answered,
+          completed: answered >= targetFor(targets, student.questionLanguage),
+          late: latePerStudent.get(student.id)?.size ?? 0,
+        });
       } else {
         pending.push({ id: student.id, name });
       }
@@ -107,7 +120,7 @@ export function routes(ctx: AppContext): Hono {
 
     // from/to are school-calendar days: compare each answer's date in the
     // school timezone (a bare ::date compare used the DB session's UTC day).
-    const answeredDay = sql`(${submissions.answeredAt} AT TIME ZONE ${ctx.timezone})::date`;
+    const answeredDay = answeredDaySql(ctx.timezone);
     const conds: SQL[] = [];
     if (from) conds.push(sql`${answeredDay} >= ${from}::date`);
     if (to) conds.push(sql`${answeredDay} <= ${to}::date`);
