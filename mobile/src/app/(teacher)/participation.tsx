@@ -117,7 +117,7 @@ export default function ParticipationScreen() {
                   accessibilityLabel={`${item.name}, ${statusLabel}, ${revisedText}`}
                 >
                   <Avatar accessible={false} className="rounded-full" style={[styles.avatar, { backgroundColor: avatarColor(item.id) }]}>
-                    <AvatarFallbackText className="font-extrabold" style={[styles.avatarText, { color: AVATAR_FG }]}>
+                    <AvatarFallbackText style={[styles.avatarText, { color: AVATAR_FG }]}>
                       {initials(item.name)}
                     </AvatarFallbackText>
                   </Avatar>
@@ -164,9 +164,9 @@ const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16, gap: 8 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statsRow: { flexDirection: 'row', gap: 10, marginVertical: 12 },
-  statValue: { fontSize: 22, fontWeight: '800' },
+  statValue: { ...Type.headingBold, fontSize: 22 },
   avatar: {},
-  avatarText: { fontSize: 15 },
+  avatarText: { ...Type.bodyBold, fontSize: 15 },
   statusChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  statusText: { fontWeight: '800', fontSize: 13 },
+  statusText: { ...Type.bodyBold, fontSize: 13 },
 });

@@ -84,7 +84,7 @@ export default function SummaryScreen() {
           >
             {hasSession ? (
               <>
-                <UIText accessible={false} className="text-6xl font-extrabold text-foreground" style={Type.headingBold}>
+                <UIText accessible={false} className="text-6xl text-foreground" style={Type.headingBold}>
                   {c}
                   <UIText accessible={false} className="text-4xl font-bold text-muted-foreground" style={Type.heading}>
                     /{a}

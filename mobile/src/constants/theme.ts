@@ -67,34 +67,14 @@ export const Accents = {
   border: Nord.nord3,
 } as const;
 
+/**
+ * System faces only. Nunito / Fredoka are reached through `Type.*` (which names the file per
+ * weight), never through a bare family, so there is no `sans` / `rounded` here.
+ */
 export const Fonts = Platform.select({
-  ios: {
-    /** Body font */
-    sans: 'Nunito_400Regular',
-    /** Headings — kid-friendly rounded font */
-    rounded: 'Fredoka_600SemiBold',
-    /** System fallbacks */
-    serif: 'ui-serif',
-    mono: 'ui-monospace',
-  },
-  android: {
-    sans: 'Nunito_400Regular',
-    rounded: 'Fredoka_600SemiBold',
-    serif: 'serif',
-    mono: 'monospace',
-  },
-  default: {
-    sans: 'Nunito_400Regular',
-    rounded: 'Fredoka_600SemiBold',
-    serif: 'serif',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-sans)',
-    rounded: 'var(--font-rounded)',
-    serif: 'var(--font-serif)',
-    mono: 'var(--font-mono)',
-  },
+  ios: { serif: 'ui-serif', mono: 'ui-monospace' },
+  web: { serif: 'var(--font-serif)', mono: 'var(--font-mono)' },
+  default: { serif: 'serif', mono: 'monospace' },
 });
 
 type TypeStyle = { fontFamily: string; fontWeight: '400' | '500' | '600' | '700' };

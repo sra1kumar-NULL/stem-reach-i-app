@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Accents, Fonts, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   addDays,
@@ -176,7 +176,7 @@ export function MonthGrid({
         <Text
           accessibilityRole="header"
           aria-live="polite"
-          style={[styles.title, { color: theme.text, fontFamily: Fonts.rounded }]}
+          style={[styles.title, { color: theme.text }]}
           numberOfLines={1}
         >
           {formatMonthTitle(month)}
@@ -287,7 +287,7 @@ export function MonthGrid({
                       })
                     ) : (
                       <>
-                        <Text style={[styles.dayNum, { color: textColor, fontWeight: isToday ? '800' : '600' }]}>
+                        <Text style={[styles.dayNum, isToday && Type.bodyBold, { color: textColor }]}>
                           {parseIso(cell.date).d}
                         </Text>
                         <View style={styles.dots}>
@@ -350,7 +350,7 @@ function NavButton({
 const styles = StyleSheet.create({
   root: { width: '100%' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 8 },
-  title: { flex: 1, fontSize: 18, fontWeight: '600', textAlign: 'center', minWidth: 0 },
+  title: { ...Type.heading, flex: 1, fontSize: 18, textAlign: 'center', minWidth: 0 },
   navBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   todayBtn: {
     minHeight: 44,

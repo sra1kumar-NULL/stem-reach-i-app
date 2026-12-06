@@ -232,7 +232,7 @@ export default function ReviewScreen() {
             <ScrollView contentContainerStyle={styles.cardBody} keyboardShouldPersistTaps="handled">
               <View style={styles.metaRow}>
                 <Box className="rounded-full bg-primary/15 px-2.5 py-1">
-                  <UIText className="text-xs font-extrabold uppercase tracking-wide text-primary-text" style={Type.bodyBold}>
+                  <UIText className="text-xs uppercase tracking-wide text-primary-text" style={Type.bodyBold}>
                     📚 Deck card
                   </UIText>
                 </Box>

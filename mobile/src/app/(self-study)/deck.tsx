@@ -23,7 +23,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, Nord, onAccent, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
@@ -403,7 +403,7 @@ export default function DeckScreen() {
                     placeholderTextColor={theme.textSecondary}
                     multiline
                     className="px-4 py-3 text-base"
-                    style={{ color: theme.text, fontFamily: Fonts.sans, minHeight: 64, textAlignVertical: 'top' }}
+                    style={{ color: theme.text, ...Type.body, minHeight: 64, textAlignVertical: 'top' }}
                     accessibilityLabel={editing?.mode === 'deck' ? 'Deck title' : 'Card front'}
                   />
                 </Input>
@@ -416,7 +416,7 @@ export default function DeckScreen() {
                     placeholderTextColor={theme.textSecondary}
                     multiline
                     className="px-4 py-3 text-base"
-                    style={{ color: theme.text, fontFamily: Fonts.sans, minHeight: 80, textAlignVertical: 'top' }}
+                    style={{ color: theme.text, ...Type.body, minHeight: 80, textAlignVertical: 'top' }}
                     accessibilityLabel={editing?.mode === 'deck' ? 'Deck description, optional' : 'Card back'}
                   />
                 </Input>

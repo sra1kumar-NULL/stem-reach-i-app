@@ -6,7 +6,7 @@ import { AuthField, AuthShell } from '@/components/auth-shell';
 import { useToast } from '@/components/toast';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { Fonts, Nord } from '@/constants/theme';
+import { Nord, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { parseRecoveryError, validateNewPassword } from '@/lib/auth-links';
 import { initialUrlHash, useAuth } from '@/state/auth';
@@ -63,10 +63,10 @@ export default function ResetPasswordScreen() {
     return (
       <AuthShell title="Link not valid" icon="alert-circle" subtitle={linkError ?? 'This reset link is missing, expired, or already used.'}>
         <Button variant="default" size="lg" className="rounded-xl" onPress={() => router.replace('/forgot-password')}>
-          <ButtonText style={{ fontFamily: Fonts.sans }}>Request a new link</ButtonText>
+          <ButtonText style={Type.bodyBold}>Request a new link</ButtonText>
         </Button>
         <Pressable onPress={() => router.replace('/login')} className="min-h-11 items-center justify-center py-1.5" accessibilityRole="link">
-          <Text className="text-primary-text text-sm font-bold" style={{ fontFamily: Fonts.sans }}>
+          <Text className="text-primary-text text-sm" style={Type.bodyBold}>
             Back to sign in
           </Text>
         </Pressable>
@@ -109,13 +109,13 @@ export default function ResetPasswordScreen() {
       />
 
       {error && (
-        <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={{ fontFamily: Fonts.sans }}>
+        <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={Type.body}>
           {error}
         </Text>
       )}
 
       <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={submit} disabled={busy} accessibilityState={{ disabled: busy, busy }}>
-        {busy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={{ fontFamily: Fonts.sans }}>Update password</ButtonText>}
+        {busy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={Type.bodyBold}>Update password</ButtonText>}
       </Button>
     </AuthShell>
   );

@@ -149,7 +149,7 @@ export default function ReportsScreen() {
                   return (
                     <Box key={s.id} className="bg-card flex-row items-center gap-3 rounded-2xl p-3">
                       <Avatar className="rounded-full" style={[styles.avatar, { backgroundColor: avColor }]}>
-                        <AvatarFallbackText className="font-extrabold" style={[styles.avatarText, { color: AVATAR_FG }]}>
+                        <AvatarFallbackText style={[styles.avatarText, { color: AVATAR_FG }]}>
                           {initials(s.name)}
                         </AvatarFallbackText>
                       </Avatar>
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   pctBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
   pctBadgeText: { ...Type.headingBold, fontSize: 14 },
   avatar: {},
-  avatarText: { fontSize: 15 },
+  avatarText: { ...Type.bodyBold, fontSize: 15 },
   accuracyChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   accuracyChipText: { ...Type.headingBold, fontSize: 13 },
 });

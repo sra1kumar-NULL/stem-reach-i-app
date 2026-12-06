@@ -179,7 +179,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
           <View style={styles.metaRow}>
             <Box style={styles.badge} className={`rounded-full px-2.5 py-1 ${isMcq ? 'bg-primary/15' : question.is_review ? 'bg-warn-soft' : 'bg-purple-soft'}`}>
               <UIText
-                className={`text-xs font-extrabold uppercase tracking-wide ${isMcq ? 'text-primary-text' : question.is_review ? 'text-warn-text' : 'text-purple-text'}`}
+                className={`text-xs uppercase tracking-wide ${isMcq ? 'text-primary-text' : question.is_review ? 'text-warn-text' : 'text-purple-text'}`}
                 style={Type.bodyBold}
               >
                 {isMcq ? '🤔 MCQ' : question.is_review ? '🔁 Review' : '✨ New'}
@@ -267,7 +267,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                     <Text style={styles.feedbackEmoji}>{result.is_correct ? '🎉' : '💪'}</Text>
                     <Box className="flex-1 gap-0.5">
                       <UIText
-                        className={`text-base font-extrabold ${result.is_correct ? 'text-success-text' : 'text-danger-text'}`}
+                        className={`text-base ${result.is_correct ? 'text-success-text' : 'text-danger-text'}`}
                         style={Type.bodyBold}
                       >
                         {result.is_correct ? 'Correct! Great job' : 'Not quite — you learn every time'}
@@ -335,7 +335,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                       <Text style={styles.feedbackEmoji}>{result.is_correct ? '🧠' : '📚'}</Text>
                       <Box className="flex-1 gap-0.5">
                         <UIText
-                          className={`text-base font-extrabold ${result.is_correct ? 'text-success-text' : 'text-warn-text'}`}
+                          className={`text-base ${result.is_correct ? 'text-success-text' : 'text-warn-text'}`}
                           style={Type.bodyBold}
                         >
                           {result.is_correct ? 'Great recall!' : 'Added back for practice'}

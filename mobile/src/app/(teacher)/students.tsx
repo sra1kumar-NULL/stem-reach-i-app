@@ -13,7 +13,7 @@ import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { copyText } from '@/lib/copy-text';
 import { toFriendlyError } from '@/lib/friendly-error';
@@ -139,7 +139,7 @@ export default function StudentsScreen() {
               autoCorrect={false}
               returnKeyType="search"
               className="px-2 py-3 text-base flex-1"
-              style={{ color: theme.text, fontFamily: Fonts.sans }}
+              style={{ color: theme.text, ...Type.body }}
             />
             {searchText ? (
               <Pressable onPress={() => setSearchText('')} accessibilityRole="button" accessibilityLabel="Clear search" style={styles.clear}>

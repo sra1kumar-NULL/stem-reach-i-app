@@ -25,7 +25,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { deleteBlockedHint, formatQuestionCounts } from '@/lib/question-editor';
@@ -419,7 +419,7 @@ function TextField({
           maxLength={maxLength}
           autoFocus={autoFocus}
           className="px-3 py-2 text-base"
-          style={{ color: theme.text, fontFamily: Fonts.sans }}
+          style={{ color: theme.text, ...Type.body }}
         />
       </Input>
       {error ? (

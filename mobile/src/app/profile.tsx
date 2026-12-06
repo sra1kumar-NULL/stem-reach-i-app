@@ -17,7 +17,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, Nord, onAccent, Type } from '@/constants/theme';
 import { useConfirmSignOut } from '@/hooks/use-confirm-sign-out';
 import { useTheme } from '@/hooks/use-theme';
 import { validateNewPassword } from '@/lib/auth-links';
@@ -234,7 +234,7 @@ export default function ProfileScreen() {
                       accessibilityLabel="Full name"
                       returnKeyType="done"
                       onSubmitEditing={() => void saveName()}
-                      style={[styles.input, { color: theme.text, borderColor: nameError ? Accents.danger : Accents.border, backgroundColor: theme.background, fontFamily: Fonts.sans }]}
+                      style={[styles.input, { color: theme.text, borderColor: nameError ? Accents.danger : Accents.border, backgroundColor: theme.background, ...Type.body }]}
                     />
                     {nameError ? (
                       <UIText accessibilityRole="alert" className="text-sm text-danger-text" style={Type.body}>
@@ -374,7 +374,7 @@ export default function ProfileScreen() {
                       placeholder="New password"
                       placeholderTextColor={theme.textSecondary}
                       accessibilityLabel="New password"
-                      style={[styles.input, { color: theme.text, borderColor: Accents.border, backgroundColor: theme.background, fontFamily: Fonts.sans }]}
+                      style={[styles.input, { color: theme.text, borderColor: Accents.border, backgroundColor: theme.background, ...Type.body }]}
                     />
                     <TextInput
                       value={pwConfirm}
@@ -390,7 +390,7 @@ export default function ProfileScreen() {
                       accessibilityLabel="Confirm new password"
                       returnKeyType="go"
                       onSubmitEditing={() => void submitPassword()}
-                      style={[styles.input, { color: theme.text, borderColor: pwError ? Accents.danger : Accents.border, backgroundColor: theme.background, fontFamily: Fonts.sans }]}
+                      style={[styles.input, { color: theme.text, borderColor: pwError ? Accents.danger : Accents.border, backgroundColor: theme.background, ...Type.body }]}
                     />
                     {pwError ? (
                       <UIText accessibilityRole="alert" className="text-sm text-danger-text" style={Type.body}>

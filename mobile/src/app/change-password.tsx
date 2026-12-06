@@ -9,7 +9,7 @@ import { ConfirmSheet } from '@/components/confirm-sheet';
 import { useToast } from '@/components/toast';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { Fonts, Nord } from '@/constants/theme';
+import { Nord, Type } from '@/constants/theme';
 import { useConfirmSignOut } from '@/hooks/use-confirm-sign-out';
 import { validateNewPassword } from '@/lib/auth-links';
 import { toFriendlyError } from '@/lib/friendly-error';
@@ -104,17 +104,17 @@ export default function ChangePasswordScreen() {
       />
 
       {error && (
-        <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={{ fontFamily: Fonts.sans }}>
+        <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={Type.body}>
           {error}
         </Text>
       )}
 
       <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={submit} disabled={busy} accessibilityState={{ disabled: busy, busy }}>
-        {busy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={{ fontFamily: Fonts.sans }}>Save new password</ButtonText>}
+        {busy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={Type.bodyBold}>Save new password</ButtonText>}
       </Button>
 
       <Pressable onPress={openConfirm} disabled={busy} className="min-h-11 items-center justify-center py-1.5" accessibilityRole="button" accessibilityLabel="Sign out">
-        <Text className="text-primary-text text-sm font-bold" style={{ fontFamily: Fonts.sans }}>
+        <Text className="text-primary-text text-sm" style={Type.bodyBold}>
           Sign out
         </Text>
       </Pressable>

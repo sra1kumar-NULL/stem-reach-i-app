@@ -34,7 +34,7 @@ export const StudentRow = memo(function StudentRow({ student, today, onReset }: 
   return (
     <Box className="bg-card rounded-2xl pl-3 pr-1.5 py-2 flex-row items-center gap-3" style={styles.row}>
       <Avatar className="rounded-full" style={{ backgroundColor: color }}>
-        <AvatarFallbackText className="font-extrabold" style={{ color: onAccent(color), fontSize: 15 }}>
+        <AvatarFallbackText style={{ ...Type.bodyBold, color: onAccent(color), fontSize: 15 }}>
           {initials(student.full_name)}
         </AvatarFallbackText>
       </Avatar>

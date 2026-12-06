@@ -8,7 +8,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { validateTemporaryPassword } from '@/lib/students';
 import type { StudentDto } from '@stemreach/core';
@@ -78,7 +78,7 @@ function ConfirmBody({ student, resetting, onSubmit, onCancel }: ConfirmProps & 
               returnKeyType="go"
               onSubmitEditing={submit}
               className="px-4 py-3 text-base"
-              style={{ color: theme.text, fontFamily: Fonts.sans }}
+              style={{ color: theme.text, ...Type.body }}
             />
             <Pressable
               onPress={() => setShow((s) => !s)}

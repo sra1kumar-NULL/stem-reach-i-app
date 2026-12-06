@@ -45,5 +45,5 @@ export class ErrorBoundary extends Component<Props, State> {
 const styles = StyleSheet.create({
   emoji: { fontSize: 56 },
   button: { backgroundColor: Accents.primary, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 32 },
-  buttonLabel: { color: Nord.nord6, fontWeight: '700', fontSize: 16 },
+  buttonLabel: { ...Type.bodyBold, color: Nord.nord6, fontSize: 16 },
 });
