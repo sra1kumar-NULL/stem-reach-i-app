@@ -3,70 +3,120 @@
 
 /* ─── UniWind theme variants ─────────────────────────────────────
    Switched at runtime via Uniwind.setTheme('light' | 'dark').
-   Nord palette: Polar Night (dark) / Snow Storm (light), Frost primary. */
+   Direction A "Nord, but alive" (ADR-0005). Every value below mirrors a key in
+   src/constants/palette.ts through CSS_VAR_TO_COLOR; theme-contrast.test.ts checks both ways,
+   so change the two files together. Contrast ratios are checked there too. */
 @layer theme {
   :root {
     @variant light {
-      /* Frost nord10 darkened (same hue) so primary-foreground (nord6) labels
-         reach 4.82:1 — raw nord10 gave 3.50:1 in both themes. */
-      --primary: 76 106 145;
-      --primary-foreground: 236 239 244;
-      --card: 229 233 240;
-      --secondary: 216 222 233;
-      --secondary-foreground: 46 52 64;
-      --background: 236 239 244;
-      --popover: 229 233 240;
-      --popover-foreground: 46 52 64;
-      --muted: 229 233 240;
-      --muted-foreground: 76 86 106;
-      --destructive: 163 63 74;
+      /* Surface ladder: page (nord5) -> white card -> raised (nord6). */
+      --background: 229 233 240;
+      --card: 255 255 255;
+      --popover: 255 255 255;
+      --secondary: 236 239 244;
+      --muted: 236 239 244;
+      --accent: 236 239 244;
       --foreground: 46 52 64;
+      --popover-foreground: 46 52 64;
+      --secondary-foreground: 46 52 64;
+      --accent-foreground: 46 52 64;
+      --muted-foreground: 76 86 106;
+
+      /* Control boundaries keep >= 3:1 on card and page; hairline is the decorative card edge. */
       --border: 76 86 106;
       --input: 76 86 106;
+      --hairline: 216 222 233;
+      --track: 216 222 233;
       --ring: 94 129 172;
-      --accent: 216 222 233;
-      --accent-foreground: 46 52 64;
+
+      /* Frost hue darkened so the white label reaches 4.5:1. */
+      --primary: 62 106 132;
+      --primary-foreground: 255 255 255;
+      --destructive: 163 63 74;
+      --reveal: 235 203 139;
+      --on-reveal: 46 52 64;
+      --progress: 166 124 30;
+      --streak: 180 88 58;
+      --streak-text: 160 78 51;
+
+      /* Status: answer feedback and calendar day states only. */
+      --ok: 92 122 71;
+      --on-ok: 255 255 255;
+      --wrong: 191 97 106;
+      --pending: 156 116 32;
+      --missed: 107 117 137;
+      --today: 62 106 132;
 
       /* Readable accent TEXT on Snow Storm surfaces (incl. the 16% soft tints).
-         Same Nord aurora hue & saturation, lightness lowered until ≥4.5:1 —
-         the raw aurora values only reach 1.2–2.8:1 on light backgrounds. */
-      --primary-text: 68 96 131;
-      --success-text: 82 107 61;
+         Same Nord hue, lightness lowered until >= 4.5:1. */
+      --primary-text: 62 106 132;
+      --success-text: 79 107 58;
       --warn-text: 132 96 23;
       --danger-text: 156 63 72;
       --purple-text: 126 83 118;
+
+      /* Subject identity (fills; text variants where the fill is too light for text). */
+      --subject-physics: 94 129 172;
+      --subject-chemistry: 192 112 79;
+      --subject-biology: 110 143 87;
+      --subject-general: 154 113 146;
+      --subject-chemistry-text: 154 79 53;
+      --subject-biology-text: 79 107 58;
     }
 
     @variant dark {
-      /* See light: nord6 on this primary = 4.82:1 (nord10 was 3.50:1). */
-      --primary: 76 106 145;
-      --primary-foreground: 236 239 244;
-      --card: 59 66 82;
-      --secondary: 67 76 94;
-      --secondary-foreground: 236 239 244;
-      --background: 46 52 64;
-      --popover: 59 66 82;
-      --popover-foreground: 236 239 244;
+      /* Surface ladder: darker page -> nord0 card -> nord1 raised. */
+      --background: 30 34 42;
+      --card: 46 52 64;
+      --popover: 46 52 64;
+      --secondary: 59 66 82;
       --muted: 59 66 82;
-      --muted-foreground: 216 222 233;
-      --destructive: 163 63 74;
+      --accent: 59 66 82;
       --foreground: 236 239 244;
-      /* Nord3 outlines (1.5 px on outline buttons/inputs) — the strongest Polar
-         Night step that still reads as a line, 1.69:1 on bg, 1.36:1 on card. */
+      --popover-foreground: 236 239 244;
+      --secondary-foreground: 236 239 244;
+      --accent-foreground: 236 239 244;
+      --muted-foreground: 194 202 216;
+
+      /* Nord3 outlines (1.5 px on outline buttons/inputs): the strongest Polar Night step that
+         still reads as a line. Hairline (nord2) is the decorative card edge. */
       --border: 76 86 106;
       --input: 76 86 106;
+      --hairline: 67 76 94;
+      --track: 67 76 94;
       --ring: 136 192 208;
-      --accent: 67 76 94;
-      --accent-foreground: 236 239 244;
+
+      /* Polarity flips: light Frost fill (nord8) with a dark label. */
+      --primary: 136 192 208;
+      --primary-foreground: 30 34 42;
+      --destructive: 163 63 74;
+      --reveal: 235 203 139;
+      --on-reveal: 30 34 42;
+      --progress: 235 203 139;
+      --streak: 208 135 112;
+      --streak-text: 227 168 147;
+
+      --ok: 163 190 140;
+      --on-ok: 30 34 42;
+      --wrong: 191 97 106;
+      --pending: 235 203 139;
+      --missed: 123 136 161;
+      --today: 136 192 208;
 
       /* Readable accent TEXT on Polar Night surfaces (incl. the 16% soft tints).
-         Same Nord aurora hue & saturation, lightness raised until ≥4.5:1 —
-         raw nord10/nord11/nord15 only reach 2.1–2.9:1 on dark backgrounds. */
-      --primary-text: 171 189 211;
-      --success-text: 186 206 169;
+         Same Nord hue, lightness raised until >= 4.5:1. */
+      --primary-text: 136 192 208;
+      --success-text: 182 204 163;
       --warn-text: 235 203 139;
-      --danger-text: 232 187 192;
-      --purple-text: 210 187 205;
+      --danger-text: 232 163 170;
+      --purple-text: 201 170 195;
+
+      --subject-physics: 136 192 208;
+      --subject-chemistry: 208 135 112;
+      --subject-biology: 163 190 140;
+      --subject-general: 180 142 173;
+      --subject-chemistry-text: 224 160 139;
+      --subject-biology-text: 177 200 157;
     }
   }
 }
@@ -92,17 +142,32 @@
   --color-ring: rgb(var(--ring));
   --color-accent: rgb(var(--accent));
   --color-accent-foreground: rgb(var(--accent-foreground));
+  --color-hairline: rgb(var(--hairline));
+  --color-track: rgb(var(--track));
+  --color-reveal: rgb(var(--reveal));
+  --color-on-reveal: rgb(var(--on-reveal));
+  --color-progress: rgb(var(--progress));
+  --color-streak: rgb(var(--streak));
+  --color-streak-text: rgb(var(--streak-text));
 
-  /* Semantic accents (Aurora), identical in light & dark */
-  --color-success: #A3BE8C;
-  --color-warn: #EBCB8B;
-  --color-danger: #BF616A;
+  /* Status, per mode. success / warn / danger are the older names for ok / pending / wrong. */
+  --color-ok: rgb(var(--ok));
+  --color-on-ok: rgb(var(--on-ok));
+  --color-wrong: rgb(var(--wrong));
+  --color-pending: rgb(var(--pending));
+  --color-missed: rgb(var(--missed));
+  --color-today: rgb(var(--today));
+  --color-success: rgb(var(--ok));
+  --color-warn: rgb(var(--pending));
+  --color-danger: rgb(var(--wrong));
+
+  /* Aurora accents that do not follow the theme */
   --color-purple: #B48EAD;
   --color-teal: #8FBCBB;
   --color-pink: #D08770;
 
-  /* Soft (tinted) variants used for selected/feedback surfaces */
-  --color-primary-soft: #5E81AC29;
+  /* Soft (tinted) variants used for selected/feedback surfaces. Primary's soft tint follows the
+     theme: use bg-primary/15 (Colors.*.primarySoft). */
   --color-success-soft: #A3BE8C29;
   --color-warn-soft: #EBCB8B29;
   --color-danger-soft: #BF616A29;
@@ -110,12 +175,20 @@
 
   /* Readable accent foregrounds (text) — per-variant, see @variant blocks above.
      Use `text-success-text` etc. for accent-colored text; `bg-success`/`border-success`
-     keep the base aurora fill. Mirrored in Colors.*Text in constants/theme.ts. */
+     are the state fills/edges. Mirrored in Colors.*Text in constants/palette.ts. */
   --color-primary-text: rgb(var(--primary-text));
   --color-success-text: rgb(var(--success-text));
   --color-warn-text: rgb(var(--warn-text));
   --color-danger-text: rgb(var(--danger-text));
   --color-purple-text: rgb(var(--purple-text));
+
+  /* Subject identity */
+  --color-subject-physics: rgb(var(--subject-physics));
+  --color-subject-chemistry: rgb(var(--subject-chemistry));
+  --color-subject-biology: rgb(var(--subject-biology));
+  --color-subject-general: rgb(var(--subject-general));
+  --color-subject-chemistry-text: rgb(var(--subject-chemistry-text));
+  --color-subject-biology-text: rgb(var(--subject-biology-text));
 
   /* Kid-friendly fonts (web): Nunito body, Fredoka headings */
   /* Font stacks must be single-line, quote-free: uniwind 1.11's CSS serializer strips

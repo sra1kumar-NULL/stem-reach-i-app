@@ -177,7 +177,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
       >
         <Box className="flex-1 justify-center bg-card p-6 rounded-3xl gap-6">
           <View style={styles.metaRow}>
-            <Box style={styles.badge} className={`rounded-full px-2.5 py-1 ${isMcq ? 'bg-primary-soft' : question.is_review ? 'bg-warn-soft' : 'bg-purple-soft'}`}>
+            <Box style={styles.badge} className={`rounded-full px-2.5 py-1 ${isMcq ? 'bg-primary/15' : question.is_review ? 'bg-warn-soft' : 'bg-purple-soft'}`}>
               <UIText
                 className={`text-xs font-extrabold uppercase tracking-wide ${isMcq ? 'text-primary-text' : question.is_review ? 'text-warn-text' : 'text-purple-text'}`}
                 style={Type.bodyBold}

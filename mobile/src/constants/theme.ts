@@ -63,9 +63,8 @@ export const Accents = {
   pinkSoft: 'rgba(208, 135, 112, 0.18)',
   teal: Nord.nord7,
   tealSoft: 'rgba(143, 188, 187, 0.18)',
-  /** borders / tracks on dark surfaces */
+  /** Control boundary, same in both modes (mirrors Colors.*.border). */
   border: Nord.nord3,
-  track: Nord.nord2,
 } as const;
 
 export const Fonts = Platform.select({

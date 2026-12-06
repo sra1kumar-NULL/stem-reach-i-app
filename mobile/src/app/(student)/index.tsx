@@ -268,7 +268,7 @@ export default function FeedScreen() {
               </UIText>
             </View>
           </View>
-          <View style={styles.barTrack} accessible={false} importantForAccessibility="no-hide-descendants">
+          <View style={[styles.barTrack, { backgroundColor: theme.track }]} accessible={false} importantForAccessibility="no-hide-descendants">
             <Animated.View style={[styles.barFill, { width: barWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
           </View>
         </Box>
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   progressCard: { minWidth: 0 },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   progressLabel: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: Accents.track, overflow: 'hidden' },
+  barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: 8, borderRadius: 4, backgroundColor: Accents.primary },
   avatar: {
     width: 44,

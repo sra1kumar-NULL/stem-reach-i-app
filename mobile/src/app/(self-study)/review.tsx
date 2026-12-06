@@ -231,7 +231,7 @@ export default function ReviewScreen() {
           <Box className="flex-1 rounded-3xl bg-card">
             <ScrollView contentContainerStyle={styles.cardBody} keyboardShouldPersistTaps="handled">
               <View style={styles.metaRow}>
-                <Box className="rounded-full bg-primary-soft px-2.5 py-1">
+                <Box className="rounded-full bg-primary/15 px-2.5 py-1">
                   <UIText className="text-xs font-extrabold uppercase tracking-wide text-primary-text" style={Type.bodyBold}>
                     📚 Deck card
                   </UIText>

@@ -29,51 +29,134 @@ export const Nord = {
   nord15: '#B48EAD',
 } as const;
 
+/*
+ * Direction A, "Nord, but alive". Every hue is a Nord hue; lightness is adjusted per mode for
+ * WCAG, like the `*Text` tokens. Neutrals outside Nord only for the dark page and the light card.
+ */
 const light = {
+  /* Surface ladder: page -> card -> raised (answer box, options, chips inside a card). */
   text: Nord.nord0,
-  background: Nord.nord6,
-  backgroundElement: Nord.nord5,
-  backgroundSelected: Nord.nord4,
+  background: Nord.nord5,
+  backgroundElement: '#FFFFFF',
+  backgroundSelected: Nord.nord6,
   textSecondary: Nord.nord3,
-  /** Control boundary (inputs, outline buttons): keeps >= 3:1 on adjacent surfaces. */
+  /** Control boundary (inputs, outline buttons, unchecked boxes): >= 3:1 on card and page. */
   border: Nord.nord3,
-  /** Frost nord10 darkened (same hue): nord6 labels reach 4.82:1 (raw nord10 gave 3.50:1). */
-  primary: '#4C6A91',
+  /** Decorative edge of non-interactive containers. No contrast requirement; never a control's only edge. */
+  hairline: Nord.nord4,
+  /** Progress-bar track (decorative; the fill carries the value). */
+  track: Nord.nord4,
+
+  /** The next action. Frost hue darkened so a white label reaches 4.5:1. */
+  primary: '#3E6A84',
   /** Label, icon and spinner colour on a `primary` fill. */
-  onPrimary: Nord.nord6,
-  /** Solid destructive fill: white / nord6 labels reach 6.24:1 / 5.41:1 (raw nord11 gave 4.09:1). */
+  onPrimary: '#FFFFFF',
+  /** `primary` at 15% alpha: selected rows, icon wells. */
+  primarySoft: '#3E6A8426',
+  /** Solid destructive fill: a white label reaches 6.24:1. */
   destructive: '#A33F4A',
+  /** "Show answer". */
+  reveal: Nord.nord13,
+  onReveal: Nord.nord0,
+  /** Progress bolt (icon). */
+  progress: '#A67C1E',
+  /** Streak flame (icon) and the streak number. */
+  streak: '#B4583A',
+  streakText: '#A04E33',
+
+  /* Status: answer feedback and calendar day states only. */
+  ok: '#5C7A47',
+  onOk: '#FFFFFF',
+  wrong: Nord.nord11,
+  pending: '#9C7420',
+  /** Missed is neutral, never red. */
+  missed: '#6B7589',
+  today: '#3E6A84',
+
   /* Accent-coloured text on light surfaces (same Nord hue, lightness lowered for >= 4.5:1). */
-  primaryText: '#446083',
-  successText: '#526B3D',
+  primaryText: '#3E6A84',
+  successText: '#4F6B3A',
   warnText: '#846017',
   dangerText: '#9C3F48',
   purpleText: '#7E5376',
+
+  /* Subject identity: chip, progress fill, answered dots, topic rows. Never on answer options. */
+  subjectPhysics: Nord.nord10,
+  subjectChemistry: '#C0704F',
+  subjectBiology: '#6E8F57',
+  subjectGeneral: '#9A7192',
+  subjectChemistryText: '#9A4F35',
+  subjectBiologyText: '#4F6B3A',
 } as const;
 
 const dark = {
   text: Nord.nord6,
-  background: Nord.nord0,
-  backgroundElement: Nord.nord1,
-  backgroundSelected: Nord.nord2,
-  textSecondary: Nord.nord4,
+  background: '#1E222A',
+  backgroundElement: Nord.nord0,
+  backgroundSelected: Nord.nord1,
+  textSecondary: '#C2CAD8',
   /** Nord3 outlines: the strongest Polar Night step that still reads as a line. */
   border: Nord.nord3,
-  primary: '#4C6A91',
-  onPrimary: Nord.nord6,
+  hairline: Nord.nord2,
+  track: Nord.nord2,
+
+  /** Polarity flips: a light Frost fill with a dark label. */
+  primary: Nord.nord8,
+  onPrimary: '#1E222A',
+  primarySoft: '#88C0D026',
   destructive: '#A33F4A',
+  reveal: Nord.nord13,
+  onReveal: '#1E222A',
+  progress: Nord.nord13,
+  streak: Nord.nord12,
+  streakText: '#E3A893',
+
+  ok: Nord.nord14,
+  onOk: '#1E222A',
+  wrong: Nord.nord11,
+  pending: Nord.nord13,
+  missed: '#7B88A1',
+  today: Nord.nord8,
+
   /* Accent-coloured text on dark surfaces (same Nord hue, lightness raised for >= 4.5:1). */
-  primaryText: '#ABBDD3',
-  successText: '#BACEA9',
-  warnText: '#EBCB8B',
-  dangerText: '#E8BBC0',
-  purpleText: '#D2BBCD',
+  primaryText: Nord.nord8,
+  successText: '#B6CCA3',
+  warnText: Nord.nord13,
+  dangerText: '#E8A3AA',
+  purpleText: '#C9AAC3',
+
+  subjectPhysics: Nord.nord8,
+  subjectChemistry: Nord.nord12,
+  subjectBiology: Nord.nord14,
+  subjectGeneral: Nord.nord15,
+  subjectChemistryText: '#E0A08B',
+  subjectBiologyText: '#B1C89D',
 } as const satisfies Record<keyof typeof light, string>;
 
 export const Colors = { light, dark } as const;
 
 export type ColorKey = keyof typeof light;
 export type ColorScheme = keyof typeof Colors;
+
+/**
+ * Subject colour keys (fill = chip, bar, dots; text = labels on card and tints). Physics text is
+ * the primary text and General text is the purple text, so there are no near-duplicate tokens.
+ */
+export const Subjects = {
+  physics: { fill: 'subjectPhysics', text: 'primaryText' },
+  chemistry: { fill: 'subjectChemistry', text: 'subjectChemistryText' },
+  biology: { fill: 'subjectBiology', text: 'subjectBiologyText' },
+  general: { fill: 'subjectGeneral', text: 'purpleText' },
+} as const satisfies Record<string, { fill: ColorKey; text: ColorKey }>;
+
+/** Status colour keys: answer feedback and calendar day states only, never navigation. */
+export const Status = {
+  ok: { fill: 'ok', on: 'onOk', text: 'successText' },
+  wrong: { fill: 'wrong', text: 'dangerText' },
+  pending: { fill: 'pending', text: 'warnText' },
+  missed: { fill: 'missed', text: 'textSecondary' },
+  today: { fill: 'today', text: 'primaryText' },
+} as const satisfies Record<string, Partial<Record<'fill' | 'on' | 'text', ColorKey>>>;
 
 /**
  * The one mapping between the two styling channels: every CSS custom property declared in
@@ -89,18 +172,37 @@ export const CSS_VAR_TO_COLOR = {
   '--secondary-foreground': 'text',
   '--accent': 'backgroundSelected',
   '--accent-foreground': 'text',
-  '--muted': 'backgroundElement',
+  '--muted': 'backgroundSelected',
   '--muted-foreground': 'textSecondary',
   '--border': 'border',
   '--input': 'border',
+  '--hairline': 'hairline',
+  '--track': 'track',
   '--primary': 'primary',
   '--primary-foreground': 'onPrimary',
   '--destructive': 'destructive',
+  '--reveal': 'reveal',
+  '--on-reveal': 'onReveal',
+  '--progress': 'progress',
+  '--streak': 'streak',
+  '--streak-text': 'streakText',
+  '--ok': 'ok',
+  '--on-ok': 'onOk',
+  '--wrong': 'wrong',
+  '--pending': 'pending',
+  '--missed': 'missed',
+  '--today': 'today',
   '--primary-text': 'primaryText',
   '--success-text': 'successText',
   '--warn-text': 'warnText',
   '--danger-text': 'dangerText',
   '--purple-text': 'purpleText',
+  '--subject-physics': 'subjectPhysics',
+  '--subject-chemistry': 'subjectChemistry',
+  '--subject-biology': 'subjectBiology',
+  '--subject-general': 'subjectGeneral',
+  '--subject-chemistry-text': 'subjectChemistryText',
+  '--subject-biology-text': 'subjectBiologyText',
 } as const satisfies Record<`--${string}`, ColorKey>;
 
 /** CSS variables with no Colors mirror, and why. */
@@ -109,4 +211,6 @@ export const CSS_ONLY = {
 } as const satisfies Record<`--${string}`, string>;
 
 /** Colors keys with no CSS variable, and why. */
-export const JS_ONLY = {} as const satisfies Partial<Record<ColorKey, string>>;
+export const JS_ONLY = {
+  primarySoft: 'translucent (primary at 15% alpha); classes use bg-primary/15, and @variant colours are opaque R G B',
+} as const satisfies Partial<Record<ColorKey, string>>;

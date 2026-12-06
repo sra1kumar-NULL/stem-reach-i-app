@@ -196,7 +196,7 @@ export default function SelfStudyScreen() {
                     {item.cards} {item.cards === 1 ? 'card' : 'cards'}
                   </UIText>
                 </Box>
-                <Box className="rounded-full bg-primary-soft px-2.5 py-1">
+                <Box className="rounded-full bg-primary/15 px-2.5 py-1">
                   <UIText className="text-xs font-bold text-primary-text" style={Type.bodyBold}>
                     {item.due} due
                   </UIText>

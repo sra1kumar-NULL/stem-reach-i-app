@@ -533,6 +533,7 @@ function TopicForm({
   onSwitchSaved: () => Promise<void>;
   onSwitchError: (message: string) => void;
 }) {
+  const theme = useTheme();
   // Optimistic STEMRI switch; reverted (with a toast) if the save fails.
   const [includeDefault, setIncludeDefault] = useState(topic?.include_default ?? true);
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -612,7 +613,7 @@ function TopicForm({
             value={includeDefault}
             onValueChange={(v) => void toggleDefault(v)}
             disabled={switchBusy || busy}
-            trackColor={{ true: Accents.primary, false: Accents.track }}
+            trackColor={{ true: Accents.primary, false: theme.track }}
             accessibilityRole="switch"
             accessibilityLabel="Include STEMRI questions"
             accessibilityHint="Off means only questions written by teachers are served in this topic."

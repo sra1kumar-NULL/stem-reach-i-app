@@ -198,8 +198,6 @@ const styles = StyleSheet.create({
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   pctBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
   pctBadgeText: { ...Type.headingBold, fontSize: 14 },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: Accents.track },
-  barFill: { height: 8, borderRadius: 4 },
   avatar: {},
   avatarText: { fontSize: 15 },
   accuracyChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

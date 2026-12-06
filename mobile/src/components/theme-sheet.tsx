@@ -105,7 +105,7 @@ export function ThemeSheet({ visible, onClose }: ThemeSheetProps): JSX.Element |
                   accessibilityLabel={`${option.label} appearance`}
                   accessibilityHint={option.hint}
                   className={`min-h-11 flex-row items-center gap-3 rounded-2xl border px-4 py-3 ${
-                    selected ? 'border-primary bg-primary-soft' : 'border-border bg-background'
+                    selected ? 'border-primary bg-primary/15' : 'border-border bg-background'
                   }`}
                   style={({ pressed }) => (pressed ? styles.rowPressed : null)}
                 >

@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 import { useFocusEffect } from 'expo-router';
-import { Accents } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 interface Props {
   pct: number;
@@ -11,6 +11,7 @@ interface Props {
 }
 
 export function AnimatedBar({ pct, color, accessibilityLabel }: Props) {
+  const theme = useTheme();
   const width = useRef(new Animated.Value(0)).current;
   useFocusEffect(
     useCallback(() => {
@@ -24,7 +25,7 @@ export function AnimatedBar({ pct, color, accessibilityLabel }: Props) {
   );
   return (
     <View
-      style={styles.barTrack}
+      style={[styles.barTrack, { backgroundColor: theme.track }]}
       accessible
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
@@ -44,6 +45,6 @@ export function AnimatedBar({ pct, color, accessibilityLabel }: Props) {
 }
 
 const styles = StyleSheet.create({
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: Accents.track },
+  barTrack: { height: 8, borderRadius: 4 },
   barFill: { height: 8, borderRadius: 4 },
 });
