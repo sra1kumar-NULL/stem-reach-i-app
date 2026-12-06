@@ -2,13 +2,33 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  CalendarDayResponse,
+  CalendarQuery,
+  ChangePasswordRequest,
   CreateQuestionRequest,
+  CreateSectionRequest,
+  DayQuestionsResponse,
   DeleteQuestionParams,
+  ImportQuestionsRequest,
   ListQuestionsQuery,
+  ParticipationReport,
+  PlanActivationsRequest,
+  PracticeAttemptRequest,
+  PracticeAttemptResponse,
+  PracticeDayDto,
+  PracticeDayResponse,
+  PracticeDaysQuery,
+  PracticeQuestionDto,
   QuestionDto,
+  ResetStudentPasswordRequest,
+  SectionDto,
   SignupRequest,
+  SubmissionResponse,
+  UpdateMeRequest,
+  UpdateQuestionRequest,
 } from "../contracts.ts";
 import { SeedQuestion } from "../content.ts";
+import { PENDING_DAYS } from "../dates.ts";
 
 const SECTION_ID = "00000000-0000-4000-8000-000000000001";
 const QUESTION_ID = "00000000-0000-4000-8000-000000000002";
@@ -136,15 +156,6 @@ test("SignupRequest: teacher_invite_code is optional and additive", () => {
 
 // ── Round 2 contracts ───────────────────────────────────────────────────────
 
-import {
-  CalendarQuery,
-  CreateSectionRequest,
-  ImportQuestionsRequest,
-  PlanActivationsRequest,
-  UpdateMeRequest,
-  UpdateQuestionRequest,
-} from "../contracts.ts";
-
 test("UpdateQuestionRequest: needs a field, rejects unknown keys, partial MCQ fields allowed", () => {
   assert.equal(UpdateQuestionRequest.safeParse({}).success, false);
   assert.equal(UpdateQuestionRequest.safeParse({ created_by: "x" }).success, false, "strict");
@@ -187,8 +198,6 @@ test("PlanActivationsRequest / CalendarQuery / CreateSectionRequest bounds", () 
   assert.equal(CreateSectionRequest.safeParse({ chapter_id: id, section_no: "", name: "x" }).success, false);
 });
 
-import { ChangePasswordRequest, ResetStudentPasswordRequest } from "../contracts.ts";
-
 test("teacher-set reset contracts: optional temp password, strict, length bounds", () => {
   assert.equal(ResetStudentPasswordRequest.safeParse({}).success, true);
   assert.equal(ResetStudentPasswordRequest.safeParse({ temporary_password: "short" }).success, false);
@@ -220,8 +229,6 @@ test("QuestionDto keeps hint and still parses without it", () => {
 
 // ── Practice (feedback round D) ────────────────────────────────────────────
 
-import { PracticeAttemptRequest, PracticeDaysQuery, PracticeQuestionDto } from "../contracts.ts";
-
 test("PracticeDaysQuery: limit defaults to 30, max 60, before must be a real date", () => {
   assert.equal(PracticeDaysQuery.parse({}).limit, 30);
   assert.equal(PracticeDaysQuery.parse({ limit: "60" }).limit, 60);
@@ -244,10 +251,85 @@ test("PracticeQuestionDto: a student question plus correct / wrong / missed", ()
   assert.equal(PracticeQuestionDto.safeParse({ ...q, status: "skipped" }).success, false);
 });
 
-import { PracticeAttemptResponse } from "../contracts.ts";
-
 test("PracticeAttemptResponse: exactly the graded fields (a SubmissionResponse change must not leak onto the practice wire)", () => {
   assert.deepEqual(Object.keys(PracticeAttemptResponse.shape).sort(), ["correct_option", "explanation", "is_correct"]);
   const parsed = PracticeAttemptResponse.parse({ is_correct: true, correct_option: 2, explanation: null, progress: { total: 5 } });
   assert.deepEqual(parsed, { is_correct: true, correct_option: 2, explanation: null }, "extra fields are stripped");
+});
+
+// ── Calendar and pending questions (ADR-0004, additive) ──────────────────────
+
+const studentQ = { id: QUESTION_ID, section_id: SECTION_ID, type: "mcq", question_text: "Q", options: ["a", "b", "c", "d"], answer: null };
+
+test("PENDING_DAYS is 7: changing it is a breaking contract change for installed builds", () => {
+  assert.equal(PENDING_DAYS, 7);
+});
+
+test("SectionDto: subject is optional (older API builds omit it) and must be a known subject", () => {
+  const s = { id: SECTION_ID, section_no: "12.1", name: "Fields", chapter: "Magnetism" };
+  assert.equal(SectionDto.parse(s).subject, undefined);
+  assert.equal(SectionDto.parse({ ...s, subject: "physics" }).subject, "physics");
+  assert.equal(SectionDto.safeParse({ ...s, subject: "maths" }).success, false);
+});
+
+test("PracticeDayDto: pending is optional and counted", () => {
+  const day = { daily_set_id: SECTION_ID, date: "2026-12-01", answered: 1, total: 5, missed: 4, practiced: 0 };
+  assert.ok(PracticeDayDto.safeParse(day).success, "an older API without pending still parses");
+  assert.equal(PracticeDayDto.parse({ ...day, missed: 0, pending: 4 }).pending, 4);
+  assert.equal(PracticeDayDto.safeParse({ ...day, pending: -1 }).success, false);
+});
+
+test("PracticeQuestionDto: pending status, and an optional review of the stored answer", () => {
+  assert.ok(PracticeQuestionDto.safeParse({ ...studentQ, status: "pending" }).success);
+  const review = { selected_option: 1, self_eval: null, correct_option: 2, explanation: "because", late: false };
+  assert.deepEqual(PracticeQuestionDto.parse({ ...studentQ, status: "wrong", review }).review, review);
+  const card = { selected_option: null, self_eval: "need_practice", correct_option: null, explanation: null, late: true };
+  assert.ok(PracticeQuestionDto.safeParse({ ...studentQ, status: "wrong", review: card }).success, "flashcards store the legacy value");
+  assert.equal(PracticeQuestionDto.safeParse({ ...studentQ, status: "wrong", review: { ...card, self_eval: "good" } }).success, false);
+});
+
+test("PracticeDayResponse: pending_until and sections are optional; old responses still parse", () => {
+  const old = { daily_set_id: SECTION_ID, date: "2026-12-01", questions: [{ ...studentQ, status: "missed" }] };
+  assert.ok(PracticeDayResponse.safeParse(old).success);
+  const now = PracticeDayResponse.parse({
+    ...old,
+    pending_until: "2026-12-08",
+    sections: [{ id: SECTION_ID, section_no: "12.1", name: "Fields", chapter: "Magnetism", subject: "physics" }],
+  });
+  assert.equal(now.pending_until, "2026-12-08");
+  assert.equal(now.sections?.[0]?.subject, "physics");
+  assert.ok(PracticeDayResponse.safeParse({ ...old, pending_until: null }).success, "null outside the window");
+  assert.equal(PracticeDayResponse.safeParse({ ...old, pending_until: "2026-02-30" }).success, false);
+});
+
+test("SubmissionResponse: late is optional", () => {
+  const res = { is_correct: true, correct_option: 1, explanation: null, progress: { answered: 1, total: 5, completed: false } };
+  assert.ok(SubmissionResponse.safeParse(res).success);
+  assert.equal(SubmissionResponse.parse({ ...res, late: true }).late, true);
+});
+
+test("ParticipationReport done[].late and CalendarDayResponse.late_answers are optional counts", () => {
+  const done = { id: QUESTION_ID, name: "A", answered: 3, completed: false };
+  assert.ok(ParticipationReport.safeParse({ total_students: 1, done: [done], pending: [] }).success);
+  assert.equal(ParticipationReport.parse({ total_students: 1, done: [{ ...done, late: 2 }], pending: [] }).done[0]!.late, 2);
+  const day = { date: "2026-12-01", activated_sections: [], questions_created: [], participation: null };
+  assert.ok(CalendarDayResponse.safeParse(day).success);
+  assert.equal(CalendarDayResponse.parse({ ...day, late_answers: 4 }).late_answers, 4);
+  assert.equal(CalendarDayResponse.safeParse({ ...day, late_answers: -1 }).success, false);
+});
+
+test("DayQuestionsResponse: per topic, what each language is served and the servable questions", () => {
+  const section = {
+    id: SECTION_ID,
+    section_no: "12.1",
+    name: "Fields",
+    chapter: "Magnetism",
+    subject: "physics",
+    served_per_student: { en: 5, kn: 2, both: 5 },
+    truncated: false,
+    questions: [],
+  };
+  assert.ok(DayQuestionsResponse.safeParse({ date: "2026-12-01", sections: [section] }).success);
+  assert.ok(DayQuestionsResponse.safeParse({ date: "2026-12-01", sections: [] }).success);
+  assert.equal(DayQuestionsResponse.safeParse({ date: "2026-12-01", sections: [{ ...section, served_per_student: { en: 5 } }] }).success, false);
 });

@@ -14,7 +14,7 @@ export function dayLabel(d: PracticeDayDto): string {
  * newer API that this build does not know (the type says it cannot happen;
  * the wire can) is never practisable: the card is dropped, not guessed at.
  */
-const PRACTISABLE: Record<PracticeStatus, boolean> = { missed: true, wrong: true, correct: true };
+const PRACTISABLE: Record<PracticeStatus, boolean> = { missed: true, wrong: true, correct: true, pending: false };
 
 export function practisable(status: string): boolean {
   return (PRACTISABLE as Record<string, boolean | undefined>)[status] === true;

@@ -24,6 +24,7 @@ const STATUS_LABEL: Record<PracticeStatus, string> = {
   missed: 'Missed',
   wrong: 'Got it wrong',
   correct: 'Got it right',
+  pending: 'Pending',
 };
 
 const PAST: Href = '/(student)/past' as Href;

@@ -41,3 +41,11 @@ export function isValidIsoDate(value: string): boolean {
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
+
+/**
+ * Days a past day stays open for late answers (ADR-0004): while
+ * `0 < today - set_date <= PENDING_DAYS` in the school timezone. The API owns
+ * the window; clients show the server's `pending_until` and never compute it.
+ * Changing this is a breaking contract change for installed builds.
+ */
+export const PENDING_DAYS = 7;
