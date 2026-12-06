@@ -1,8 +1,9 @@
 import { Hono } from "hono";
-import { eq, inArray } from "drizzle-orm";
-import { dailySetCohorts, dailySetSections, dailySets, sections, chapters } from "@stemreach/core/db/schema";
+import { eq } from "drizzle-orm";
+import { dailySetCohorts, dailySetSections, dailySets } from "@stemreach/core/db/schema";
 import { buildDailyQueue } from "../lib/progress.js";
 import { inCohort } from "../lib/cohort.js";
+import { sectionLabels } from "../lib/section-labels.js";
 import { toStudentQuestionDto } from "../lib/student-question-dto.js";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
@@ -49,16 +50,7 @@ export function routes(ctx: AppContext): Hono {
     // Labels for every served question, including due reviews from sections
     // that are not activated today.
     const labelSectionIds = [...new Set([...sectionIds, ...sampled.map((s) => s.question.sectionId)])];
-    const secRows = await ctx.db
-      .select({
-        id: sections.id,
-        section_no: sections.sectionNo,
-        name: sections.name,
-        chapter: chapters.name,
-      })
-      .from(sections)
-      .innerJoin(chapters, eq(sections.chapterId, chapters.id))
-      .where(inArray(sections.id, labelSectionIds));
+    const secRows = await sectionLabels(ctx.db, labelSectionIds);
 
     const body: FeedResponse = {
       empty: false,
