@@ -12,21 +12,27 @@ export function isDefaultBank(): SQL {
   return isNull(questions.createdBy);
 }
 
+/** Enabled AND published: the status half of the servable rule. */
+export function publishedEnabled(): SQL {
+  return and(eq(questions.enabled, true), eq(questions.status, "published")) as SQL;
+}
+
 /**
- * Servable regardless of language: enabled AND published AND (teacher-written,
- * or STEMRI in a topic whose switch includes it). The section check is an
+ * The servable rule, given where the topic's STEMRI switch is read from:
+ * enabled AND published AND (teacher-written OR the topic includes STEMRI).
+ * Every serve/count query builds on this, so the rule exists once.
+ */
+function servableRule(topicIncludesDefault: SQL): SQL {
+  return and(publishedEnabled(), or(not(isDefaultBank()), topicIncludesDefault)) as SQL;
+}
+
+/**
+ * Servable regardless of language. The topic switch is read through an
  * uncorrelated subquery so Postgres evaluates it once (hashed SubPlan), not
  * per row; `sections` is tiny.
  */
 export function servableBaseWhere(): SQL {
-  return and(
-    eq(questions.enabled, true),
-    eq(questions.status, "published"),
-    or(
-      not(isDefaultBank()),
-      sql`${questions.sectionId} in (select ${sections.id} from ${sections} where ${sections.includeDefault})`,
-    ),
-  ) as SQL;
+  return servableRule(sql`${questions.sectionId} in (select ${sections.id} from ${sections} where ${sections.includeDefault})`);
 }
 
 /**
@@ -44,12 +50,7 @@ export function servableWhere(pref?: string | null): SQL {
  * joined row's switch directly instead of the subquery.
  */
 export function servableJoin(): SQL {
-  return and(
-    eq(questions.sectionId, sections.id),
-    eq(questions.enabled, true),
-    eq(questions.status, "published"),
-    or(not(isDefaultBank()), eq(sections.includeDefault, true)),
-  ) as SQL;
+  return and(eq(questions.sectionId, sections.id), servableRule(sql`${sections.includeDefault}`)) as SQL;
 }
 
 /** Hard cap on the whole daily queue (reviews take priority). */

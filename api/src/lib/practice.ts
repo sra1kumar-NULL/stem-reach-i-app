@@ -5,7 +5,6 @@
  */
 import type { questions } from "@stemreach/core/db/schema";
 import type { PracticeDayDto } from "@stemreach/core";
-import { inCohort } from "./cohort.js";
 import { MAX_QUEUE } from "./reviews.js";
 
 type QuestionRow = typeof questions.$inferSelect;
@@ -13,21 +12,23 @@ type QuestionRow = typeof questions.$inferSelect;
 export type Eligibility = "ok" | "today" | "not_found";
 
 /**
- * May this student practise this day? Today's set is `'today'` (its questions
- * are on the feed). A future day, a day before the student's account existed,
- * or a day restricted to other classes is `'not_found'`, so the API answers
- * the same 404 and leaks nothing.
+ * May this student practise this day (already known to be one of their
+ * class's days)? A future day or a day before the student's account existed
+ * is `'not_found'`, the same 404 as a missing set. Today's set is `'today'`
+ * (its questions are on the feed). `joinedOn` null = no lower bound.
  */
-export function practiceEligibility(i: {
-  setDate: string;
-  today: string;
-  joinedOn: string;
-  cohorts: readonly string[];
-  classSection: string | null | undefined;
-}): Eligibility {
-  // Visibility first, so a set the student could never see answers 404 even when it is today's.
-  if (i.setDate > i.today || i.setDate < i.joinedOn || !inCohort(i.cohorts, i.classSection)) return "not_found";
+export function practiceEligibility(i: { setDate: string; today: string; joinedOn: string | null }): Eligibility {
+  if (i.setDate > i.today || (i.joinedOn != null && i.setDate < i.joinedOn)) return "not_found";
   return i.setDate === i.today ? "today" : "ok";
+}
+
+/**
+ * The topics of a past day that practice covers: all of them except topics
+ * also in today's set, whose questions are on the feed (an attempt would
+ * reveal today's answers). Every day list and count goes through this.
+ */
+export function practiceSections(setSectionIds: readonly string[], onFeedToday: ReadonlySet<string>): string[] {
+  return setSectionIds.filter((id) => !onFeedToday.has(id));
 }
 
 /** Key for the per-(set, section) answered counts. */
@@ -37,9 +38,8 @@ export const setSectionKey = (setId: string, sectionId: string): string => `${se
  * Day rows for the past-days list. Counted per section, like the feed:
  * `total` = sum of targets; `answered` = sum of min(answered, target) so
  * reviews or a re-activated topic never push one section over and hide
- * another's gap; `missed` = sum of max(0, target - answered). Sections in
- * `noMissed` (also in today's set, so their questions are on the feed) are
- * left out entirely, matching the day view, which lists nothing from them.
+ * another's gap; `missed` = sum of max(0, target - answered). The caller
+ * passes only the sections that count (see practiceSections).
  */
 export function summarizeDays(
   sets: readonly { id: string; date: string }[],
@@ -47,14 +47,12 @@ export function summarizeDays(
   targetBySection: ReadonlyMap<string, number>,
   answered: ReadonlyMap<string, number>,
   practiced: ReadonlyMap<string, number>,
-  noMissed: ReadonlySet<string> = new Set(),
 ): PracticeDayDto[] {
   return sets.map((set) => {
     let total = 0;
     let counted = 0;
     let missed = 0;
     for (const sectionId of sectionsBySet.get(set.id) ?? []) {
-      if (noMissed.has(sectionId)) continue;
       const target = targetBySection.get(sectionId) ?? 0;
       const done = answered.get(setSectionKey(set.id, sectionId)) ?? 0;
       const got = Math.min(done, target);

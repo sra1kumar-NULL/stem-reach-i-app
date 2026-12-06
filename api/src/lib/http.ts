@@ -41,6 +41,12 @@ export function conflict(message: string): HttpError {
   return new HttpError(409, "conflict", message);
 }
 
+/** 429 `too_many_attempts` with Retry-After (the code the app looks for). */
+export function tooManyAttempts(c: Context, message: string, retryAfter: number) {
+  const body: ApiError = { error: { code: "too_many_attempts", message } };
+  return c.json(body, 429, { "Retry-After": String(retryAfter) });
+}
+
 export function notFound(message = "resource not found"): HttpError {
   return new HttpError(404, "not_found", message);
 }

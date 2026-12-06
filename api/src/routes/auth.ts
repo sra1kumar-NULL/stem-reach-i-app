@@ -1,8 +1,8 @@
 import { Hono, type Context } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { SignupRequest, type ApiError, type SignupResponse } from "@stemreach/core";
+import { SignupRequest, type SignupResponse } from "@stemreach/core";
 import { profiles } from "@stemreach/core/db/schema";
-import { badRequest, HttpError, type AppContext } from "../lib/http.js";
+import { badRequest, HttpError, tooManyAttempts, type AppContext } from "../lib/http.js";
 import { checkTeacherInvite } from "../lib/invite.js";
 import { clientKey, FailureLimiter } from "../lib/rate-limit.js";
 
@@ -29,11 +29,6 @@ function socketAddress(c: Context): string | undefined {
   } catch {
     return undefined; // not running under @hono/node-server (unit tests)
   }
-}
-
-function tooMany(c: Context, message: string, retryAfter: number) {
-  const body: ApiError = { error: { code: "too_many_attempts", message } };
-  return c.json(body, 429, { "Retry-After": String(retryAfter) });
 }
 
 /**
@@ -66,7 +61,7 @@ export function routes(
     // Per-client cap on signups of any kind. Counted up front so failures count too.
     const key = clientKey(c.req.header("x-forwarded-for"), socketAddress(c), hops);
     const signupRetry = signupLimiter.retryAfterSeconds(key);
-    if (signupRetry > 0) return tooMany(c, "Too many sign-up attempts. Try again later.", signupRetry);
+    if (signupRetry > 0) return tooManyAttempts(c, "Too many sign-up attempts. Try again later.", signupRetry);
     signupLimiter.recordFailure(key);
 
     // Teacher accounts can see every student's data, so self-signup as a
@@ -76,7 +71,7 @@ export function routes(
     // with the right code until its window ends, so guesses can't be probed.
     if (role === "teacher") {
       const retryAfter = Math.max(inviteLimiter.retryAfterSeconds(key), globalInviteLimiter.retryAfterSeconds(GLOBAL_KEY));
-      if (retryAfter > 0) return tooMany(c, "Too many invite code attempts. Try again later.", retryAfter);
+      if (retryAfter > 0) return tooManyAttempts(c, "Too many invite code attempts. Try again later.", retryAfter);
       const verdict = checkTeacherInvite(teacher_invite_code, ctx.teacherInviteCode);
       if (verdict === "disabled") {
         throw new HttpError(403, "teacher_signup_disabled", "Teacher sign-up is not enabled. Ask your school admin for an account.");

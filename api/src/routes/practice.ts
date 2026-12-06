@@ -7,23 +7,23 @@
  * the verified user; no id is read from the request.
  */
 import { Hono } from "hono";
-import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, notInArray, or, sql, type SQL } from "drizzle-orm";
-import { dailySetCohorts, dailySetSections, dailySets, practiceAttempts, questions, submissions, type Profile } from "@stemreach/core/db/schema";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { dailySetSections, dailySets, practiceAttempts, questions, submissions, type Profile } from "@stemreach/core/db/schema";
 import {
   PracticeAttemptRequest,
   PracticeDaysQuery,
-  selfEvalIsCorrect,
   todayInTz,
-  type ApiError,
   type PracticeAttemptResponse,
   type PracticeDayResponse,
   type PracticeDaysResponse,
   type PracticeStatus,
 } from "@stemreach/core";
 import { requireRole } from "../lib/auth.js";
-import { badRequest, HttpError, notFound, type AppContext } from "../lib/http.js";
-import { pickMissed, practiceEligibility, setSectionKey, summarizeDays } from "../lib/practice.js";
-import { targetsBySection } from "../lib/progress.js";
+import { cohortVisibleSql } from "../lib/cohort.js";
+import { gradeAnswer } from "../lib/grading.js";
+import { badRequest, HttpError, notFound, tooManyAttempts, type AppContext } from "../lib/http.js";
+import { pickMissed, practiceEligibility, practiceSections, setSectionKey, summarizeDays } from "../lib/practice.js";
+import { sectionTarget, targetsBySection } from "../lib/progress.js";
 import { FailureLimiter } from "../lib/rate-limit.js";
 import { servableWhere } from "../lib/reviews.js";
 import { toStudentQuestionDto } from "../lib/student-question-dto.js";
@@ -35,53 +35,36 @@ const ATTEMPT_WINDOW_MS = 3_600_000;
 
 type QuestionRow = typeof questions.$inferSelect;
 type DaySet = { id: string; setDate: string };
+type DayItem = { row: QuestionRow; status: PracticeStatus };
 
 /** First calendar day (school timezone) the student's account existed; null when unknown (no lower bound). */
 function joinedOn(profile: Profile, tz: string): string | null {
   return profile.createdAt ? todayInTz(tz, new Date(profile.createdAt)) : null;
 }
 
-/** SQL twin of inCohort(): a set with no cohort rows, or one that lists the student's class. */
-function visibleToStudent(db: AppContext["db"], classSection: string | null | undefined): SQL {
-  const anyCohort = db.select({ one: sql`1` }).from(dailySetCohorts).where(eq(dailySetCohorts.dailySetId, dailySets.id));
-  if (!classSection) return notExists(anyCohort);
-  const mine = db
-    .select({ one: sql`1` })
-    .from(dailySetCohorts)
-    .where(and(eq(dailySetCohorts.dailySetId, dailySets.id), eq(dailySetCohorts.classSection, classSection)));
-  return or(notExists(anyCohort), exists(mine)) as SQL;
-}
-
-/**
- * Sections of TODAY's set as this student sees it. Their questions can be on
- * today's feed (MCQs answered on an earlier day are served again), so practice
- * lists nothing from them: an attempt would reveal today's answers.
- */
+/** Sections of TODAY's set as this student sees it (see practiceSections). */
 async function todaysSections(ctx: AppContext, profile: Profile, today: string): Promise<Set<string>> {
   const rows = await ctx.db
     .select({ id: dailySetSections.sectionId })
     .from(dailySetSections)
     .innerJoin(dailySets, eq(dailySets.id, dailySetSections.dailySetId))
-    .where(and(eq(dailySets.setDate, today), visibleToStudent(ctx.db, profile.classSection)));
+    .where(and(eq(dailySets.setDate, today), cohortVisibleSql(ctx.db, profile.classSection)));
   return new Set(rows.map((r) => r.id));
 }
 
 /**
- * Loads a set and decides whether this student may practise it.
- * Reads: the set, then its cohorts.
+ * Loads a set this student's class can see (another class's set is a missing
+ * row, so the same 404) and decides whether it may be practised.
+ * Reads: the set.
  */
 async function loadDay(ctx: AppContext, profile: Profile, setId: string, today: string) {
-  const [set] = await ctx.db.select({ id: dailySets.id, setDate: dailySets.setDate }).from(dailySets).where(eq(dailySets.id, setId)).limit(1);
+  const [set] = await ctx.db
+    .select({ id: dailySets.id, setDate: dailySets.setDate })
+    .from(dailySets)
+    .where(and(eq(dailySets.id, setId), cohortVisibleSql(ctx.db, profile.classSection)))
+    .limit(1);
   if (!set) throw notFound("day not found");
-  const cohorts = await ctx.db.select({ classSection: dailySetCohorts.classSection }).from(dailySetCohorts).where(eq(dailySetCohorts.dailySetId, set.id));
-  const eligibility = practiceEligibility({
-    setDate: set.setDate,
-    today,
-    joinedOn: joinedOn(profile, ctx.timezone) ?? set.setDate,
-    cohorts: cohorts.map((c) => c.classSection),
-    classSection: profile.classSection,
-  });
-  return { set: set as DaySet, eligibility };
+  return { set, eligibility: practiceEligibility({ setDate: set.setDate, today, joinedOn: joinedOn(profile, ctx.timezone) }) };
 }
 
 /**
@@ -90,14 +73,17 @@ async function loadDay(ctx: AppContext, profile: Profile, setId: string, today: 
  * the missed ones rebuilt from current servability. Only servable questions
  * are listed, but every answer of that day counts toward its topic, so a
  * question archived or switched off later never turns a done day into missed.
- * Topics also in today's set are left out entirely.
- * Reads: set sections, today's sections, answered, targets, missed pool.
+ * Reads: set sections, today's sections, answered, servable questions of the
+ * practised topics (targets and the missed pool both come from that read).
  */
-async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string, set: DaySet, today: string) {
+async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string, set: DaySet, today: string): Promise<DayItem[]> {
   const pref = profile.questionLanguage;
   const setSections = await ctx.db.select({ id: dailySetSections.sectionId }).from(dailySetSections).where(eq(dailySetSections.dailySetId, set.id));
-  const sectionIds = setSections.map((s) => s.id);
   const onFeedToday = await todaysSections(ctx, profile, today);
+  const sectionIds = practiceSections(
+    setSections.map((s) => s.id),
+    onFeedToday,
+  );
 
   const answered = await ctx.db
     .select({ question: questions, isCorrect: submissions.isCorrect, servable: sql<boolean>`(${servableWhere(pref)})` })
@@ -106,34 +92,37 @@ async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string
     .where(and(eq(submissions.studentId, studentId), eq(submissions.dailySetId, set.id)))
     .orderBy(asc(submissions.answeredAt), asc(questions.id));
 
+  const answeredIds = new Set<string>();
   const answeredBySection = new Map<string, number>();
-  for (const a of answered) answeredBySection.set(a.question.sectionId, (answeredBySection.get(a.question.sectionId) ?? 0) + 1);
-
-  const candidates = sectionIds.filter((id) => !onFeedToday.has(id));
-  const targets = await targetsBySection(ctx.db, candidates, pref);
-  let missed: QuestionRow[] = [];
-  if (candidates.length > 0) {
-    const answeredIds = answered.map((a) => a.question.id);
-    const pool = await ctx.db
-      .select()
-      .from(questions)
-      .where(
-        and(
-          inArray(questions.sectionId, candidates),
-          servableWhere(pref),
-          answeredIds.length > 0 ? notInArray(questions.id, answeredIds) : undefined,
-        ),
-      )
-      .orderBy(asc(questions.id));
-    missed = pickMissed(targets, answeredBySection, pool);
+  for (const a of answered) {
+    answeredIds.add(a.question.id);
+    answeredBySection.set(a.question.sectionId, (answeredBySection.get(a.question.sectionId) ?? 0) + 1);
   }
 
-  const listed = answered.filter((a) => a.servable !== false && !onFeedToday.has(a.question.sectionId));
-  const items: { row: QuestionRow; status: PracticeStatus }[] = [
-    ...listed.map((a) => ({ row: a.question, status: (a.isCorrect === true ? "correct" : "wrong") as PracticeStatus })),
-    ...missed.map((row) => ({ row, status: "missed" as PracticeStatus })),
+  let missed: QuestionRow[] = [];
+  if (sectionIds.length > 0) {
+    const servable = await ctx.db
+      .select()
+      .from(questions)
+      .where(and(inArray(questions.sectionId, sectionIds), servableWhere(pref)))
+      .orderBy(asc(questions.id));
+    const servableCount = new Map<string, number>();
+    for (const q of servable) servableCount.set(q.sectionId, (servableCount.get(q.sectionId) ?? 0) + 1);
+    const targets = new Map([...servableCount].map(([id, n]) => [id, sectionTarget(n)]));
+    missed = pickMissed(
+      targets,
+      answeredBySection,
+      servable.filter((q) => !answeredIds.has(q.id)),
+    );
+  }
+
+  // Answered rows can include due reviews from other topics; the same today rule applies to them.
+  return [
+    ...answered
+      .filter((a) => a.servable !== false && !onFeedToday.has(a.question.sectionId))
+      .map((a): DayItem => ({ row: a.question, status: a.isCorrect === true ? "correct" : "wrong" })),
+    ...missed.map((row): DayItem => ({ row, status: "missed" })),
   ];
-  return items;
 }
 
 export function routes(
@@ -144,7 +133,7 @@ export function routes(
   const app = new Hono();
   app.use("*", requireRole("student"));
 
-  // GET /api/practice/days?before=&limit= — past days, newest first.
+  // GET /api/practice/days?before=&limit= — past days of the student's class, newest first.
   // Reads: sets (limit + 1), set sections, today's sections, targets, answered, practiced.
   app.get("/days", async (c) => {
     const { before, limit } = parseOr400(PracticeDaysQuery, c.req.query());
@@ -156,7 +145,7 @@ export function routes(
     const rows = await ctx.db
       .select({ id: dailySets.id, date: dailySets.setDate })
       .from(dailySets)
-      .where(and(lt(dailySets.setDate, upper), joined ? gte(dailySets.setDate, joined) : undefined, visibleToStudent(ctx.db, profile.classSection)))
+      .where(and(lt(dailySets.setDate, upper), joined ? gte(dailySets.setDate, joined) : undefined, cohortVisibleSql(ctx.db, profile.classSection)))
       .orderBy(desc(dailySets.setDate))
       .limit(limit + 1);
     const sets = rows.slice(0, limit);
@@ -169,8 +158,13 @@ export function routes(
       .from(dailySetSections)
       .where(inArray(dailySetSections.dailySetId, setIds));
     const onFeedToday = await todaysSections(ctx, profile, today);
-    const sectionsBySet = new Map<string, string[]>();
-    for (const l of links) sectionsBySet.set(l.dailySetId, [...(sectionsBySet.get(l.dailySetId) ?? []), l.sectionId]);
+    const linksBySet = new Map<string, string[]>();
+    for (const l of links) {
+      const list = linksBySet.get(l.dailySetId) ?? [];
+      list.push(l.sectionId);
+      linksBySet.set(l.dailySetId, list);
+    }
+    const sectionsBySet = new Map([...linksBySet].map(([setId, ids]) => [setId, practiceSections(ids, onFeedToday)]));
     const targets = await targetsBySection(ctx.db, [...new Set(links.map((l) => l.sectionId))], profile.questionLanguage);
 
     const answeredRows = await ctx.db
@@ -193,7 +187,6 @@ export function routes(
       targets,
       new Map(answeredRows.map((r) => [setSectionKey(r.dailySetId, r.sectionId), Number(r.n)])),
       new Map(practicedRows.map((r) => [r.dailySetId, Number(r.n)])),
-      onFeedToday,
     );
     return c.json({ days, next_before } satisfies PracticeDaysResponse);
   });
@@ -221,10 +214,8 @@ export function routes(
     const { id: studentId, profile } = c.var.user;
 
     const retryAfter = limiter.retryAfterSeconds(studentId);
-    if (retryAfter > 0) {
-      const err: ApiError = { error: { code: "too_many_attempts", message: "Too many practice answers. Take a break and try again later." } };
-      return c.json(err, 429, { "Retry-After": String(retryAfter) });
-    }
+    if (retryAfter > 0) return tooManyAttempts(c, "Too many practice answers. Take a break and try again later.", retryAfter);
+    // FailureLimiter counts whatever the caller records; here every attempt counts toward the hourly cap.
     limiter.recordFailure(studentId);
 
     const today = todayInTz(ctx.timezone);
@@ -236,23 +227,8 @@ export function routes(
     if (!item) throw badRequest("question is not part of this day");
     const question = item.row;
 
-    let isCorrect: boolean;
-    if (question.qtype === "mcq") {
-      if (body.selected_option == null) throw badRequest("mcq requires selected_option");
-      isCorrect = body.selected_option === question.correctOption;
-    } else {
-      if (body.self_eval == null) throw badRequest("flashcard requires self_eval");
-      isCorrect = selfEvalIsCorrect(body.self_eval);
-    }
-
-    await ctx.db.insert(practiceAttempts).values({
-      studentId,
-      questionId: question.id,
-      dailySetId: set.id,
-      selectedOption: question.qtype === "mcq" ? (body.selected_option ?? null) : null,
-      selfEval: question.qtype === "mcq" ? null : (body.self_eval ?? null),
-      isCorrect,
-    });
+    const { isCorrect, selectedOption, selfEval } = gradeAnswer(question, body);
+    await ctx.db.insert(practiceAttempts).values({ studentId, questionId: question.id, dailySetId: set.id, selectedOption, selfEval, isCorrect });
 
     const res: PracticeAttemptResponse = { is_correct: isCorrect, correct_option: question.correctOption, explanation: question.explanation };
     return c.json(res);

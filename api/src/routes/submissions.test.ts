@@ -20,6 +20,8 @@ const mcq = (over: Record<string, unknown> = {}) => ({
   status: "published",
   correctOption: 2,
   explanation: "because",
+  // The SQL servable rule (enabled, published, STEMRI switch), selected with the question.
+  servable: true,
   ...over,
 });
 const flashcard = (over: Record<string, unknown> = {}) => mcq({ qtype: "flashcard", correctOption: null, ...over });
@@ -44,19 +46,19 @@ test("rejects a new answer to a past day's set (409) without writing", async () 
 });
 
 test("rejects a new answer to a disabled question", async () => {
-  const { res, calls } = post([[set()], [mcq({ enabled: false })], [{ id: SEC }], []], { selected_option: 2 });
+  const { res, calls } = post([[set()], [mcq({ enabled: false, servable: false })], [{ id: SEC }], []], { selected_option: 2 });
   assert.equal((await res).status, 400);
   assert.ok(!calls.includes("insert"));
 });
 
 test("rejects a new answer to a draft question", async () => {
-  const { res, calls } = post([[set()], [mcq({ status: "draft" })], [{ id: SEC }], []], { selected_option: 2 });
+  const { res, calls } = post([[set()], [mcq({ status: "draft", servable: false })], [{ id: SEC }], []], { selected_option: 2 });
   assert.equal((await res).status, 400);
   assert.ok(!calls.includes("insert"));
 });
 
 test("rejects a new answer to a STEMRI question in a topic whose STEMRI switch is off", async () => {
-  const { res, calls } = post([[set()], [mcq({ createdBy: null })], [{ id: SEC }], [], [], [{ includeDefault: false }]], { selected_option: 2 });
+  const { res, calls } = post([[set()], [mcq({ createdBy: null, servable: false })], [{ id: SEC }], [], []], { selected_option: 2 });
   assert.equal((await res).status, 400);
   assert.ok(!calls.includes("insert"));
 });

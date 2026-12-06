@@ -54,15 +54,14 @@ function app(results: unknown[][], opts: { role?: "student" | "teacher"; limiter
 
 const post = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-// GET /day/:id and POST /attempts reads: set, cohorts, set sections, today's sections, answered, targets, pool.
+// GET /day/:id and POST /attempts reads: set (class-filtered), set sections, today's sections, answered,
+// servable questions of the day's topics (targets and missed both come from this one read).
 const dayResults = (setDate = past): unknown[][] => [
   [{ id: SET, setDate }],
-  [],
   [{ id: SEC }],
   [],
   [{ question: qrow(Q1), isCorrect: true }],
-  [{ sectionId: SEC, count: 3 }],
-  [qrow(Q2), qrow(Q3, { correctOption: 1 })],
+  [qrow(Q1), qrow(Q2), qrow(Q3, { correctOption: 1 })],
 ];
 
 test("GET /days summarizes each day and pages with limit + 1", async () => {
@@ -123,26 +122,25 @@ test("GET /days/:id lists answered then missed questions, never the answer key",
 
 test("GET /days/:id: a topic also in today's set lists nothing, answered questions included (no answer lookup)", async () => {
   const results = dayResults();
-  results[3] = [{ id: SEC }];
+  results[2] = [{ id: SEC }];
   const res = await app(results).http.request(`/days/${SET}`);
   assert.deepEqual(((await res.json()) as { questions: unknown[] }).questions, []);
   const again = dayResults();
-  again[3] = [{ id: SEC }];
+  again[2] = [{ id: SEC }];
   const attempt = await app(again).http.request("/attempts", post({ question_id: Q1, daily_set_id: SET, selected_option: 2 }));
   assert.equal(attempt.status, 400);
 });
 
 test("GET /days/:id: an answer to a question no longer served still counts, but is not listed", async () => {
   const results = dayResults();
-  results[4] = [{ question: qrow(Q1), isCorrect: true, servable: false }];
+  results[3] = [{ question: qrow(Q1), isCorrect: true, servable: false }];
+  results[4] = [qrow(Q2), qrow(Q3)];
   const res = await app(results).http.request(`/days/${SET}`);
   const qs = ((await res.json()) as { questions: { id: string; status: string }[] }).questions;
+  // Target = min(5, 2 servable) = 2; the old answer still counts, so 1 missed (not 2), and it is not listed.
   assert.deepEqual(
     qs.map((q) => [q.id, q.status]),
-    [
-      [Q2, "missed"],
-      [Q3, "missed"],
-    ],
+    [[Q2, "missed"]],
   );
 });
 
@@ -160,10 +158,17 @@ test("GET /days/:id: today's set, an unknown set or a bad uuid", async () => {
   assert.equal((await app([]).http.request("/days/not-a-uuid")).status, 400);
 });
 
-test("GET /days/:id: a set for another class is 404", async () => {
-  const results = dayResults();
-  results[1] = [{ classSection: "10B" }];
-  assert.equal((await app(results).http.request(`/days/${SET}`)).status, 404);
+test("GET /days: topics also in today's set are left out of the day's counts", async () => {
+  const { http } = app([
+    [{ id: SET, date: past }],
+    [{ dailySetId: SET, sectionId: SEC }],
+    [{ id: SEC }],
+    [{ sectionId: SEC, count: 7 }],
+    [{ dailySetId: SET, sectionId: SEC, n: 2 }],
+    [],
+  ]);
+  const body = (await (await http.request("/days")).json()) as { days: { total: number; missed: number; answered: number }[] };
+  assert.deepEqual(body.days.map((d) => [d.total, d.answered, d.missed]), [[0, 0, 0]]);
 });
 
 test("POST /attempts grades an MCQ and writes exactly one practice row, nothing else", async () => {

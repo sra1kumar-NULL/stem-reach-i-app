@@ -686,9 +686,6 @@ export type PracticeDayResponse = z.infer<typeof PracticeDayResponse>;
 export const PracticeAttemptRequest = SubmissionRequest;
 export type PracticeAttemptRequest = z.infer<typeof PracticeAttemptRequest>;
 
-export const PracticeAttemptResponse = z.object({
-  is_correct: z.boolean(),
-  correct_option: z.number().int().min(0).max(3).nullable(),
-  explanation: z.string().nullable(),
-});
+/** The graded part of a submission response (no daily progress: practice never changes it). */
+export const PracticeAttemptResponse = SubmissionResponse.pick({ is_correct: true, correct_option: true, explanation: true });
 export type PracticeAttemptResponse = z.infer<typeof PracticeAttemptResponse>;

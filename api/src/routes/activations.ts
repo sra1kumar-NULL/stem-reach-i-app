@@ -18,7 +18,6 @@ import {
 import { parseBody, parseOr400, pgCode } from "../lib/validate.js";
 import { servableJoin } from "../lib/reviews.js";
 
-
 const DateQuery = z.object({ date: ISO_DATE.optional() });
 
 /** Longest span (inclusive days) GET /activations/range will serve. */

@@ -2,34 +2,32 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import type { questions } from "@stemreach/core/db/schema";
-import { pickMissed, practiceEligibility, summarizeDays } from "./practice.js";
+import { pickMissed, practiceEligibility, practiceSections, summarizeDays } from "./practice.js";
 
 type Row = typeof questions.$inferSelect;
 const row = (id: string, sectionId: string) => ({ id, sectionId }) as unknown as Row;
 
+// Class (cohort) visibility is applied in SQL when the set is loaded (lib/cohort.ts cohortVisibleSql).
 const elig = (o: Partial<Parameters<typeof practiceEligibility>[0]> = {}) =>
-  practiceEligibility({ setDate: "2026-12-01", today: "2026-12-05", joinedOn: "2026-11-01", cohorts: [], classSection: "10A", ...o });
+  practiceEligibility({ setDate: "2026-12-01", today: "2026-12-05", joinedOn: "2026-11-01", ...o });
 
 test("practiceEligibility: a past day the student could see is ok", () => {
   assert.equal(elig(), "ok");
   assert.equal(elig({ setDate: "2026-11-01" }), "ok", "the day they joined counts");
-  assert.equal(elig({ cohorts: ["10A"] }), "ok");
+  assert.equal(elig({ joinedOn: null }), "ok", "no known join date means no lower bound");
 });
 
 test("practiceEligibility: today is 'today' (its questions are on the feed)", () => {
   assert.equal(elig({ setDate: "2026-12-05" }), "today");
 });
 
-test("practiceEligibility: today's set for another class or before joining is not_found, not 'today'", () => {
-  assert.equal(elig({ setDate: "2026-12-05", cohorts: ["10B"] }), "not_found");
+test("practiceEligibility: today's set before joining is not_found, not 'today'", () => {
   assert.equal(elig({ setDate: "2026-12-05", joinedOn: "2026-12-06" }), "not_found");
 });
 
-test("practiceEligibility: future, before joining, or another class is not_found", () => {
+test("practiceEligibility: a future day or one before joining is not_found", () => {
   assert.equal(elig({ setDate: "2026-12-06" }), "not_found");
   assert.equal(elig({ joinedOn: "2026-12-02" }), "not_found");
-  assert.equal(elig({ cohorts: ["10B"] }), "not_found");
-  assert.equal(elig({ cohorts: ["10B"], classSection: null }), "not_found");
 });
 
 test("summarizeDays: per-section clamp (one section over target, one under)", () => {
@@ -79,14 +77,6 @@ test("pickMissed: a section already at its target contributes nothing", () => {
   assert.deepEqual(pickMissed(new Map([["A", 2]]), new Map([["A", 2]]), [row("q1", "A")]), []);
 });
 
-test("summarizeDays: sections also in today's set are left out entirely (they are on the feed)", () => {
-  const [d] = summarizeDays(
-    [{ id: "S1", date: "2026-12-01" }],
-    new Map([["S1", ["A", "B"]]]),
-    new Map([["A", 5], ["B", 5]]),
-    new Map([["S1:A", 2], ["S1:B", 1]]),
-    new Map(),
-    new Set(["A"]),
-  );
-  assert.deepEqual({ total: d!.total, answered: d!.answered, missed: d!.missed }, { total: 5, answered: 1, missed: 4 });
+test("practiceSections leaves out topics that are in today's set", () => {
+  assert.deepEqual(practiceSections(["A", "B", "C"], new Set(["B"])), ["A", "C"]);
 });
