@@ -18,4 +18,23 @@ module.exports = defineConfig([
       "react-hooks/set-state-in-effect": "off",
     },
   },
+  {
+    files: ["**/*.ts", "**/*.tsx"],
+    rules: {
+      // Metro cannot resolve the core barrel's `./contracts.js`-style re-exports, so a
+      // runtime import from it passes typecheck and tests but breaks the app bundle.
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@stemreach/core",
+              allowTypeImports: true,
+              message: "Runtime imports must use a dependency-free subpath (@stemreach/core/srs, @stemreach/core/dates). Type-only imports are fine.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

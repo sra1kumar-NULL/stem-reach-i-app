@@ -1,10 +1,13 @@
 import { Hono } from "hono";
-import { and, eq, lte, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, lte, sql } from "drizzle-orm";
 import { dailySetCohorts, dailySetSections, dailySets, questions, reviewStates, streaks, submissions } from "@stemreach/core/db/schema";
+import { gradeAnswer } from "../lib/grading.js";
+import { servableBaseWhere } from "../lib/reviews.js";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
 import { badRequest, conflict, notFound } from "../lib/http.js";
 import { buildDailyQueue } from "../lib/progress.js";
+import { inCohort } from "../lib/cohort.js";
 import { parseBody } from "../lib/validate.js";
 import {
   SubmissionRequest,
@@ -12,7 +15,6 @@ import {
   todayInTz,
   applyGrade,
   dueDateFor,
-  selfEvalIsCorrect,
   type SelfEval,
   type SrsGrade,
   type SubmissionResponse,
@@ -147,8 +149,9 @@ export function routes(ctx: AppContext): Hono {
     const [set] = await ctx.db.select().from(dailySets).where(eq(dailySets.id, body.daily_set_id)).limit(1);
     if (!set) throw notFound("daily set not found");
 
+    // `servable` = the shared rule (enabled, published, STEMRI switch), evaluated with the read.
     const [question] = await ctx.db
-      .select()
+      .select({ ...getTableColumns(questions), servable: sql<boolean>`(${servableBaseWhere()})` })
       .from(questions)
       .where(eq(questions.id, body.question_id))
       .limit(1);
@@ -169,11 +172,8 @@ export function routes(ctx: AppContext): Hono {
       .from(dailySetCohorts)
       .where(eq(dailySetCohorts.dailySetId, set.id));
 
-    if (cohorts.length > 0 && !existing) {
-      const studentSection = c.var.user.profile.classSection ?? null;
-      if (!studentSection || !cohorts.some((ch) => ch.classSection === studentSection)) {
-        throw badRequest("question is not part of your daily set");
-      }
+    if (!existing && !inCohort(cohorts.map((ch) => ch.classSection), c.var.user.profile.classSection)) {
+      throw badRequest("question is not part of your daily set");
     }
 
     let isCorrect: boolean;
@@ -183,7 +183,7 @@ export function routes(ctx: AppContext): Hono {
       // Only today's set accepts new answers: a stale/forged daily_set_id used
       // to let students score (and extend streaks) on past or future days.
       if (set.setDate !== today) throw conflict("this revision set is not today's — refresh to get today's questions");
-      if (!question.enabled || question.status !== "published") throw badRequest("question is no longer available");
+      if (!question.servable) throw badRequest("question is no longer available");
       // In today's activated sections, or a flashcard the student has due for
       // review (due reviews are served from any section — see lib/reviews.ts).
       if (!sectionIds.includes(question.sectionId)) {
@@ -194,21 +194,20 @@ export function routes(ctx: AppContext): Hono {
 
       // Validate and grade BEFORE the transaction so a 400 never opens one;
       // the transaction below only writes.
-      let submission: typeof submissions.$inferInsert;
-      let selfEval: SelfEval | null = null;
-      if (question.qtype === "mcq") {
-        if (body.selected_option == null) throw badRequest("mcq requires selected_option");
-        isCorrect = body.selected_option === question.correctOption;
-        submission = { studentId, questionId: question.id, dailySetId: set.id, selectedOption: body.selected_option, isCorrect };
-      } else {
-        if (body.self_eval == null) throw badRequest("flashcard requires self_eval");
-        selfEval = body.self_eval;
-        isCorrect = selfEvalIsCorrect(selfEval);
-        // Legacy storage values (existing PG enum); precise grade lives in review_states (SRS).
-        const storedEval: "got_it" | "need_practice" =
-          selfEval === "got_it" || selfEval === "good" || selfEval === "easy" ? "got_it" : "need_practice";
-        submission = { studentId, questionId: question.id, dailySetId: set.id, selfEval: storedEval, isCorrect };
-      }
+      const grade = gradeAnswer(question, body);
+      const selfEval = grade.selfEval;
+      isCorrect = grade.isCorrect;
+      // Flashcards store legacy values (existing PG enum); the precise grade lives in review_states (SRS).
+      const submission: typeof submissions.$inferInsert =
+        selfEval == null
+          ? { studentId, questionId: question.id, dailySetId: set.id, selectedOption: grade.selectedOption, isCorrect }
+          : {
+              studentId,
+              questionId: question.id,
+              dailySetId: set.id,
+              selfEval: selfEval === "got_it" || selfEval === "good" || selfEval === "easy" ? "got_it" : "need_practice",
+              isCorrect,
+            };
 
       // One transaction: if the SRS or streak write fails, the submission row
       // rolls back too, so a retry re-runs the whole path. The insert is

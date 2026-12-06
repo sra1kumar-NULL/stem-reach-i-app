@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { eq, inArray } from "drizzle-orm";
 import { dailySetCohorts, dailySetSections, dailySets, sections, chapters } from "@stemreach/core/db/schema";
 import { buildDailyQueue } from "../lib/progress.js";
+import { inCohort } from "../lib/cohort.js";
+import { toStudentQuestionDto } from "../lib/student-question-dto.js";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
-import { todayInTz, type FeedResponse, type QuestionDto } from "@stemreach/core";
+import { todayInTz, type FeedResponse } from "@stemreach/core";
 
 export function routes(ctx: AppContext): Hono {
   const app = new Hono();
@@ -32,12 +34,7 @@ export function routes(ctx: AppContext): Hono {
       .from(dailySetCohorts)
       .where(eq(dailySetCohorts.dailySetId, set.id));
 
-    if (cohorts.length > 0) {
-      const studentSection = c.var.user.profile.classSection ?? null;
-      if (!studentSection || !cohorts.some((ch) => ch.classSection === studentSection)) {
-        return c.json(empty);
-      }
-    }
+    if (!inCohort(cohorts.map((ch) => ch.classSection), c.var.user.profile.classSection)) return c.json(empty);
 
     const setSections = await ctx.db
       .select({ id: dailySetSections.sectionId })
@@ -67,17 +64,7 @@ export function routes(ctx: AppContext): Hono {
       empty: false,
       set: { id: set.id, date: set.setDate },
       sections: secRows,
-      questions: sampled.map(
-        ({ question: q, isReview }): QuestionDto => ({
-          id: q.id,
-          section_id: q.sectionId,
-          type: q.qtype,
-          question_text: q.questionText,
-          options: q.options,
-          answer: q.answer,
-          is_review: isReview,
-        }),
-      ),
+      questions: sampled.map(({ question, isReview }) => toStudentQuestionDto(question, isReview)),
       progress,
     };
     return c.json(body);

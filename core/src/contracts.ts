@@ -43,6 +43,9 @@ export type Subject = z.infer<typeof SUBJECT>;
 
 // ── Canonical authored-question shape (shared by seed content & teacher input) ──
 
+/** Optional clue shown before answering (never the answer). Trimmed; 1-300 chars. */
+export const HINT = z.string().trim().min(1).max(300).refine(noNul, NUL_MSG);
+
 /**
  * The fields every question has, regardless of who authored it. `content/*.json`
  * (SeedQuestion) and teacher API input (CreateQuestionRequest) are both built from
@@ -57,6 +60,7 @@ export const AuthoredQuestion = z.object({
   correct: z.number().int().min(0).max(3).optional(),
   answer: z.string().min(1).max(1000).refine(noNul, NUL_MSG).optional(),
   explanation: z.string().min(1).max(1000).refine(noNul, NUL_MSG),
+  hint: HINT.optional(),
 });
 export type AuthoredQuestion = z.infer<typeof AuthoredQuestion>;
 
@@ -100,6 +104,8 @@ export const QuestionDto = z.object({
   answer: z.string().nullable(),
   /** True when this flashcard is a scheduled review (due via SRS), false for new cards. */
   is_review: z.boolean().optional(),
+  /** Optional clue (additive; older API builds omit it). */
+  hint: z.string().nullable().optional(),
 });
 export type QuestionDto = z.infer<typeof QuestionDto>;
 
@@ -148,6 +154,8 @@ export const TeacherQuestionDto = z.object({
   submission_count: z.number().int().min(0).optional(),
   /** Index (0-3) of the correct option for MCQs; null for flashcards. Teachers only (this DTO is never sent to students). */
   correct_option: z.number().int().min(0).max(3).nullable().optional(),
+  /** Optional clue students can reveal (additive). */
+  hint: z.string().nullable().optional(),
 });
 export type TeacherQuestionDto = z.infer<typeof TeacherQuestionDto>;
 
@@ -295,6 +303,10 @@ export const SyllabusResponse = z.object({
           enabled_question_count: z.number().int(),
           /** Display order within the chapter (additive; older API builds omit it). */
           sort_order: z.number().int().optional(),
+          /** STEMRI default questions are served in this topic (additive; older API builds omit it). */
+          include_default: z.boolean().optional(),
+          /** Enabled, published STEMRI questions in the topic, whatever the switch says (additive). */
+          default_question_count: z.number().int().optional(),
         }),
       ),
     }),
@@ -390,6 +402,8 @@ export const UpdateQuestionRequest = z
     correct: AuthoredQuestion.shape.correct,
     answer: AuthoredQuestion.shape.answer,
     explanation: AuthoredQuestion.shape.explanation.optional(),
+    /** null clears the hint; an absent key keeps it. */
+    hint: HINT.nullable().optional(),
     status: QUESTION_STATUS.optional(),
     /** false = archive, true = restore. */
     enabled: z.boolean().optional(),
@@ -455,6 +469,8 @@ export const SectionDetailDto = z.object({
   section_no: z.string(),
   name: z.string(),
   sort_order: z.number().int(),
+  /** STEMRI default questions are served in this topic (additive). */
+  include_default: z.boolean().optional(),
 });
 export type SectionDetailDto = z.infer<typeof SectionDetailDto>;
 export const CreateSectionRequest = z.object({
@@ -468,6 +484,8 @@ export const UpdateSectionRequest = z
     section_no: z.string().trim().min(1).max(20).refine(noNul, NUL_MSG).optional(),
     name: z.string().trim().min(1).max(120).refine(noNul, NUL_MSG).optional(),
     sort_order: z.number().int().min(0).max(10000).optional(),
+    /** Serve STEMRI default questions in this topic. */
+    include_default: z.boolean().optional(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: "nothing to update" });
@@ -615,3 +633,59 @@ export const StudentSectionsResponse = z.object({
   sections: z.array(z.string()),
 });
 export type StudentSectionsResponse = z.infer<typeof StudentSectionsResponse>;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Feedback round (Dec 2026) — practice: past days and missed questions.
+// ADDITIVE ONLY. Practice attempts never touch submissions, streaks, SRS or
+// reports (ADR-0003).
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** GET /api/practice/days — newest first; `before` pages to older days (exclusive). */
+export const PracticeDaysQuery = z.object({
+  before: ISO_DATE.optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(30),
+});
+export type PracticeDaysQuery = z.infer<typeof PracticeDaysQuery>;
+
+/** One past day the student could see. `missed` comes from daily submissions only; practice shows as `practiced`. */
+export const PracticeDayDto = z.object({
+  daily_set_id: z.string().uuid(),
+  date: ISO_DATE,
+  /** Daily answers that counted toward the target (per topic, capped at its target). */
+  answered: z.number().int().min(0),
+  /** The day's target with today's servable questions (min(5, servable) per topic). */
+  total: z.number().int().min(0),
+  missed: z.number().int().min(0),
+  /** Distinct questions of that day the student has practised. */
+  practiced: z.number().int().min(0),
+});
+export type PracticeDayDto = z.infer<typeof PracticeDayDto>;
+
+export const PracticeDaysResponse = z.object({
+  days: z.array(PracticeDayDto),
+  /** Pass as `before` for the next (older) page; null when there is none. */
+  next_before: z.string().nullable(),
+});
+export type PracticeDaysResponse = z.infer<typeof PracticeDaysResponse>;
+
+export const PRACTICE_STATUS = z.enum(["correct", "wrong", "missed"]);
+export type PracticeStatus = z.infer<typeof PRACTICE_STATUS>;
+
+/** A question as served for practice: same fields as the feed (no answer key) plus how the student did that day. */
+export const PracticeQuestionDto = QuestionDto.extend({ status: PRACTICE_STATUS });
+export type PracticeQuestionDto = z.infer<typeof PracticeQuestionDto>;
+
+export const PracticeDayResponse = z.object({
+  daily_set_id: z.string().uuid(),
+  date: ISO_DATE,
+  questions: z.array(PracticeQuestionDto),
+});
+export type PracticeDayResponse = z.infer<typeof PracticeDayResponse>;
+
+/** POST /api/practice/attempts — same shape and rule as a daily submission. */
+export const PracticeAttemptRequest = SubmissionRequest;
+export type PracticeAttemptRequest = z.infer<typeof PracticeAttemptRequest>;
+
+/** The graded part of a submission response (no daily progress: practice never changes it). */
+export const PracticeAttemptResponse = SubmissionResponse.pick({ is_correct: true, correct_option: true, explanation: true });
+export type PracticeAttemptResponse = z.infer<typeof PracticeAttemptResponse>;

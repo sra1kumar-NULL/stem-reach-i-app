@@ -6,10 +6,11 @@ Nothing here ever contacts your Supabase project.
 
 | Suite | Covers |
 |---|---|
-| `student.mjs` | forgot-password screen, first-run tour, answer lock, grading, profile (tour, name edit, language filter, password change), per-account decks |
+| `student.mjs` | forgot-password screen, first-run tour, free navigation, grading, past questions (missed day practice), profile (tour, name edit, language filter, password change), per-account decks |
 | `teacher-a.mjs` | tabs, draft + Kannada questions, student visibility, edit, history/restore, archive, delete rules, in-use lock |
 | `teacher-b.mjs` | chapters/topics, bulk import (dry run + commit), export, calendar, plan ahead |
 | `teacher-c.mjs` | student roster, teacher-set password, forced change at next sign-in, invite-code signup, teacher profile |
+| `teacher-home.mjs` | teacher home: topic cards, select all, activation, class overview, error/retry (run after `stack.sh reset`) |
 
 ## Run
 
@@ -36,9 +37,10 @@ node mock-gotrue.mjs
 (cd ../mobile && EXPO_PUBLIC_SUPABASE_URL=http://localhost:9999 EXPO_PUBLIC_SUPABASE_ANON_KEY=anon EXPO_PUBLIC_API_URL=http://localhost:3100 npx expo start --web --port 8301)
 # 3. Suites (run in this order; each prints PASS/FAIL lines and exits non-zero on failure)
 node student.mjs && node teacher-a.mjs && node teacher-b.mjs && node teacher-c.mjs
+./stack.sh reset && node teacher-home.mjs
 ```
 
 Between full runs restart `mock-gotrue.mjs` (it resets passwords) and clear test rows
-(`truncate submissions, streaks, review_states, password_resets; delete from questions where created_by is not null`).
+(`./stack.sh reset` does both).
 `teacher-c.mjs` checks that a temporary password never reaches the API log: run the API with its output teed to `e2e/api.log`
 (or set `API_LOG` to its path; `stack.sh` writes it to `/tmp/stem-e2e/api.log`, which is the default).

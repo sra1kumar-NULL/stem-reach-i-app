@@ -20,7 +20,8 @@
             "Electrostatic field"
           ],
           "correct": 1,
-          "explanation": "The space around a magnet where its influence can be detected is its magnetic field."
+          "explanation": "The space around a magnet where its influence can be detected is its magnetic field.",
+          "hint": "It is named after the space or area it covers."
         },
         {
           "type": "mcq",
@@ -33,7 +34,8 @@
             "Either pole to the other, depending on the material"
           ],
           "correct": 0,
-          "explanation": "By convention, field lines emerge from the north pole and enter the south pole outside the magnet."
+          "explanation": "By convention, field lines emerge from the north pole and enter the south pole outside the magnet.",
+          "hint": "Think of where a compass needle's north end points outside the magnet."
         },
         {
           "type": "mcq",
@@ -191,7 +193,8 @@
             "James Clerk Maxwell"
           ],
           "correct": 1,
-          "explanation": "Oersted's experiment in 1820 showed that electricity and magnetism are connected."
+          "explanation": "Oersted's experiment in 1820 showed that electricity and magnetism are connected.",
+          "hint": "A Danish physicist noticed this by accident in 1820."
         },
         {
           "type": "mcq",
@@ -217,7 +220,8 @@
             "Fleming's right-hand rule"
           ],
           "correct": 1,
-          "explanation": "Thumb = direction of current, curled fingers = direction of the magnetic field lines."
+          "explanation": "Thumb = direction of current, curled fingers = direction of the magnetic field lines.",
+          "hint": "Imagine gripping the wire with your thumb along the current."
         },
         {
           "type": "mcq",
@@ -414,7 +418,8 @@
             "Motion of the conductor"
           ],
           "correct": 2,
-          "explanation": "Forefinger = field, middle finger = current, thumb = force (motion)."
+          "explanation": "Forefinger = field, middle finger = current, thumb = force (motion).",
+          "hint": "In Fleming's rules, the Forefinger stands for the Field."
         },
         {
           "type": "mcq",

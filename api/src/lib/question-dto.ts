@@ -17,6 +17,7 @@ export function toTeacherQuestionDto(row: typeof questions.$inferSelect, submiss
     options: row.options,
     answer: row.answer,
     explanation: row.explanation,
+    hint: row.hint ?? null,
     enabled: row.enabled,
     created_by: row.createdBy,
     created_at: row.createdAt.toISOString(),

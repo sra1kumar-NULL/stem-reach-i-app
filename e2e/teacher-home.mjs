@@ -12,6 +12,12 @@ const todayRows = () => dbq(`select count(*) from daily_set_sections dss join da
 const topic = (no) => p.getByRole('checkbox', { name: new RegExp('^' + no.replace('.', '\\.') + ' ') });
 const checked = async (no) => (await topic(no).first().getAttribute('aria-checked')) === 'true';
 const summaryText = () => p.locator('[aria-live="polite"]').allInnerTexts().then((a) => a.join(' | '));
+// Chapter 12 only: the stack also seeds chapter 99 (past-practice fixture), and the
+// "Target 10A/10B" class chips are checkboxes too.
+const CH = 'Magnetic Effects of Electric Current';
+const ch12Topics = () => p.getByRole('checkbox', { name: /^12\.\d / });
+const selectAll = () => p.getByRole('button', { name: `Select all topics in ${CH}`, exact: true });
+const clearAll = () => p.getByRole('button', { name: `Clear topics in ${CH}`, exact: true });
 const action = () => p.getByRole('button', { name: /^(Activate|Update)/ }).last();
 
 await p.goto(BASE + '/login', { waitUntil: 'networkidle', timeout: 120000 });
@@ -23,7 +29,7 @@ step('Layout');
 await attempt('layout', async () => {
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
   check('header says Today\'s revision', await vis(p.getByText("Today's revision", { exact: true })));
-  check('three topic checkboxes', (await p.getByRole('checkbox').count()) === 3, String(await p.getByRole('checkbox').count()));
+  check('three topic checkboxes', (await ch12Topics().count()) === 3, String(await ch12Topics().count()));
   check('cards are titled with the topic name', await vis(p.getByText('Magnetic Field and Field Lines', { exact: true })));
   check('cards show the topic number as a label', await vis(p.getByText('12.1', { exact: true })));
   const body = await p.locator('body').innerText();
@@ -36,23 +42,26 @@ await attempt('layout', async () => {
 
 step('Select, deselect, select all');
 await attempt('selection', async () => {
-  await p.getByRole('button', { name: /^Clear topics in/ }).click().catch(async () => p.getByRole('button', { name: /^Select all topics in/ }).click());
+  await clearAll().click().catch(async () => selectAll().click());
   await p.waitForTimeout(400);
-  if (await checked('12.1')) await p.getByRole('button', { name: /^Clear topics in/ }).click();
+  if (await checked('12.1')) await clearAll().click();
   await p.waitForTimeout(400);
   check('Clear unchecks every topic', !(await checked('12.1')) && !(await checked('12.2')) && !(await checked('12.3')));
   check('summary says no topics selected', /No topics selected/.test(await p.locator('body').innerText()));
   check('action button is disabled with nothing selected', await action().isDisabled());
   await topic('12.1').click(); await p.waitForTimeout(300);
   check('tap selects one topic', (await checked('12.1')) && !(await checked('12.2')));
+  check('action button enabled when the selection differs from today', !(await action().isDisabled()));
   check('summary shows 1 topic · 15 questions', /1 topic selected/.test(await p.locator('body').innerText()) && /15 live questions/.test(await p.locator('body').innerText()));
   check('chapter shows 1 of 3 topics selected', await vis(p.getByText(/1 of 3 selected/)));
   await topic('12.1').click(); await p.waitForTimeout(300);
   check('tap again deselects', !(await checked('12.1')));
-  await p.getByRole('button', { name: /^Select all topics in/ }).click(); await p.waitForTimeout(400);
+  await selectAll().click(); await p.waitForTimeout(400);
   check('Select all checks all three', (await checked('12.1')) && (await checked('12.2')) && (await checked('12.3')));
   check('summary shows 3 topics · 49 questions', /3 topics selected/.test(await p.locator('body').innerText()) && /49 live questions/.test(await p.locator('body').innerText()));
-  check('action button enabled', !(await action().isDisabled()));
+  // `stack.sh reset` seeds today's set with all three topics, so selecting all three again is no change.
+  check('fixture: today already has all three topics (run after stack.sh reset)', (await todayRows()) === '3');
+  check('same selection as today: nothing to update (disabled)', await action().isDisabled());
 });
 
 step('Activate');
@@ -62,7 +71,7 @@ await attempt('activate', async () => {
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
   check('nothing activated yet is shown', await vis(p.getByText('Nothing activated yet')));
   check('button says Activate', await vis(p.getByRole('button', { name: /^Activate for students$/ })));
-  await p.getByRole('button', { name: /^Select all topics in/ }).click(); await p.waitForTimeout(300);
+  await selectAll().click(); await p.waitForTimeout(300);
   await topic('12.3').click(); await p.waitForTimeout(300);
   let n = p.reqs.length;
   await action().click(); await p.waitForTimeout(600);
@@ -101,9 +110,9 @@ await attempt('overview', async () => {
   check('Students link navigates', /\/students/.test(p.url()), p.url());
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
   await p.getByRole('button', { name: /^Magnetic Effects of Electric Current, .*topics selected/ }).click(); await p.waitForTimeout(400);
-  check('chapter collapses', (await p.getByRole('checkbox').count()) === 0);
+  check('chapter collapses', (await ch12Topics().count()) === 0);
   await p.getByRole('button', { name: /^Magnetic Effects of Electric Current, .*topics selected/ }).click(); await p.waitForTimeout(400);
-  check('chapter expands again', (await p.getByRole('checkbox').count()) === 3);
+  check('chapter expands again', (await ch12Topics().count()) === 3);
 });
 
 step('Error and retry');
@@ -113,7 +122,7 @@ await attempt('error', async () => {
   check('error state with Retry', await vis(p.getByRole('button', { name: 'Retry' })));
   await p.unroute('**/api/syllabus*');
   await p.getByRole('button', { name: 'Retry' }).click(); await p.waitForTimeout(2500);
-  check('Retry recovers', (await p.getByRole('checkbox').count()) === 3);
+  check('Retry recovers', (await ch12Topics().count()) === 3);
 });
 
 check('no console errors', p.logs.filter((l) => !/Failed to load resource|ERR_FAILED|net::/.test(l)).length === 0, p.logs.join(' | '));

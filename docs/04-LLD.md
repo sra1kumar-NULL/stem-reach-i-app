@@ -29,6 +29,7 @@ create table sections (
   section_no text not null,                    -- '12.1'
   name       text not null,                    -- 'Magnetic Field and Field Lines'
   sort_order int  not null default 0,
+  include_default boolean not null default true, -- serve STEMRI default questions (created_by is null) here (ADR-0002)
   unique (chapter_id, section_no)
 );
 
@@ -42,6 +43,7 @@ create table questions (
   options        jsonb,                        -- MCQ only: ["A…","B…","C…","D…"]
   correct_option smallint,                     -- MCQ only: 0..3 index
   explanation    text,                         -- 1-sentence explanation
+  hint           text,                         -- optional clue shown before answering (<= 300 chars)
   difficulty     text not null default 'medium' check (difficulty in ('easy','medium','hard')),
   enabled        boolean not null default true,
   created_by     uuid references profiles(id), -- provenance: null = seed row, uuid = authoring teacher
@@ -117,9 +119,23 @@ Idempotent: same (student, question, set) → returns stored result, never dupli
 
 **`GET /api/me`** → `{profile, streak: {current, best, last_active_date}, totals: {questions_answered, accuracy}}`
 
+**Practice (past days, ADR-0003)** — student only; never changes streaks, progress, SRS or reports.
+- `GET /api/practice/days?before=&limit=` → `{days: [{daily_set_id, date, answered, total, missed, practiced}], next_before}`
+  (newest first; days before the student joined or for other classes are not listed; `limit` 1-60, default 30).
+- `GET /api/practice/days/:setId` → `{daily_set_id, date, questions: [question + status: correct|wrong|missed]}`
+  (no answer key; 404 for today, future, other-class or pre-join days).
+- `POST /api/practice/attempts` (same body as `/api/submissions`) → `{is_correct, correct_option, explanation}`;
+  409 `practice_today` for today's set, 400 when the question is not part of that day, 429 over 300 attempts/hour.
+
 ### Teacher endpoints
 
-**`GET /api/syllabus`** → chapters+sections tree incl. question counts + `enabled` status.
+**`GET /api/syllabus`** → chapters+sections tree incl. question counts + `enabled` status. Each section
+also carries `include_default` (the STEMRI switch) and `default_question_count` (enabled, published
+STEMRI questions, ignoring the switch); `enabled_question_count` respects the switch.
+
+**`PATCH /api/sections/:id`** `{"include_default": false}` → the section, with `include_default`. Off = STEMRI
+default questions (`created_by` is null) in that topic are neither served nor counted anywhere
+(feed, targets, activations, reports). Teacher-written questions are unaffected.
 
 **`POST /api/activations`**
 ```json

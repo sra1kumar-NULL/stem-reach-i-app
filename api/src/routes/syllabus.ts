@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { and, count, eq, sql } from "drizzle-orm";
 import { chapters, sections, questions } from "@stemreach/core/db/schema";
 import { requireRole } from "../lib/auth.js";
+import { isDefaultBank, publishedEnabled, servableJoin } from "../lib/reviews.js";
 import type { AppContext } from "../lib/http.js";
 import type { SyllabusResponse } from "@stemreach/core";
 
@@ -20,9 +21,12 @@ export function routes(ctx: AppContext): Hono {
         sectionNo: sections.sectionNo,
         sectionName: sections.name,
         sectionSortOrder: sections.sortOrder,
+        sectionIncludeDefault: sections.includeDefault,
         questionCount: count(questions.id),
-        // Questions students can actually receive: enabled AND published (drafts and archived excluded).
-        enabledCount: count(sql`case when ${questions.enabled} and ${questions.status} = 'published' then 1 end`),
+        // Questions students can actually receive (the shared servable rule, switch included).
+        enabledCount: count(sql`case when ${servableJoin()} then 1 end`),
+        // STEMRI questions students could receive if the switch is on (ignores the switch).
+        defaultCount: count(sql`case when ${and(publishedEnabled(), isDefaultBank())} then 1 end`),
       })
       .from(chapters)
       .leftJoin(sections, eq(sections.chapterId, chapters.id))
@@ -50,6 +54,8 @@ export function routes(ctx: AppContext): Hono {
         question_count: r.questionCount,
         enabled_question_count: Number(r.enabledCount ?? 0),
         sort_order: r.sectionSortOrder ?? undefined,
+        include_default: r.sectionIncludeDefault ?? true,
+        default_question_count: Number(r.defaultCount ?? 0),
       });
     }
 

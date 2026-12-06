@@ -37,6 +37,8 @@ Design docs: `docs/01-PRD.md`, `docs/03-HLD.md`, `docs/04-LLD.md`, `docs/05-ROAD
    `dummy-creds.json` is for demo accounts only.
 7. **Never report a test as passing unless you ran it.** Show the real command and real output.
 8. **Follow existing patterns.** Read the surrounding code before writing new code.
+9. **Tests go in `__tests__/`** beside the code they cover (`src/routes/__tests__/catalog.test.ts`),
+   so reviews can collapse them. See the `testing` skill.
 
 ## Agents
 

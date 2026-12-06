@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, count, eq, gte, inArray, lte, type SQL } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { chapters, dailySetCohorts, dailySetSections, dailySets, questions, sections } from "@stemreach/core/db/schema";
 import { requireRole } from "../lib/auth.js";
@@ -16,9 +16,7 @@ import {
   type ActivationResponse,
 } from "@stemreach/core";
 import { parseBody, parseOr400, pgCode } from "../lib/validate.js";
-
-/** Questions students can actually receive (enabled and published) join condition for a section. */
-const servableJoin = (): SQL => and(eq(questions.sectionId, sections.id), eq(questions.enabled, true), eq(questions.status, "published")) as SQL;
+import { servableJoin } from "../lib/reviews.js";
 
 const DateQuery = z.object({ date: ISO_DATE.optional() });
 

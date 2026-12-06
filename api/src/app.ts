@@ -19,6 +19,7 @@ import * as questionsIo from "./routes/questions-io.js";
 import * as catalog from "./routes/catalog.js";
 import * as calendar from "./routes/calendar.js";
 import * as students from "./routes/students.js";
+import * as practice from "./routes/practice.js";
 import * as account from "./routes/account.js";
 
 /** JSON body caps (bytes). Questions import is the only large payload (200 rows). */
@@ -93,6 +94,7 @@ export function createApp(ctx: AppContext, options: AppOptions = {}): Hono {
   api.route("/sections", catalog.sectionRoutes(ctx));
   api.route("/calendar", calendar.routes(ctx));
   api.route("/students", students.routes(ctx));
+  api.route("/practice", practice.routes(ctx));
   api.route("/me", account.routes(ctx));
 
   app.route("/api", api);

@@ -300,6 +300,17 @@ export default function ProfileScreen() {
               <SectionTitle>My space</SectionTitle>
               <Card>
                 <Row icon="library-outline" label="My decks" hint="Your own flashcards, saved on this phone" onPress={() => router.push('/(self-study)')} />
+                {isStudent ? (
+                  <>
+                    <Divider />
+                    <Row
+                      icon="time-outline"
+                      label="Past questions"
+                      hint="Retake old questions and catch up on missed days"
+                      onPress={() => router.push('/(student)/past' as Href)}
+                    />
+                  </>
+                ) : null}
               </Card>
 
               {isStudent ? (

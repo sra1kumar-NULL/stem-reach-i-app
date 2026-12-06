@@ -5,12 +5,11 @@ import {
   ListStudentsQuery,
   ResetStudentPasswordRequest,
   StudentSectionsResponse,
-  type ApiError,
   type ListStudentsResponse,
   type ResetStudentPasswordResponse,
 } from "@stemreach/core";
 import { passwordResets, profiles, submissions } from "@stemreach/core/db/schema";
-import { HttpError, notFound, type AppContext } from "../lib/http.js";
+import { HttpError, notFound, tooManyAttempts, type AppContext } from "../lib/http.js";
 import { parseOr400, readJson } from "../lib/validate.js";
 import { requireRole } from "../lib/auth.js";
 import { generatePassword } from "../lib/password-gen.js";
@@ -95,10 +94,7 @@ export function routes(
 
     const retryAfter = limiter.retryAfterSeconds(teacher.id);
     if (retryAfter > 0) {
-      const body: ApiError = {
-        error: { code: "too_many_attempts", message: "Too many password resets. Try again later." },
-      };
-      return c.json(body, 429, { "Retry-After": String(retryAfter) });
+      return tooManyAttempts(c, "Too many password resets. Try again later.", retryAfter);
     }
     limiter.recordFailure(teacher.id);
 

@@ -61,6 +61,7 @@ CREATE TABLE "questions" (
 	"correct_option" smallint,
 	"answer" text,
 	"explanation" text,
+	"hint" text,
 	"difficulty" text DEFAULT 'medium' NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"status" text DEFAULT 'published' NOT NULL,
@@ -68,6 +69,19 @@ CREATE TABLE "questions" (
 	"created_by" uuid,
 	"edited_at" timestamp with time zone,
 	"updated_by" uuid
+);
+
+CREATE TABLE "practice_attempts" (
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
+	"student_id" uuid NOT NULL,
+	"question_id" uuid NOT NULL,
+	"daily_set_id" uuid NOT NULL,
+	"selected_option" smallint,
+	"self_eval" text,
+	"is_correct" boolean NOT NULL,
+	"attempted_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "practice_attempts_self_eval_check" CHECK ("self_eval" IS NULL OR "self_eval" IN ('got_it', 'need_practice', 'again', 'hard', 'good', 'easy')),
+	CONSTRAINT "practice_attempts_one_answer_check" CHECK (("selected_option" IS NULL) <> ("self_eval" IS NULL))
 );
 
 CREATE TABLE "review_states" (
@@ -87,7 +101,8 @@ CREATE TABLE "sections" (
 	"chapter_id" uuid NOT NULL,
 	"section_no" text NOT NULL,
 	"name" text NOT NULL,
-	"sort_order" integer DEFAULT 0 NOT NULL
+	"sort_order" integer DEFAULT 0 NOT NULL,
+	"include_default" boolean DEFAULT true NOT NULL
 );
 
 CREATE TABLE "streaks" (
@@ -139,3 +154,8 @@ CREATE INDEX "idx_submissions_student_set" ON "submissions" USING btree ("studen
 CREATE INDEX "idx_submissions_question" ON "submissions" USING btree ("question_id");
 CREATE INDEX "idx_submissions_set" ON "submissions" USING btree ("daily_set_id");
 CREATE INDEX "idx_review_states_question" ON "review_states" USING btree ("question_id");
+ALTER TABLE "practice_attempts" ADD CONSTRAINT "practice_attempts_student_id_profiles_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."profiles"("id") ON DELETE cascade ON UPDATE no action;
+ALTER TABLE "practice_attempts" ADD CONSTRAINT "practice_attempts_question_id_questions_id_fk" FOREIGN KEY ("question_id") REFERENCES "public"."questions"("id") ON DELETE no action ON UPDATE no action;
+ALTER TABLE "practice_attempts" ADD CONSTRAINT "practice_attempts_daily_set_id_daily_sets_id_fk" FOREIGN KEY ("daily_set_id") REFERENCES "public"."daily_sets"("id") ON DELETE cascade ON UPDATE no action;
+CREATE INDEX "idx_practice_attempts_student_set" ON "practice_attempts" USING btree ("student_id","daily_set_id");
+CREATE INDEX "idx_practice_attempts_question" ON "practice_attempts" USING btree ("question_id");

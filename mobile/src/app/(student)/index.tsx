@@ -1,31 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  FlatList,
-  type GestureResponderEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getFeedToday, getMe, submitAnswer } from '@/api/client';
 import { CoachOverlay } from '@/components/coach-overlay';
 import { ErrorState } from '@/components/error-state';
-import { hapticLight } from '@/components/haptics';
-import { QuestionCard } from '@/components/question-card';
+import type { AnswerBody } from '@/components/question-card';
+import { type PagerStats, QuestionPager } from '@/components/student/question-pager';
 import { SwipeHint } from '@/components/swipe-hint';
-import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
@@ -35,95 +20,50 @@ import { Accents, onAccent, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
-import {
-  allRemainingSkipped,
-  canSkip,
-  createQueue,
-  type FeedQueue,
-  isAnswered,
-  markAnswered,
-  nextIndex,
-  positionLabel,
-  remainingCount,
-  skipCard,
-  skippedRemaining,
-} from '@/lib/feed-queue';
+import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
-import type { FeedResponse, QuestionDto, SelfEval } from '@stemreach/core';
+import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
 
-/** Visible strip of the next card under the current one (px at font scale 1). */
-const PEEK_BASE = 28;
 const HEADER_HEIGHT = 64;
-const LOCK_HINT_BASE = 'Answer first';
 
 export default function FeedScreen() {
-  const { height: windowHeight, width: windowWidth, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
   const { coach } = useLocalSearchParams<{ coach?: string }>();
-  // Page height = the feed container's measured height, not the window's: the
-  // window includes status/nav bars, so fixed window-height pages were clipped.
-  const [listHeight, setListHeight] = useState(0);
   /** Header sits below the status bar / notch; the list starts under it. */
   const headerTop = insets.top + 8;
   const listTop = headerTop + HEADER_HEIGHT;
-  const measured = listHeight > 0 ? listHeight : windowHeight - listTop;
-  // Peek scales with the user's font size (28 to 36 px) so it stays visible but never eats the card.
-  const peek = Math.round(PEEK_BASE * Math.min(Math.max(fontScale, 1), 1.3));
-  const itemHeight = Math.max(measured - peek, 240);
   const compactHeader = windowWidth < 360;
   const theme = useTheme();
-  const { showToast } = useToast();
   const reduceMotion = useReducedMotion();
   const reduceRef = useRef(reduceMotion);
   reduceRef.current = reduceMotion;
-  const listRef = useRef<FlatList<string>>(null);
   const [feed, setFeed] = useState<FeedResponse | null>(null);
-  const [queue, setQueue] = useState<FeedQueue>(() => createQueue([]));
   const [userId, setUserId] = useState<string | null>(null);
   const [fullName, setFullName] = useState('');
   const [streak, setStreak] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [stats, setStats] = useState({ correct: 0, attempted: 0 });
-  const [done, setDone] = useState(false);
+  /** Cards answered this session (the pager counts each card once). */
+  const [attempted, setAttempted] = useState(0);
   const [current, setCurrent] = useState(0);
-  const [hint, setHint] = useState<string | null>(null);
   const [coachOpen, setCoachOpen] = useState(false);
   const [cueOn, setCueOn] = useState(false);
-  /** Header-counter position of each card answered this session (so its label keeps its own number). */
-  const [ordinals, setOrdinals] = useState<Record<string, number>>({});
-  const attemptedRef = useRef(0);
   const barWidth = useRef(new Animated.Value(0)).current;
-  const shake = useRef(new Animated.Value(0)).current;
-
-  // Latest values for listeners that must not re-register on every render.
-  const queueRef = useRef(queue);
-  queueRef.current = queue;
-  const currentRef = useRef(0);
-  const programmaticRef = useRef(false);
-  const lastBlockRef = useRef(0);
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const touchStartY = useRef<number | null>(null);
   const coachCheckedFor = useRef<string | null>(null);
+  /** Bumped on every load: remounts the pager so a reload starts a fresh session. */
+  const [feedVersion, setFeedVersion] = useState(0);
 
-  const questionsById = useMemo(() => {
-    const m = new Map<string, QuestionDto>();
-    feed?.questions.forEach((q) => m.set(q.id, q));
-    return m;
-  }, [feed]);
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
     Promise.all([getFeedToday(), getMe()])
       .then(([f, me]) => {
         setFeed(f);
-        setQueue(createQueue(f.questions.map((q) => q.id)));
-        setStats({ correct: 0, attempted: 0 });
-        setOrdinals({});
-        attemptedRef.current = 0;
+        setFeedVersion((v) => v + 1);
+        setAttempted(0);
         setCurrent(0);
-        currentRef.current = 0;
         setStreak(me.streak.current);
         setUserId(me.profile.id);
         setFullName(me.profile.full_name);
@@ -135,7 +75,7 @@ export default function FeedScreen() {
   // Reviews are uncapped (up to MAX_QUEUE) while `total` is the per-section
   // target, so `answered` can legitimately exceed it (e.g. 18/15). The header
   // tracks target progress — clamp the numerator and the bar at `total`.
-  const shownAnswered = (feed?.progress.answered ?? 0) + stats.attempted;
+  const shownAnswered = (feed?.progress.answered ?? 0) + attempted;
   const progressPct = feed && feed.progress.total > 0 ? Math.min(shownAnswered / feed.progress.total, 1) : 0;
 
   useEffect(load, [load]);
@@ -153,7 +93,7 @@ export default function FeedScreen() {
     }).start();
   }, [barWidth, progressPct]);
 
-  const feedReady = !!feed && !feed.empty && !(feed.progress.completed && !done);
+  const feedReady = !!feed && !feed.empty && !feed.progress.completed;
 
   // First-run coach: once per user (storage), or whenever opened with ?coach=1.
   useEffect(() => {
@@ -178,169 +118,40 @@ export default function FeedScreen() {
     if (coach) router.setParams({ coach: undefined });
   }, [userId, coach]);
 
-  const sectionLabel = (sectionId: string) =>
-    feed?.sections.find((s) => s.id === sectionId)?.name ?? 'Revision';
+  const sectionLabel = useCallback(
+    (sectionId: string) => feed?.sections.find((s) => s.id === sectionId)?.name ?? 'Revision',
+    [feed],
+  );
+  const labelFor = useCallback(
+    (q: QuestionDto, index: number, count: number) => `${sectionLabel(q.section_id)} · ${cardLabel(index, count)}`,
+    [sectionLabel],
+  );
 
   const handleSubmit = useCallback(
-    async (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => {
+    async (questionId: string, body: AnswerBody) => {
       if (!feed?.set) throw new Error('no active set');
       return submitAnswer({ question_id: questionId, daily_set_id: feed.set.id, ...body });
     },
     [feed],
   );
 
-  const baseAnswered = feed?.progress.answered ?? 0;
-  const handleAnswered = useCallback(
-    (id: string, isCorrect: boolean) => {
-      attemptedRef.current += 1;
-      const ordinal = baseAnswered + attemptedRef.current;
-      setOrdinals((o) => ({ ...o, [id]: ordinal }));
-      setStats((s) => ({ correct: s.correct + (isCorrect ? 1 : 0), attempted: s.attempted + 1 }));
-      setQueue((q) => markAnswered(q, id));
-    },
-    [baseAnswered],
-  );
-
-  /** Programmatic scroll (Next button, auto-advance, keyboard): not counted as a swipe. */
-  const goTo = useCallback((index: number) => {
-    programmaticRef.current = true;
-    setTimeout(() => {
-      programmaticRef.current = false;
-    }, 900);
-    listRef.current?.scrollToIndex({ index, animated: true });
-  }, []);
-
-  const handleAdvance = useCallback(
-    (id: string) => {
-      const q = queueRef.current;
-      const from = q.order.indexOf(id);
-      const target = nextIndex(q, from);
-      if (target === -1) {
-        setDone(true);
-        return;
-      }
-      goTo(target);
-    },
-    [goTo],
-  );
-
-  const handleSkip = useCallback((id: string) => {
-    if (!canSkip(queueRef.current, id)) return;
-    hapticLight();
-    setQueue((q) => skipCard(q, id));
-    // showToast also announces for screen readers; the explicit announce covers the case it is muted.
-    showToast('Skipped - it comes back at the end', 'info');
-    AccessibilityInfo.announceForAccessibility('Skipped. It will come back at the end.');
-  }, [showToast]);
-
-  const currentId = queue.order[current];
-  const locked = currentId != null && !isAnswered(queue, currentId);
-  const lockedRef = useRef(locked);
-  lockedRef.current = locked;
-  const currentCanSkip = currentId != null && canSkip(queue, currentId);
-  const currentCanSkipRef = useRef(currentCanSkip);
-  currentCanSkipRef.current = currentCanSkip;
-
-  /** A swipe/scroll/arrow press while the card is unanswered: shake, tick, say why. */
-  const blocked = useCallback(() => {
-    const now = Date.now();
-    if (now - lastBlockRef.current < 900) return;
-    lastBlockRef.current = now;
-    hapticLight();
-    if (!reduceRef.current) Animated.sequence([
-      Animated.timing(shake, { toValue: -8, duration: 45, useNativeDriver: true }),
-      Animated.timing(shake, { toValue: 8, duration: 70, useNativeDriver: true }),
-      Animated.timing(shake, { toValue: -5, duration: 60, useNativeDriver: true }),
-      Animated.timing(shake, { toValue: 0, duration: 45, useNativeDriver: true }),
-    ]).start();
-    const text = currentCanSkipRef.current ? `${LOCK_HINT_BASE} - or tap Skip` : LOCK_HINT_BASE;
-    setHint(text);
-    AccessibilityInfo.announceForAccessibility(text);
-    clearTimeout(hintTimer.current);
-    hintTimer.current = setTimeout(() => setHint(null), 2400);
-  }, [shake]);
-
-  useEffect(() => () => clearTimeout(hintTimer.current), []);
-
-  const onTouchStart = (e: GestureResponderEvent) => {
-    touchStartY.current = e.nativeEvent.pageY;
-  };
-  const onTouchMove = (e: GestureResponderEvent) => {
-    if (!lockedRef.current || touchStartY.current == null) return;
-    if (touchStartY.current - e.nativeEvent.pageY > 14) {
-      touchStartY.current = null;
-      blocked();
-    }
-  };
-
-  // Web keyboard and wheel: ArrowDown/PageDown advance; both respect the lock.
-  const coachOpenRef = useRef(coachOpen);
-  coachOpenRef.current = coachOpen;
-  const keyRef = useRef<(e: KeyboardEvent) => void>(() => undefined);
-  keyRef.current = (e) => {
-    if (coachOpenRef.current) return;
-    const forward = e.key === 'ArrowDown' || e.key === 'PageDown';
-    const backward = e.key === 'ArrowUp' || e.key === 'PageUp';
-    if (!forward && !backward) return;
-    const el = e.target as HTMLElement | null;
-    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
-    e.preventDefault();
-    if (lockedRef.current) {
-      blocked();
-      return;
-    }
-    const to = currentRef.current + (forward ? 1 : -1);
-    if (to >= 0 && to < queueRef.current.order.length) goTo(to);
-  };
-  const wheelRef = useRef<(e: WheelEvent) => void>(() => undefined);
-  wheelRef.current = (e) => {
-    if (coachOpenRef.current || !lockedRef.current || Math.abs(e.deltaY) < 8) return;
-    blocked();
-  };
-  useFocusEffect(
-    useCallback(() => {
-      if (Platform.OS !== 'web') return;
-      const onKey = (e: KeyboardEvent) => keyRef.current(e);
-      const onWheel = (e: WheelEvent) => wheelRef.current(e);
-      window.addEventListener('keydown', onKey);
-      window.addEventListener('wheel', onWheel, { passive: true });
-      return () => {
-        window.removeEventListener('keydown', onKey);
-        window.removeEventListener('wheel', onWheel);
-      };
-    }, []),
-  );
-
-  const onScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const idx = Math.max(0, Math.round(e.nativeEvent.contentOffset.y / itemHeight));
-      if (idx === currentRef.current) return;
-      const forward = idx > currentRef.current;
-      currentRef.current = idx;
-      setCurrent(idx);
-      // Count real swipes only (not Next-button scrolls) toward the cue limit.
-      if (forward && !programmaticRef.current && userId) {
-        void recordSwipe(AsyncStorage, userId).then(() => shouldShowSwipeCue(AsyncStorage, userId)).then(setCueOn);
-      }
-    },
-    [itemHeight, userId],
-  );
+  const handleAnswered = useCallback(() => setAttempted((n) => n + 1), []);
 
   // Only the in-session finish routes to the summary. A feed that is already
   // complete on load renders the "Done for today" state below instead —
   // redirecting there made summary's "Back to home" (→ / → feed → summary)
   // loop forever, and showed a fabricated "0/N · 0%" score on reopen.
-  const redirectedRef = useRef(false);
-  useEffect(() => {
-    if (!done) return;
-    if (redirectedRef.current) return;
-    redirectedRef.current = true;
+  const handleFinish = useCallback((stats: PagerStats) => {
     router.replace({
       pathname: '/(student)/summary',
       params: { correct: String(stats.correct), attempted: String(stats.attempted) },
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done]);
+  }, []);
+
+  // Count real swipes only (not Next-button scrolls) toward the cue limit.
+  const handleSwipe = useCallback(() => {
+    if (userId) void recordSwipe(AsyncStorage, userId).then(() => shouldShowSwipeCue(AsyncStorage, userId)).then(setCueOn);
+  }, [userId]);
 
   if (loading) {
     return <LoadingScreen label="Loading today's questions" />;
@@ -348,33 +159,15 @@ export default function FeedScreen() {
 
   const openProfile = () => router.push('/profile' as Href);
   const openStudy = () => router.push('/(self-study)');
+  const openPast = () => router.push('/(student)/past' as Href);
 
   // Offline self-study / profile (theme and sign out live there): shared by the
   // empty and error states so a student is never stuck on a screen with only Retry.
   const escapeHatches = (
     <View style={styles.emptyActions}>
-      <Pressable
-        onPress={openStudy}
-        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]}
-        accessibilityRole="button"
-        accessibilityLabel="My decks"
-      >
-        <Ionicons name="library-outline" size={14} color={theme.textSecondary} />
-        <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
-          My decks
-        </UIText>
-      </Pressable>
-      <Pressable
-        onPress={openProfile}
-        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Profile"
-      >
-        <Ionicons name="person-circle-outline" size={16} color={theme.textSecondary} />
-        <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
-          Profile
-        </UIText>
-      </Pressable>
+      <NavPill icon="library-outline" label="My decks" onPress={openStudy} />
+      <NavPill icon="time-outline" label="Past questions" onPress={openPast} />
+      <NavPill icon="person-circle-outline" iconSize={16} label="Profile" onPress={openProfile} />
     </View>
   );
 
@@ -400,7 +193,7 @@ export default function FeedScreen() {
     );
   }
 
-  if (feed?.progress.completed && !done) {
+  if (feed?.progress.completed) {
     return (
       <Box className="flex-1 items-center justify-center p-8 gap-4 bg-background">
         <Text style={{ fontSize: 56 }} accessible={false}>
@@ -446,12 +239,8 @@ export default function FeedScreen() {
   }
 
   const shownCount = Math.min(shownAnswered, feed.progress.total);
-  const skippedNote =
-    allRemainingSkipped(queue) && skippedRemaining(queue) > 0
-      ? `${skippedRemaining(queue)} skipped - answer them to finish`
-      : undefined;
   // SWIPE_CUE_COPY is platform-specific: "Swipe up" on phones, the keyboard cue only on web.
-  const showCue = cueOn && !locked && !coachOpen && current < queue.order.length - 1 && remainingCount(queue) > 0;
+  const showCue = cueOn && !coachOpen && current < feed.questions.length - 1;
 
   return (
     <Box className="flex-1 bg-background" style={{ paddingTop: listTop, paddingBottom: insets.bottom }}>
@@ -508,79 +297,34 @@ export default function FeedScreen() {
         </Pressable>
       </View>
 
-      <Animated.View
-        style={[styles.listWrap, { transform: [{ translateX: shake }] }]}
-        onLayout={(e) => setListHeight(Math.round(e.nativeEvent.layout.height))}
-        onTouchStart={onTouchStart}
-        onTouchMove={onTouchMove}
-      >
-        <FlatList
-          ref={listRef}
-          data={queue.order as string[]}
-          extraData={{ current, queue, skippedNote, itemHeight, ordinals, shownAnswered }}
-          keyExtractor={(id) => id}
-          scrollEnabled={!locked}
-          renderItem={({ item: id, index }) => {
-            const question = questionsById.get(id);
-            if (!question) return null;
-            // Only the current card takes taps or is announced; the peeking next
-            // card must never steal touches (hidden buttons swallowed taps on Android).
-            const active = index === current;
-            return (
-              <View
-                style={[{ height: itemHeight, paddingBottom: 10 }, !active && styles.inactive]}
-                accessibilityElementsHidden={!active}
-                importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
-              >
-                <QuestionCard
-                  question={question}
-                  sectionLabel={sectionLabel(question.section_id)}
-                  questionNo={ordinals[id] ?? shownAnswered + 1}
-                  total={feed.progress.total}
-                  positionLabel={positionLabel(ordinals[id] ?? shownAnswered + 1, feed.progress.total)}
-                  isLast={remainingCount(queue) === 0}
-                  onSubmit={handleSubmit}
-                  onAnswered={(ok) => handleAnswered(id, ok)}
-                  onAdvance={() => handleAdvance(id)}
-                  onSkip={canSkip(queue, id) ? () => handleSkip(id) : undefined}
-                  skipNote={skippedNote}
-                />
-              </View>
-            );
-          }}
-          snapToInterval={itemHeight}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum
-          onScroll={onScroll}
-          scrollEventThrottle={32}
-          showsVerticalScrollIndicator={false}
-          getItemLayout={(_, index) => ({ length: itemHeight, offset: itemHeight * index, index })}
-          // Room so the last card can sit at the top like the others, with no peek under it.
-          ListFooterComponent={<View style={{ height: peek }} />}
-          initialNumToRender={2}
-          windowSize={5}
-        />
-
-        {showCue && <SwipeHint bottom={2} />}
-
-        {hint != null && (
-          <View pointerEvents="none" style={styles.hintWrap}>
-            <View
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={[styles.hint, { backgroundColor: theme.backgroundElement, borderColor: Accents.border }]}
-            >
-              <UIText className="text-foreground" style={[Type.bodySemi, styles.hintText]}>
-                {hint}
-              </UIText>
-            </View>
-          </View>
-        )}
-      </Animated.View>
+      <QuestionPager
+        key={feedVersion}
+        questions={feed.questions}
+        labelFor={labelFor}
+        onSubmit={handleSubmit}
+        onAnswered={handleAnswered}
+        onFinish={handleFinish}
+        onSwipe={handleSwipe}
+        onIndexChange={setCurrent}
+        paused={coachOpen}
+        overlay={showCue ? <SwipeHint bottom={2} /> : null}
+      />
 
       <CoachOverlay visible={coachOpen} onClose={closeCoach} topOffset={listTop} />
     </Box>
+  );
+}
+
+/** Outlined 44pt pill used for the feed's escape hatches. */
+function NavPill({ icon, label, onPress, iconSize = 14 }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; iconSize?: number }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={label}>
+      <Ionicons name={icon} size={iconSize} color={theme.textSecondary} />
+      <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
+        {label}
+      </UIText>
+    </Pressable>
   );
 }
 
@@ -618,11 +362,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  listWrap: { flex: 1 },
-  inactive: { pointerEvents: 'none' },
-  hintWrap: { position: 'absolute', top: 8, left: 16, right: 16, alignItems: 'center', zIndex: 6 },
-  hint: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  hintText: { fontSize: 14 },
   textLink: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   textLinkLabel: { textDecorationLine: 'underline' },
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 10 },

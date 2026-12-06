@@ -25,22 +25,25 @@ check('first-run coach overlay shows', await vis(p.getByText('Swipe up for the n
 await p.getByRole('button', { name: /^Skip/ }).last().click().catch(() => {}); await p.waitForTimeout(800);
 check('overlay can be skipped', !(await vis(p.getByText('Swipe up for the next question'))));
 
-step('Answer lock and grading');
-const q1 = await vis(p.getByText(/Question 1 of 15/));
-check('shows Question 1 of 15', q1);
+step('Free navigation and grading');
+const q1 = await vis(p.getByText(/Card 1 of \d+/));
+check('shows Card 1 of N', q1);
 const listTop = () => p.evaluate(() => { const e = [...document.querySelectorAll('*')].find((x) => x.scrollHeight > x.clientHeight + 40 && x.clientHeight > 300); return e ? Math.round(e.scrollTop) : -1; });
-await p.keyboard.press('ArrowDown'); await p.waitForTimeout(300);
-check('"Answer first" hint appears when swiping an unanswered card', await vis(p.getByText(/Answer first/)));
-await p.waitForTimeout(900);
-check('ArrowDown blocked before answering (list did not move)', (await listTop()) === 0, String(await listTop()));
+await p.keyboard.press('ArrowDown'); await p.waitForTimeout(1500);
+check('ArrowDown moves past an unanswered card (no lock)', (await listTop()) > 0, String(await listTop()));
+await p.getByRole('button', { name: 'Card 1', exact: true }).first().click(); await p.waitForTimeout(1500);
+check('tapping the Card 1 dot jumps back', (await listTop()) === 0, String(await listTop()));
 let n = p.reqs.length;
 await p.getByText('Show Answer').first().click(); await p.waitForTimeout(1200);
 const labels = await p.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')).filter((l) => /^(Again|Average|Easy)$/.test(l || '')));
 check('shows Again / Average / Easy', ['Again', 'Average', 'Easy'].every((l) => labels.includes(l)), JSON.stringify(labels));
 await p.getByRole('button', { name: 'Average', exact: true }).first().click(); await p.waitForTimeout(2500);
 check('answer submitted (200)', calls(n).some((r) => r.startsWith('POST /api/submissions -> 200')), calls(n).join(' | '));
-await p.keyboard.press('ArrowDown'); await p.waitForTimeout(1500);
-check('after answering, ArrowDown moves to the next card', (await listTop()) > 0, String(await listTop()));
+check('strip marks card 1 answered', await vis(p.getByRole('button', { name: 'Card 1, answered', exact: true })));
+await p.getByRole('button', { name: 'Next card', exact: true }).first().click(); await p.waitForTimeout(1500);
+check('Next card moves to the next card', (await listTop()) > 0, String(await listTop()));
+await p.getByRole('button', { name: 'Card 1, answered', exact: true }).first().click(); await p.waitForTimeout(1500);
+check('coming back, card 1 is still answered', await vis(p.getByText('Great recall!')));
 check('submission row in DB', (await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === '1');
 
 step('Profile');
@@ -77,7 +80,26 @@ await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }); await p.waitForTi
 await p.getByRole('radio', { name: /^English/ }).first().click(); await p.waitForTimeout(2000);
 check('back to English in DB', (await dbq("select question_language from profiles where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === 'en');
 
+step('Past questions: a missed day opens for practice');
+await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(2000);
+await p.getByRole('button', { name: /Past questions/ }).first().click(); await p.waitForTimeout(2500);
+check('Missed days heading', await vis(p.getByText('Missed days', { exact: true })));
+const missedRow = p.getByRole('button', { name: /Missed 2 of 2/ }).first();
+check('one missed-day row', await vis(missedRow));
+await missedRow.click(); await p.waitForTimeout(2500);
+check('practice header + no-score note', await vis(p.getByText(/Practice doesn.t change your streak or scores$/)));
+check('day opens with a missed card', await vis(p.getByText(/Missed · Card 1 of 2/)));
+const subsBefore = await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'");
+const pn = p.reqs.length;
+await p.getByText('Show Answer').first().click(); await p.waitForTimeout(1200);
+await p.getByRole('button', { name: 'Average', exact: true }).first().click(); await p.waitForTimeout(2500);
+check('practice attempt posted (200)', calls(pn).some((r) => r.startsWith('POST /api/practice/attempts -> 200')), calls(pn).join(' | '));
+check('practice attempt stored apart from submissions',
+  (await dbq("select count(*) from practice_attempts where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === '1' &&
+  (await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === subsBefore);
+
 step('Change password, then sign in with it');
+await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
 await p.getByRole('button', { name: 'Change password' }).first().click(); await p.waitForTimeout(600);
 const pwFields = p.locator('input[type=password]:visible');
 check('two password fields appear', (await pwFields.count()) === 2);

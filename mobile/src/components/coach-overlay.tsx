@@ -28,7 +28,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: 'Swipe up for the next question',
-    body: 'Answer a question, then swipe up to see the next one. You can also tap Next.',
+    body: 'Swipe up or tap Next card to move between questions. Answer them all to finish.',
     anchor: 'center',
   },
   {

@@ -90,6 +90,8 @@ await attempt('calendar', async () => {
   const label = await cell.getAttribute('aria-label');
   check('today cell reports questions added and topics activated', /questions? added/.test(label || '') && /topic/.test(label || ''), label || 'none');
   await cell.click(); await p.waitForTimeout(2000);
+  // The panel previews the 5 oldest; the 49 seeded bank questions share the day, so expand it.
+  await p.getByRole('button', { name: /^Show all \d+ questions$/ }).first().click().catch(() => {}); await p.waitForTimeout(800);
   check('day panel lists a question created today', await vis(p.getByText(/IMPORT-|Draft|DRAFT-Q/)));
   // plan ahead (close the day panel first)
   await p.keyboard.press('Escape'); await p.waitForTimeout(600);

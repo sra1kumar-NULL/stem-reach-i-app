@@ -47,6 +47,15 @@ seed_db() {
     ('3a1f0c11-0000-4000-8000-000000000003','Chetan','student','10B')" \
     -c "insert into daily_sets (set_date, activated_by) values ((now() at time zone 'Asia/Kolkata')::date,'b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9') on conflict do nothing" \
     -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s where ds.set_date=(now() at time zone 'Asia/Kolkata')::date on conflict do nothing"
+  # Past questions (feedback round D): Ananya joined 10 days ago and missed a day 3 days ago whose
+  # topic is NOT in today's set (topics also on today's feed are never offered as missed).
+  psql_ -v ON_ERROR_STOP=1 \
+    -c "update profiles set created_at = now() - interval '10 days' where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'" \
+    -c "insert into chapters (ncert_no, name, subject, sort_order) values (99,'Past practice','general',99)" \
+    -c "insert into sections (chapter_id, section_no, name) select id,'99.1','Past topic' from chapters where ncert_no=99" \
+    -c "insert into questions (section_id, qtype, question_text, answer, explanation) select s.id,'flashcard','Past card '||g,'the answer','because' from sections s, generate_series(1,2) g where s.section_no='99.1'" \
+    -c "insert into daily_sets (set_date, activated_by) values ((now() at time zone 'Asia/Kolkata')::date - 3,'b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9')" \
+    -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s where ds.set_date=(now() at time zone 'Asia/Kolkata')::date - 3 and s.section_no='99.1'"
 }
 
 case "${1:-}" in
@@ -58,9 +67,9 @@ case "${1:-}" in
     echo "stack ready: web http://localhost:8301 | api http://localhost:3100 | logs in $RUN_DIR"
     ;;
   reset)
-    psql_ -c "truncate submissions, streaks, review_states, password_resets" \
+    psql_ -c "truncate submissions, practice_attempts, streaks, review_states, password_resets" \
       -c "delete from question_revisions" -c "delete from questions where created_by is not null" \
-      -c "delete from chapters where ncert_no > 12" \
+      -c "delete from chapters where ncert_no > 12 and ncert_no <> 99" \
       -c "update profiles set question_language='en' where role='student'" \
       -c "update profiles set full_name='Ananya' where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'" \
       -c "update profiles set full_name='Mrs. Kavya' where id='b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9'" \

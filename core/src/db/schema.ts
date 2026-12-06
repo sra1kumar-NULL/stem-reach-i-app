@@ -29,6 +29,8 @@ export const sections = pgTable(
     sectionNo: text("section_no").notNull(),
     name: text("name").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Serve STEMRI default questions (created_by IS NULL) in this topic. Off = only teacher-written ones. */
+    includeDefault: boolean("include_default").notNull().default(true),
   },
   (t) => [uniqueIndex("sections_chapter_no_unique").on(t.chapterId, t.sectionNo)],
 );
@@ -47,6 +49,8 @@ export const questions = pgTable(
     correctOption: smallint("correct_option"),
     answer: text("answer"),
     explanation: text("explanation"),
+    /** Optional clue shown before answering. Nullable — existing rows stay valid. */
+    hint: text("hint"),
     difficulty: text("difficulty", { enum: ["easy", "medium", "hard"] }).notNull().default("medium"),
     enabled: boolean("enabled").notNull().default(true),
     /** `draft` questions are never served to students. */
@@ -179,6 +183,36 @@ export const reviewStates = pgTable(
     primaryKey({ columns: [t.studentId, t.questionId] }),
     index("idx_review_states_due").on(t.dueDate),
     index("idx_review_states_question").on(t.questionId),
+  ],
+);
+
+/**
+ * Practice answers on past days (retakes and missed questions). Kept apart
+ * from `submissions` so they never change streaks, SRS, progress or reports
+ * (ADR-0003). `question_id` is RESTRICT on purpose: a question with practice
+ * history must be archived, not deleted.
+ */
+export const practiceAttempts = pgTable(
+  "practice_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questions.id),
+    dailySetId: uuid("daily_set_id")
+      .notNull()
+      .references(() => dailySets.id, { onDelete: "cascade" }),
+    selectedOption: smallint("selected_option"),
+    selfEval: text("self_eval", { enum: ["got_it", "need_practice", "again", "hard", "good", "easy"] }),
+    isCorrect: boolean("is_correct").notNull(),
+    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("idx_practice_attempts_student_set").on(t.studentId, t.dailySetId),
+    index("idx_practice_attempts_question").on(t.questionId),
   ],
 );
 

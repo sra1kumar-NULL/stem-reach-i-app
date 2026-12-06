@@ -66,6 +66,7 @@ const FIELD_LABEL: Record<FieldKey, string> = {
   opt3: 'Option D',
   answer: 'Answer',
   explanation: 'Explanation',
+  hint: 'Hint',
 };
 
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -190,6 +191,7 @@ export default function QuestionEditorScreen() {
     if (k === 'correct') return errors.correct;
     if (k === 'answer') return errors.answer;
     if (k === 'explanation') return errors.explanation;
+    if (k === 'hint') return errors.hint;
     return errors.options?.[Number(k.slice(3))];
   };
 
@@ -204,6 +206,7 @@ export default function QuestionEditorScreen() {
     if (errors.correct) out.push('Correct option');
     if (errors.answer) out.push('Answer');
     if (errors.explanation) out.push('Explanation');
+    if (errors.hint) out.push('Hint');
     return out;
   }, [errors]);
   const serverFieldError = Object.entries(serverErrors).find(([k, v]) => k !== 'general' && v)?.[1];
@@ -281,7 +284,7 @@ export default function QuestionEditorScreen() {
   }, [form.text, form.section_id, id, original.text, original.section_id, loadState]);
 
   // ── symbols ───────────────────────────────────────────────────────────────
-  const valueOf = (k: FieldKey): string => (k.startsWith('opt') ? form.options[Number(k.slice(3))] : (form[k as 'text' | 'answer' | 'explanation'] as string));
+  const valueOf = (k: FieldKey): string => (k.startsWith('opt') ? form.options[Number(k.slice(3))] : (form[k as 'text' | 'answer' | 'explanation' | 'hint'] as string));
   const isDisabledField = (k: FieldKey) => locked && k.startsWith('opt');
   const targetKey: FieldKey = isDisabledField(focused) || (form.type === 'flashcard' && focused.startsWith('opt')) || (form.type === 'mcq' && focused === 'answer') ? 'text' : focused;
 
@@ -622,6 +625,17 @@ export default function QuestionEditorScreen() {
             minLines={2}
             placeholder="Why is this the answer?"
             {...fieldProps('explanation')}
+          />
+
+          <SymbolField
+            label="Hint (optional)"
+            helper="Students can tap Show hint before answering."
+            value={form.hint}
+            onChangeText={(hint) => update({ hint })}
+            multiline
+            minLines={1}
+            placeholder="Optional - a clue that doesn't give the answer away"
+            {...fieldProps('hint')}
           />
 
           <ChipRow

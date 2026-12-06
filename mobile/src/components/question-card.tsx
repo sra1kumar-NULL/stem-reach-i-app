@@ -10,46 +10,52 @@ import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { toFriendlyError } from '@/lib/friendly-error';
-import type { QuestionDto, SelfEval, SubmissionResponse } from '@stemreach/core';
+import type { PracticeAttemptResponse, QuestionDto, SelfEval, SubmissionRequest } from '@stemreach/core';
+
+/** The graded part of an answer (daily submission or practice attempt). */
+export type AnswerResult = PracticeAttemptResponse;
+/** What the student answered: an MCQ option or a flashcard self-evaluation. */
+export type AnswerBody = Pick<SubmissionRequest, 'selected_option' | 'self_eval'>;
 
 interface Props {
   question: QuestionDto;
-  sectionLabel: string;
-  /** Position shown on the card, consistent with the feed header counter (answered + 1). */
-  questionNo: number;
-  total: number;
-  /** Overrides "Question {questionNo} of {total}" (e.g. "Extra practice"). */
-  positionLabel?: string;
-  onSubmit: (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => Promise<SubmissionResponse>;
-  onAnswered: (isCorrect: boolean) => void;
+  /** Meta line next to the type badge, e.g. "Electricity · Card 2 of 12". */
+  label: string;
+  onSubmit: (questionId: string, body: AnswerBody) => Promise<AnswerResult>;
+  onAnswered: (isCorrect: boolean, result: AnswerResult, selected?: number) => void;
   onAdvance: () => void;
-  /** Present only while the card can be skipped (unanswered, under the cap, another card left). */
-  onSkip?: () => void;
-  /** Shown under the card while unanswered, e.g. "2 skipped - answer them to finish". */
-  skipNote?: string;
-  /** True when nothing else is left to answer; the Next button reads "Finish". Defaults to the last numbered card. */
+  /** True when nothing else is left to answer; the Next button reads "Finish". */
   isLast?: boolean;
+  /** Mount already answered (the pager remembers results when a card scrolls out of the render window). */
+  initialResult?: AnswerResult;
+  /** The MCQ option picked with `initialResult`. */
+  initialSelected?: number;
 }
 
 /** One full-screen question card (MCQ or flashcard) for the vertical feed. */
-export function QuestionCard({ question, sectionLabel, questionNo, total, positionLabel, onSubmit, onAnswered, onAdvance, onSkip, skipNote, isLast }: Props) {
-  const finishing = isLast ?? questionNo >= total;
-  const [selected, setSelected] = useState<number | null>(null);
-  const [result, setResult] = useState<SubmissionResponse | null>(null);
+export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance, isLast = false, initialResult, initialSelected }: Props) {
+  const [selected, setSelected] = useState<number | null>(initialSelected ?? null);
+  const [result, setResult] = useState<AnswerResult | null>(initialResult ?? null);
+  /** True until the first effect run when the card mounted already answered: no re-announce, no auto-advance. */
+  const restoredRef = useRef(initialResult != null);
   const [busy, setBusy] = useState(false);
   const [confetti, setConfetti] = useState(false);
   /** Last submit failure — shown inline with Retry instead of silently resetting the card. */
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Flashcard grade whose submit failed, for Retry. */
   const [pendingEval, setPendingEval] = useState<SelfEval | null>(null);
-  const [flipped, setFlipped] = useState(false);
+  const restoredFlashcard = initialResult != null && question.type !== 'mcq';
+  const [flipped, setFlipped] = useState(restoredFlashcard);
   const entry = useRef(new Animated.Value(0)).current;
-  const pop = useRef(new Animated.Value(0)).current;
-  const flip = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(initialResult != null ? 1 : 0)).current;
+  const flip = useRef(new Animated.Value(restoredFlashcard ? 1 : 0)).current;
   // Latest onAdvance without re-running the post-answer effect (parents pass a fresh closure every render).
   const advanceRef = useRef(onAdvance);
   advanceRef.current = onAdvance;
   const isMcq = question.type === 'mcq';
+  const hintText = question.hint?.trim() || null;
+  /** Local to the card: closed whenever a card mounts; toggling never submits or changes progress. */
+  const [hintOpen, setHintOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const reduceRef = useRef(reduceMotion);
   reduceRef.current = reduceMotion;
@@ -73,6 +79,10 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
   // otherwise the explicit Next button is the way on (WCAG 2.2.1).
   useEffect(() => {
     if (result == null) return;
+    if (restoredRef.current) {
+      restoredRef.current = false;
+      return;
+    }
     settle(pop, 1, 5, 90);
     const verdict = isMcq
       ? result.is_correct
@@ -104,7 +114,7 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
     try {
       const res = await onSubmit(question.id, { selected_option: option });
       setResult(res);
-      onAnswered(res.is_correct);
+      onAnswered(res.is_correct, res, option);
       if (res.is_correct) {
         hapticSuccess();
         if (!reduceRef.current) setConfetti(true);
@@ -128,7 +138,7 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
     try {
       const res = await onSubmit(question.id, { self_eval: selfEval });
       setResult(res);
-      onAnswered(res.is_correct);
+      onAnswered(res.is_correct, res);
       if (res.is_correct) hapticSuccess();
       else hapticError();
     } catch (e) {
@@ -176,13 +186,36 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
               </UIText>
             </Box>
             <UIText className="text-sm text-muted-foreground" style={[Type.bodySemi, styles.metaLabel]} numberOfLines={2}>
-              {sectionLabel} · {positionLabel ?? `Question ${questionNo} of ${total}`}
+              {label}
             </UIText>
           </View>
 
           <UIText className="text-2xl leading-9 font-semibold text-foreground" style={Type.heading}>
             {question.question_text}
           </UIText>
+
+          {hintText != null && (isMcq || !flipped) && (
+            <View style={styles.hintArea}>
+              <Pressable
+                onPress={() => setHintOpen((o) => !o)}
+                style={({ pressed }) => [styles.hintToggle, pressed && { opacity: 0.6 }]}
+                accessibilityRole="button"
+                accessibilityLabel={hintOpen ? 'Hide hint' : 'Show hint'}
+                accessibilityState={{ expanded: hintOpen }}
+              >
+                <UIText className="text-sm font-bold text-warn-text" style={Type.bodyBold}>
+                  {hintOpen ? '💡 Hide hint' : '💡 Show hint'}
+                </UIText>
+              </Pressable>
+              {hintOpen && (
+                <Box className="rounded-2xl bg-warn-soft p-3">
+                  <UIText accessibilityLiveRegion="polite" className="text-base text-foreground" style={Type.body}>
+                    {hintText}
+                  </UIText>
+                </Box>
+              )}
+            </View>
+          )}
 
           {isMcq ? (
             <Box className="gap-3">
@@ -340,32 +373,6 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
             </Box>
           )}
 
-          {result == null && !flipped && (onSkip != null || skipNote != null) && (
-            <View style={styles.skipArea}>
-              {skipNote != null && (
-                <UIText accessibilityLiveRegion="polite" className="text-sm text-muted-foreground text-center" style={Type.bodySemi}>
-                  {skipNote}
-                </UIText>
-              )}
-              {onSkip != null && (
-                <Button
-                  variant="ghost"
-                  className="min-h-11 min-w-24 rounded-xl px-5"
-                  onPress={onSkip}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Skip this question"
-                  accessibilityHint="Moves it to the end. Nothing is recorded."
-                  accessibilityState={{ disabled: busy }}
-                >
-                  <ButtonText className="text-muted-foreground" style={Type.bodySemi}>
-                    Skip
-                  </ButtonText>
-                </Button>
-              )}
-            </View>
-          )}
-
           {result != null && (
             <Button
               variant="default"
@@ -373,9 +380,9 @@ export function QuestionCard({ question, sectionLabel, questionNo, total, positi
               className="min-h-11 rounded-2xl"
               onPress={onAdvance}
               accessibilityRole="button"
-              accessibilityLabel={finishing ? 'Finish' : 'Next question'}
+              accessibilityLabel={isLast ? 'Finish' : 'Next question'}
             >
-              <ButtonText style={Type.bodyBold}>{finishing ? 'Finish' : 'Next →'}</ButtonText>
+              <ButtonText style={Type.bodyBold}>{isLast ? 'Finish' : 'Next →'}</ButtonText>
             </Button>
           )}
         </Box>
@@ -409,5 +416,6 @@ const styles = StyleSheet.create({
   // In normal flow (not absolute) so a long answer + feedback grows the card
   // instead of overflowing onto the Next button at large font scales.
   flipBack: { gap: 12, backfaceVisibility: 'hidden' },
-  skipArea: { alignItems: 'center', gap: 2 },
+  hintArea: { gap: 8, marginTop: -8 },
+  hintToggle: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: 12 },
 });

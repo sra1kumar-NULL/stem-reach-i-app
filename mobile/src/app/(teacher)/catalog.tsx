@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Link, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Subject, SyllabusResponse } from '@stemreach/core';
 
@@ -121,6 +121,9 @@ export default function CatalogScreen() {
   };
 
   const chapters = syllabus?.chapters ?? [];
+  // The open topic sheet shows live counts (the syllabus reloads after the STEMRI switch saves).
+  const editingTopic = form?.kind === 'topic' ? form.topic : null;
+  const liveTopic = editingTopic ? (chapters.flatMap((c) => c.sections).find((t) => t.id === editingTopic.id) ?? editingTopic) : null;
 
   return (
     <Box className="flex-1 bg-background">
@@ -278,13 +281,15 @@ export default function CatalogScreen() {
       {form?.kind === 'topic' ? (
         <TopicForm
           chapter={form.chapter}
-          topic={form.topic}
+          topic={liveTopic}
           onClose={() => setForm(null)}
           onSaved={async (msg) => {
             setForm(null);
             showToast(msg);
             await load();
           }}
+          onSwitchSaved={load}
+          onSwitchError={(msg) => showToast(msg, 'error')}
         />
       ) : null}
 
@@ -518,12 +523,35 @@ function TopicForm({
   topic,
   onClose,
   onSaved,
+  onSwitchSaved,
+  onSwitchError,
 }: {
   chapter: Chapter;
   topic: Topic | null;
   onClose: () => void;
   onSaved: (message: string) => Promise<void>;
+  onSwitchSaved: () => Promise<void>;
+  onSwitchError: (message: string) => void;
 }) {
+  // Optimistic STEMRI switch; reverted (with a toast) if the save fails.
+  const [includeDefault, setIncludeDefault] = useState(topic?.include_default ?? true);
+  const [switchBusy, setSwitchBusy] = useState(false);
+  // Hidden against an older API (no field: the strict request schema would 400) and when the topic has no STEMRI questions.
+  const showSwitch = topic != null && topic.include_default !== undefined && (topic.default_question_count ?? 0) > 0;
+  const toggleDefault = async (next: boolean) => {
+    if (!topic) return;
+    setIncludeDefault(next);
+    setSwitchBusy(true);
+    try {
+      await updateSection(topic.id, { include_default: next });
+      await onSwitchSaved();
+    } catch (err) {
+      setIncludeDefault(!next);
+      onSwitchError(friendlyCatalogError(err, 'Could not change the STEMRI setting.'));
+    } finally {
+      setSwitchBusy(false);
+    }
+  };
   const [no, setNo] = useState(topic?.section_no ?? `${chapter.ncert_no}.${chapter.sections.length + 1}`);
   const [name, setName] = useState(topic?.name ?? '');
   const [errors, setErrors] = useState<{ no?: string; name?: string; form?: string }>({});
@@ -570,6 +598,28 @@ function TopicForm({
     >
       <TextField label="Topic number" value={no} onChangeText={setNo} placeholder="e.g. 5.1" maxLength={LIMITS.sectionNo + 5} error={errors.no} autoFocus />
       <TextField label="Topic name" value={name} onChangeText={setName} placeholder="e.g. Shadows" maxLength={LIMITS.sectionName + 20} error={errors.name} />
+      {showSwitch ? (
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <UIText className="text-foreground" style={Type.bodyBold}>
+              Include STEMRI questions
+            </UIText>
+            <UIText className="text-sm text-muted-foreground" style={Type.body}>
+              {`${topic?.default_question_count ?? 0} STEMRI · ${topic?.enabled_question_count ?? 0} served`}
+            </UIText>
+          </View>
+          <Switch
+            value={includeDefault}
+            onValueChange={(v) => void toggleDefault(v)}
+            disabled={switchBusy || busy}
+            trackColor={{ true: Accents.primary, false: Accents.track }}
+            accessibilityRole="switch"
+            accessibilityLabel="Include STEMRI questions"
+            accessibilityHint="Off means only questions written by teachers are served in this topic."
+            accessibilityState={{ checked: includeDefault, disabled: switchBusy || busy }}
+          />
+        </View>
+      ) : null}
       {errors.form ? (
         <UIText accessibilityRole="alert" className="text-sm text-danger-text" style={Type.body}>
           {errors.form}
@@ -599,4 +649,6 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 44, paddingHorizontal: 16, borderWidth: 1.5, borderRadius: 999, justifyContent: 'center' },
   chipText: { ...Type.bodyBold, fontSize: 14 },
+  switchRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  switchText: { flex: 1, gap: 2 },
 });

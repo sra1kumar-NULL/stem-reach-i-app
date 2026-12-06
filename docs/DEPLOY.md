@@ -283,3 +283,36 @@ Every reset is recorded in `password_resets`. Limit: 20 resets per teacher per h
 - Real-database suite (65 tests, runs the real routes and SQL): start any empty Postgres 16, then
   `TEST_DATABASE_URL=postgresql://postgres:test@localhost:55432/stem npm test -w api`.
   **It truncates every table — never point it at a database you care about.** CI runs it automatically (job `db-integration`).
+
+---
+
+## Feedback round (Dec 2026): hints, STEMRI switch, past questions
+
+Each part ships with its own SQL file in `docs/migrations/2026-12-05-*.sql`. For each part, in order:
+
+1. Run that part's SQL file in Supabase -> SQL Editor (idempotent; safe to re-run).
+2. Deploy the API.
+3. Release the app build.
+
+> **A skipped migration takes down the whole API, not just the new feature.** The API's startup
+> schema check (`api/src/lib/schema-check.ts`) compares the database with the Drizzle schema and
+> refuses to boot when a column or table is missing. If that happens, run every SQL file in
+> `docs/migrations/` (oldest first; all are idempotent) and restart.
+
+| Part | SQL file | Adds |
+|---|---|---|
+| B (hints) | `2026-12-05-question-hints.sql` | `questions.hint` |
+| C (STEMRI switch) | `2026-12-05-section-default-bank.sql` | `sections.include_default` (default true) |
+| D (past questions) | `2026-12-05-practice-attempts.sql` | table `practice_attempts` (RLS on, no policies) |
+
+**Before shipping C**, the owner runs this read-only query on production and confirms that every STEMRI
+default question has `created_by IS NULL` (no default content was loaded through the in-app CSV import,
+which stamps the importing teacher):
+
+```sql
+select (q.created_by is null) as stemri, p.full_name, count(*)
+from questions q left join profiles p on p.id = q.created_by
+group by 1, 2 order by 1, 2;
+```
+
+If staff imported default content through the app, stop and agree a backfill before shipping C.

@@ -15,9 +15,9 @@ await attempt('roster', async () => {
   await p.goto(BASE + '/students', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
   check('lists all three students', (await vis(p.getByText('Bhavya'))) && (await vis(p.getByText('Chetan'))) && (await vis(p.getByText(/Ananya/))));
   check('teachers are not in the roster', !(await vis(p.getByText('Mrs. Kavya'))));
-  await p.getByRole('button', { name: 'Class 10B' }).first().click(); await p.waitForTimeout(1800);
+  await p.getByRole('radio', { name: 'Class 10B' }).first().click(); await p.waitForTimeout(1800);
   check('class filter works', (await vis(p.getByText('Chetan'))) && !(await vis(p.getByText('Bhavya'))));
-  await p.getByRole('button', { name: 'All classes' }).first().click(); await p.waitForTimeout(1200);
+  await p.getByRole('radio', { name: 'All classes' }).first().click(); await p.waitForTimeout(1200);
   await p.getByPlaceholder('Search by name').fill('bha'); await p.waitForTimeout(1500);
   check('search by name works', (await vis(p.getByText('Bhavya'))) && !(await vis(p.getByText('Chetan'))));
   await p.getByPlaceholder('Search by name').fill(''); await p.waitForTimeout(1200);

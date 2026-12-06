@@ -17,7 +17,7 @@ import { questions, reviewStates, submissions } from "@stemreach/core/db/schema"
 import { DAILY_PER_SECTION, type ProgressDto, type QuestionLanguagePref } from "@stemreach/core";
 import type { AppContext } from "./http.js";
 import { normalizeLanguagePref } from "./language.js";
-import { answeredInSet, dueReviews, MAX_QUEUE, servableWhere } from "./reviews.js";
+import { answeredInSet, dueReviews, MAX_QUEUE, servableBaseWhere, servableWhere } from "./reviews.js";
 
 type Db = AppContext["db"];
 type QuestionRow = typeof questions.$inferSelect;
@@ -55,7 +55,7 @@ export async function targetsByPref(db: Db, sectionIds: string[]): Promise<Recor
   const rows = await db
     .select({ sectionId: questions.sectionId, language: questions.language, count: sql<number>`count(*)::int` })
     .from(questions)
-    .where(and(eq(questions.enabled, true), eq(questions.status, "published"), inArray(questions.sectionId, sectionIds)))
+    .where(and(servableBaseWhere(), inArray(questions.sectionId, sectionIds)))
     .groupBy(questions.sectionId, questions.language);
   for (const pref of ["en", "kn", "both"] as const) {
     const langs = new Set<string>(pref === "both" ? ["en", "kn"] : [pref]);
