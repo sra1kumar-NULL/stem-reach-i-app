@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { todayInTz } from "@stemreach/core";
 import { fakeCtx, fakeDb, harness } from "../../test-utils.js";
+import { spyDb } from "../../test-spy.js";
 import * as submissions from "../submissions.js";
 
 const SET = "55555555-5555-4555-8555-555555555555";
@@ -137,5 +138,33 @@ test("malformed, empty or invalid JSON bodies are 400, never 500, and touch no t
     const res = await app.request("/", { method: "POST", headers: { "Content-Type": "application/json" }, body: raw });
     assert.equal(res.status, 400, `body ${JSON.stringify(raw)}`);
     assert.equal(calls.length, 0);
+  }
+});
+
+test("flashcard grades are stored as the legacy got_it / need_practice values", async () => {
+  const expected = { easy: "got_it", good: "got_it", got_it: "got_it", again: "need_practice", hard: "need_practice", need_practice: "need_practice" } as const;
+  for (const [grade, stored] of Object.entries(expected)) {
+    const spy = spyDb([
+      [set()],
+      [flashcard()],
+      [{ id: SEC }],
+      [], // no existing row
+      [], // daily_set_cohorts (unrestricted)
+      [{ id: "row" }], // insert submission
+      [], // review state lookup
+      [], // review state upsert
+      [], // streak upsert
+      [{ sectionId: SEC, count: 5 }],
+      [{ n: 1 }],
+    ]);
+    const app = harness(submissions.routes(fakeCtx(spy.db)), "student");
+    const res = await app.request("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question_id: Q, daily_set_id: SET, self_eval: grade }),
+    });
+    assert.equal(res.status, 200, grade);
+    const row = spy.values[0]!.args as { selfEval: string; isCorrect: boolean };
+    assert.deepEqual([row.selfEval, row.isCorrect], [stored, stored === "got_it"], grade);
   }
 });

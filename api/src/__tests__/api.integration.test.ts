@@ -2084,13 +2084,15 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
     let ch: string;
     let mixed: string;
     let stemriOnly: string;
+    const mixedStemri: string[] = [];
+    const mixedTeacher: string[] = [];
     before(async () => {
       await env.reset();
       ch = await mkChapter(41);
       mixed = await mkSection(ch, "41.1", "Mixed topic");
       stemriOnly = await mkSection(ch, "41.2", "STEMRI-only topic");
-      for (let i = 0; i < 4; i++) await mkQ(mixed); // STEMRI (created_by null)
-      for (let i = 0; i < 2; i++) await mkQ(mixed, { createdBy: TEACHER_A });
+      for (let i = 0; i < 4; i++) mixedStemri.push((await mkQ(mixed)).id); // STEMRI (created_by null)
+      for (let i = 0; i < 2; i++) mixedTeacher.push((await mkQ(mixed, { createdBy: TEACHER_A })).id);
       for (let i = 0; i < 3; i++) await mkQ(stemriOnly);
     });
 
@@ -2143,6 +2145,23 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.equal(backFeed.body.progress.total, 5);
     });
 
+    it("switch off: POST /submissions refuses a new answer to a STEMRI question, still takes a teacher question", async () => {
+      const act = await post("/api/activations", { section_ids: [mixed] });
+      expectStatus(act, 200);
+      const setId = act.body.daily_set_id as string;
+      expectStatus(await patch(`/api/sections/${mixed}`, { include_default: false }), 200);
+      try {
+        const before = await count("submissions");
+        const stemri = await post("/api/submissions", { daily_set_id: setId, question_id: mixedStemri[0], self_eval: "good" }, T.student1);
+        expectStatus(stemri, 400);
+        assert.equal(await count("submissions"), before, "nothing is recorded");
+        const teacher = await post("/api/submissions", { daily_set_id: setId, question_id: mixedTeacher[0], self_eval: "good" }, T.student1);
+        expectStatus(teacher, 200);
+      } finally {
+        expectStatus(await patch(`/api/sections/${mixed}`, { include_default: true }), 200);
+      }
+    });
+
     it("a topic with only STEMRI questions and the switch off gives an empty feed", async () => {
       expectStatus(await patch(`/api/sections/${stemriOnly}`, { include_default: false }), 200);
       expectStatus(await post("/api/activations", { section_ids: [stemriOnly] }), 200);
@@ -2162,6 +2181,8 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
     let yesterdaySet: string;
     let answeredQ: string;
     let missedQs: string[];
+    let preJoinSet: string;
+    let tenB: string;
     let bothQs: string[];
     let bothMcq: string;
     const d = (n: number) => addDaysIso(today(), n);
@@ -2180,10 +2201,10 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       answeredQ = old[0]!.id;
       missedQs = old.slice(1).map((q) => q.id);
 
-      await mkSet(d(-20), [oldSec]); // before the student joined
+      preJoinSet = await mkSet(d(-20), [oldSec]); // before the student joined
       eligibleSet = await mkSet(d(-5), [oldSec]);
       await mkSub(STUDENT_1, answeredQ, eligibleSet);
-      const tenB = await mkSet(d(-3), [oldSec]);
+      tenB = await mkSet(d(-3), [oldSec]);
       await env.db.insert(dailySetCohorts).values({ dailySetId: tenB, classSection: "10B" });
       yesterdaySet = await mkSet(d(-1), [bothSec]);
       // An MCQ answered yesterday can be served again on today's feed (same topic).
@@ -2225,6 +2246,33 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.ok(qs.slice(1).every((q) => q.status === "missed"));
       assert.ok(qs.every((q) => !("correct_option" in q)));
       expectStatus(await get(`/api/practice/days/${eligibleSet}`), 403);
+    });
+
+    it("another class's day is 404 for the day view and attempts, and nothing is recorded", async () => {
+      const before = await count("practice_attempts");
+      expectStatus(await get(`/api/practice/days/${tenB}`, T.student1), 404);
+      const attempt = await post("/api/practice/attempts", { question_id: missedQs[0], daily_set_id: tenB, self_eval: "good" }, T.student1);
+      expectStatus(attempt, 404);
+      // A student with no class sees only days open to every class.
+      await env.db.update(profiles).set({ classSection: null }).where(eq(profiles.id, STUDENT_1));
+      try {
+        expectStatus(await get(`/api/practice/days/${tenB}`, T.student1), 404);
+        expectStatus(await post("/api/practice/attempts", { question_id: missedQs[0], daily_set_id: tenB, self_eval: "good" }, T.student1), 404);
+      } finally {
+        await env.db.update(profiles).set({ classSection: "10A" }).where(eq(profiles.id, STUDENT_1));
+      }
+      assert.equal(await count("practice_attempts"), before);
+      // Control: the same day opens for a 10B student who had joined by then.
+      await env.db.update(profiles).set({ createdAt: new Date(`${d(-10)}T06:00:00Z`) }).where(eq(profiles.id, STUDENT_3));
+      expectStatus(await get(`/api/practice/days/${tenB}`, T.student3), 200);
+    });
+
+    it("a day from before the student joined is 404 for the day view and attempts", async () => {
+      const before = await count("practice_attempts");
+      expectStatus(await get(`/api/practice/days/${preJoinSet}`, T.student1), 404);
+      const attempt = await post("/api/practice/attempts", { question_id: missedQs[0], daily_set_id: preJoinSet, self_eval: "good" }, T.student1);
+      expectStatus(attempt, 404);
+      assert.equal(await count("practice_attempts"), before);
     });
 
     it("an attempt is graded and recorded as practice only: no submission, streak or SRS change", async () => {

@@ -22,6 +22,21 @@ test("servableBaseWhere: enabled, published, and STEMRI only in topics that incl
   has(sql, '"questions"."enabled"', '"questions"."status"', '"questions"."created_by" is null', '"questions"."section_id" in (select', '"include_default"');
 });
 
+test("servableBaseWhere: the STEMRI branch is exactly 'teacher-written OR the topic includes STEMRI'", () => {
+  const { sql, params } = render(servableBaseWhere());
+  assert.ok(
+    sql.includes('(not "questions"."created_by" is null or "questions"."section_id" in (select "sections"."id" from "sections" where "sections"."include_default"))'),
+    sql,
+  );
+  assert.ok(sql.startsWith('(("questions"."enabled" = $1 and "questions"."status" = $2) and '), sql);
+  assert.deepEqual(params, [true, "published"]);
+});
+
+test("servableJoin: same rule, reading the joined section's switch", () => {
+  const { sql } = render(servableJoin());
+  assert.ok(sql.includes('(not "questions"."created_by" is null or "sections"."include_default")'), sql);
+});
+
 test("servableWhere adds the language filter on top of the base rule", () => {
   const { sql } = render(servableWhere("en"));
   has(sql, '"include_default"', '"questions"."language"');

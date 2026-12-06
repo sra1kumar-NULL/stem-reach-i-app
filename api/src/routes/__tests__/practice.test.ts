@@ -228,3 +228,26 @@ test("POST /attempts: the 301st attempt in an hour is 429 with Retry-After", asy
   assert.ok(Number(res.headers.get("Retry-After")) > 0);
   assert.equal(spy.values.length, 0);
 });
+
+test("POST /attempts: every attempt counts toward the cap (two allowed, the third is 429)", async () => {
+  const limiter = new FailureLimiter({ max: 2, windowMs: 3_600_000 });
+  for (let i = 0; i < 2; i++) {
+    const ok = await app(dayResults(), { limiter }).http.request("/attempts", post({ question_id: Q2, daily_set_id: SET, selected_option: 2 }));
+    assert.equal(ok.status, 200, `attempt ${i + 1}`);
+  }
+  const { spy, http } = app(dayResults(), { limiter });
+  const res = await http.request("/attempts", post({ question_id: Q2, daily_set_id: SET, selected_option: 2 }));
+  assert.equal(res.status, 429);
+  assert.equal(((await res.json()) as { error: { code: string } }).error.code, "too_many_attempts");
+  assert.equal(spy.values.length, 0);
+});
+
+test("POST /attempts stores a flashcard's exact grade (no legacy mapping in practice)", async () => {
+  const card = qrow(Q2, { qtype: "flashcard", options: null, correctOption: null, answer: "the answer" });
+  const results = dayResults();
+  results[4] = [qrow(Q1), card];
+  const { spy, http } = app(results);
+  const res = await http.request("/attempts", post({ question_id: Q2, daily_set_id: SET, self_eval: "hard" }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(spy.values[0]!.args, { studentId: STUDENT_ID, questionId: Q2, dailySetId: SET, selectedOption: null, selfEval: "hard", isCorrect: false });
+});

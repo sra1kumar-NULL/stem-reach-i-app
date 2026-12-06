@@ -243,3 +243,11 @@ test("PracticeQuestionDto: a student question plus correct / wrong / missed", ()
   assert.ok(PracticeQuestionDto.safeParse({ ...q, status: "missed" }).success);
   assert.equal(PracticeQuestionDto.safeParse({ ...q, status: "skipped" }).success, false);
 });
+
+import { PracticeAttemptResponse } from "../contracts.ts";
+
+test("PracticeAttemptResponse: exactly the graded fields (a SubmissionResponse change must not leak onto the practice wire)", () => {
+  assert.deepEqual(Object.keys(PracticeAttemptResponse.shape).sort(), ["correct_option", "explanation", "is_correct"]);
+  const parsed = PracticeAttemptResponse.parse({ is_correct: true, correct_option: 2, explanation: null, progress: { total: 5 } });
+  assert.deepEqual(parsed, { is_correct: true, correct_option: 2, explanation: null }, "extra fields are stripped");
+});
