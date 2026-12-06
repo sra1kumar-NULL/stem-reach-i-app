@@ -2156,6 +2156,7 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
         const before = await count("submissions");
         const stemri = await post("/api/submissions", { daily_set_id: setId, question_id: mixedStemri[0], self_eval: "good" }, T.student1);
         expectStatus(stemri, 400);
+        assert.match(stemri.body.error.message, /no longer available/);
         assert.equal(await count("submissions"), before, "nothing is recorded");
         const teacher = await post("/api/submissions", { daily_set_id: setId, question_id: mixedTeacher[0], self_eval: "good" }, T.student1);
         expectStatus(teacher, 200);
@@ -2260,6 +2261,8 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       try {
         expectStatus(await get(`/api/practice/days/${tenB}`, T.student1), 404);
         expectStatus(await post("/api/practice/attempts", { question_id: missedQs[0], daily_set_id: tenB, self_eval: "good" }, T.student1), 404);
+        // ...and still opens a day with no class restriction (eligibleSet, day −9, outside the pending window).
+        expectStatus(await get(`/api/practice/days/${eligibleSet}`, T.student1), 200);
       } finally {
         await env.db.update(profiles).set({ classSection: "10A" }).where(eq(profiles.id, STUDENT_1));
       }
@@ -2453,6 +2456,16 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       const old = await listDay(oldDay);
       assert.deepEqual([old.pending, old.missed], [0, 5], "outside the window nothing is pending");
       assert.equal((await dayView(oldDay)).pending_until, null);
+      const expired = await listDay(expiredDay);
+      assert.deepEqual([expired.pending, expired.missed], [0, 3], "day −8 has no pending questions");
+
+      // Today's feed labels carry the subject too (SectionDto.subject).
+      const feed = await get("/api/feed/today", T.student1);
+      expectStatus(feed, 200);
+      assert.deepEqual(
+        (feed.body.sections as { id: string; subject?: string }[]).filter((s) => s.id === secC).map((s) => s.subject),
+        ["chemistry"],
+      );
     });
 
     it("agreement: every id the day view lists as pending posts 200, every other id is 409 not_pending", async () => {
@@ -2552,6 +2565,24 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       const open = (await dayView(tenBDay, T.student4)).questions.find((q) => q.status === "pending" && q.id !== qbMcq);
       assert.ok(open, "the 10B student has pending questions on their class's day");
       expectStatus(await lateSubmit(tenBDay, open.id, T.student4), 200);
+    });
+
+    it("late answers raise that day's participation and are flagged late in the report and the teacher calendar", async () => {
+      // Student 1 answered two of day E's questions late above (a B flashcard and the B MCQ).
+      const part = await get(`/api/reports/participation?date=${d(-2)}`);
+      expectStatus(part, 200);
+      const mine = (part.body.done as { id: string; answered: number; late: number }[]).find((x) => x.id === STUDENT_1)!;
+      assert.deepEqual([mine.answered, mine.late], [2, 2]);
+      const cal = await get(`/api/calendar/day?date=${d(-2)}`);
+      expectStatus(cal, 200);
+      assert.equal(cal.body.late_answers, 2);
+      assert.equal(cal.body.participation.answered_students, 1);
+      // Day D: one on-time answer (stamped on day −4) and four late ones.
+      const partD = (await get(`/api/reports/participation?date=${d(-4)}`)).body.done as { id: string; answered: number; late: number; completed: boolean }[];
+      assert.deepEqual(
+        partD.filter((x) => x.id === STUDENT_1).map((x) => [x.answered, x.late, x.completed]),
+        [[5, 4, true]],
+      );
     });
   });
 });
