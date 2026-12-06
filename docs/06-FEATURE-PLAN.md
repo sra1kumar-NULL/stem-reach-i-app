@@ -124,12 +124,7 @@ Sprint 4 respectively by theme.
 **Scope**
 - `core/src/db/schema.ts`: new `organizations` table; `org_id uuid not null references
   organizations(id)` added to **every** business table — `profiles`, `chapters`, `sections`,
-  `questions`, `daily_sets`, `daily_set_sections`, `submissions`, `streaks`, `review_states`,
-  and `practice_attempts` (created by the Dec 2026 feedback round; constant-default backfill
-  like the others).
-  *Note (Dec 2026):* `sections.include_default` (STEMRI switch, ADR-0002) is school-wide per
-  section today. If orgs share one catalog instead of per-org rows, move it to
-  `org_section_settings(org_id, section_id, include_default)` seeded from the column.
+  `questions`, `daily_sets`, `daily_set_sections`, `submissions`, `streaks`, `review_states`.
   Replace `daily_sets_set_date_unique` with `daily_sets_org_date_unique (org_id, set_date)`.
 - `core/src/contracts.ts`: `MeResponse.profile` gains optional `org: {id, name}` (additive).
 - `api/src/lib/auth.ts`: after profile load, attach `orgId` (and org row) to `AuthUser`
@@ -143,8 +138,7 @@ Sprint 4 respectively by theme.
   `scripts/src/metrics.ts` reporting §6 baseline (DAU, D1/D7 retention, questions/day,
   median streak). Pruning >180-day events noted in the script.
 - `docs/ARCHITECTURE.md` "Current status → Next: multi-tenant organizations" flipped to
-  landed; ADR-0004 (org scope from token) filed (0002/0003 were taken by the Dec 2026
-  feedback round) — *docs land with the PR; this plan is the
+  landed; ADR-0002 (org scope from token) filed — *docs land with the PR; this plan is the
   only file written now*.
 
 **Depends on** PR #1 baseline. **Unblocks** every later PR (all new tables carry `org_id`);
@@ -478,15 +472,9 @@ badge uses frozen-aware streak).
 - Why a new table: `submissions` is unique on `(student, question, set)` and **idempotently
   returns the stored grade** — a missed question can never be re-attempted there, and polluting
   `submissions` with re-tries would corrupt reports/accuracy. Re-attempts live off the hot path.
-- `core/src/db/schema.ts`: **extend** the existing `practice_attempts` table (created by the
-  Dec 2026 feedback round for past-day practice, ADR-0003) — never `CREATE` it. Forward
-  migration, verbatim from ADR-0003:
-  `ALTER TABLE practice_attempts ADD COLUMN mode text NOT NULL DEFAULT 'past_day';`
-  `ALTER TABLE practice_attempts ALTER COLUMN daily_set_id DROP NOT NULL;`
-  `CREATE INDEX idx_practice_attempts_student_mode ON practice_attempts (student_id, mode, attempted_at);`
-  New modes: `'review_misses'|'review'|'practice_test'|'match'|'pack'` (`org_id` comes from
-  PR-01). A `CREATE TABLE IF NOT EXISTS` here would silently no-op on production and the
-  startup schema check would then refuse to boot on the missing `mode` column.
+- `core/src/db/schema.ts`: `practice_attempts (id, org_id, student_id, question_id, mode text
+  ['review_misses'|'review'|'practice_test'|'match'|'pack'], selected_option, self_eval,
+  is_correct, attempted_at)` + index `(student_id, mode, attempted_at)`.
 - `core/src/contracts.ts`: `PracticeQueueRequest`/`PracticeAttemptRequest` (Zod, mirrors
   `SubmissionRequest` semantics) + `PracticeQueueResponse` (questions + latest wrong answer
   snapshot) + `PracticeAttemptResponse` (grade + explanation) — new endpoints, additive.
@@ -510,8 +498,7 @@ practice path), PR-13 (pack queue reuses queue/attempt endpoints with `mode='pac
 **Contract/DB changes**
 - `core contract change: yes` (new endpoints only — no existing shape touched) → server-first
   harmless (old builds never call them).
-- DDL: `ALTER TABLE practice_attempts` (add `mode`, relax `daily_set_id`, new index); RLS is
-  already enabled.
+- DDL: `practice_attempts` + RLS enabled.
 
 **Tests**
 - Route: MCQ mis-answer → queue returns it → re-attempt writes a row and returns the grade;
@@ -1148,8 +1135,6 @@ Event naming convention and payload shape are defined once in PR-01
     streak activity and XP? **Default:** yes with the caps in #3; streak counts any attempt
     (HLD §4 "≥1 answer" is about participation, and practice *is* participation). If the owner
     prefers strict daily-set-only streaks, PR-08 drops `touchStreak` — one-line change.
-    *Dec 2026:* the existing `past_day` mode (retakes and missed days) has **no** streak, XP or
-    SRS effect by product decision (ADR-0003). PR-08 decides explicitly for its own modes.
 16. **Metrics cadence & access** — who runs `npm run metrics`, and does anyone but the team
     need a dashboard? **Default:** manual run in the weekly retro; no admin dashboard in this
     roadmap (revisit at pilot retro).
