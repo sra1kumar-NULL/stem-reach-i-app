@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import {
   cardLabel,
   createQueue,
+  uniqueById,
   isComplete,
   markAnswered,
   nextIndex,
@@ -75,4 +76,10 @@ test('markAnswered twice is a no-op (no double count)', () => {
 
 test('cardLabel is 1-based', () => {
   assert.equal(cardLabel(2, 12), 'Card 3 of 12');
+});
+
+test('uniqueById keeps the first card of each id, in order (the list and the queue agree)', () => {
+  const cards = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }, { id: 'a', n: 3 }];
+  assert.deepEqual(uniqueById(cards), [{ id: 'a', n: 1 }, { id: 'b', n: 2 }]);
+  assert.deepEqual(uniqueById(cards).map((c) => c.id), createQueue(cards.map((c) => c.id)).order);
 });

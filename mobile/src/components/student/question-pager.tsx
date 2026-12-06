@@ -14,6 +14,7 @@ import { type AnswerBody, type AnswerResult, QuestionCard } from '@/components/q
 import { FeedNav, type NextKind } from '@/components/student/feed-nav';
 import {
   createQueue,
+  uniqueById,
   type FeedQueue,
   isAnswered,
   isComplete,
@@ -80,7 +81,9 @@ export function QuestionPager<Q extends QuestionDto>({
   const peek = Math.round(PEEK_BASE * Math.min(Math.max(fontScale, 1), 1.3));
   const itemHeight = Math.max((listHeight > 0 ? listHeight : windowHeight * 0.6) - peek, 240);
 
-  const [queue, setQueue] = useState<FeedQueue>(() => createQueue(questions.map((q) => q.id)));
+  // One list for the FlatList and the queue, so positions agree even if a response repeats an id.
+  const cards = useMemo(() => uniqueById(questions), [questions]);
+  const [queue, setQueue] = useState<FeedQueue>(() => createQueue(cards.map((q) => q.id)));
   const [results, setResults] = useState<Record<string, Remembered>>({});
   const [current, setCurrent] = useState(0);
 
@@ -192,7 +195,7 @@ export function QuestionPager<Q extends QuestionDto>({
       <View style={styles.listWrap} onLayout={(e) => setListHeight(Math.round(e.nativeEvent.layout.height))}>
         <FlatList
           ref={listRef}
-          data={questions}
+          data={cards}
           extraData={{ current, results, itemHeight, queue }}
           keyExtractor={(q) => q.id}
           renderItem={({ item: question, index }) => {

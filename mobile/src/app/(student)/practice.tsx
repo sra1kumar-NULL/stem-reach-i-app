@@ -16,6 +16,7 @@ import { Type } from '@/constants/theme';
 import { formatShortDate } from '@/lib/calendar';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
+import { practisable } from '@/lib/practice';
 import type { AnswerBody } from '@/components/question-card';
 import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus } from '@stemreach/core';
 
@@ -43,7 +44,9 @@ export default function PracticeScreen() {
       return;
     }
     try {
-      setDay(await getPracticeDay(set));
+      const res = await getPracticeDay(set);
+      // A newer API may list cards this build cannot practise (installed apps are never updated over the air).
+      setDay({ ...res, questions: res.questions.filter((q) => practisable(q.status)) });
     } catch (e) {
       setError(toFriendlyError(e, 'Could not load that day.'));
     }
@@ -54,7 +57,7 @@ export default function PracticeScreen() {
   }, [load]);
 
   const labelFor = useCallback(
-    (q: PracticeQuestionDto, index: number, count: number) => `${STATUS_LABEL[q.status]} · ${cardLabel(index, count)}`,
+    (q: PracticeQuestionDto, index: number, count: number) => `${STATUS_LABEL[q.status] ?? 'To do'} · ${cardLabel(index, count)}`,
     [],
   );
 

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { PracticeDayDto } from '@stemreach/core';
-import { dayLabel } from '../practice.ts';
+import { dayLabel, practisable } from '../practice.ts';
 
 const day = (id: string, o: Partial<PracticeDayDto> = {}): PracticeDayDto => ({
   daily_set_id: id,
@@ -23,4 +23,14 @@ test('dayLabel: missed, practised, and all done', () => {
 
 test('dayLabel: a day with nothing to practise (topics on today\'s feed, or none servable)', () => {
   assert.equal(dayLabel(day('a', { total: 0, answered: 0, missed: 0 })), 'Nothing to practise');
+});
+
+test('practisable: only the statuses this build knows how to practise', () => {
+  assert.equal(practisable('missed'), true);
+  assert.equal(practisable('wrong'), true);
+  assert.equal(practisable('correct'), true);
+  // A newer API may add statuses (e.g. pending, answered for real elsewhere); this build must not practise them.
+  assert.equal(practisable('pending'), false);
+  assert.equal(practisable(''), false);
+  assert.equal(practisable('toString'), false, 'never an inherited key');
 });

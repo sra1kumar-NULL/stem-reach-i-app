@@ -59,10 +59,9 @@ await attempt('selection', async () => {
   await selectAll().click(); await p.waitForTimeout(400);
   check('Select all checks all three', (await checked('12.1')) && (await checked('12.2')) && (await checked('12.3')));
   check('summary shows 3 topics · 49 questions', /3 topics selected/.test(await p.locator('body').innerText()) && /49 live questions/.test(await p.locator('body').innerText()));
-  // The stack seeds today's set with all three topics, so selecting all three again is no change.
-  const allActive = (await todayRows()) === '3';
-  check(allActive ? 'same selection as today: nothing to update (disabled)' : 'action button enabled',
-    allActive ? await action().isDisabled() : !(await action().isDisabled()));
+  // `stack.sh reset` seeds today's set with all three topics, so selecting all three again is no change.
+  check('fixture: today already has all three topics (run after stack.sh reset)', (await todayRows()) === '3');
+  check('same selection as today: nothing to update (disabled)', await action().isDisabled());
 });
 
 step('Activate');

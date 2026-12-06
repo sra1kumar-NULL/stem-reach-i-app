@@ -12,7 +12,6 @@ import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { toFriendlyError } from '@/lib/friendly-error';
 import type { PracticeAttemptResponse, QuestionDto, SelfEval, SubmissionRequest } from '@stemreach/core';
 
-/** What a card needs back from a submit: the daily feed and practice both return at least this. */
 /** The graded part of an answer (daily submission or practice attempt). */
 export type AnswerResult = PracticeAttemptResponse;
 /** What the student answered: an MCQ option or a flashcard self-evaluation. */

@@ -14,6 +14,12 @@ export interface FeedQueue {
   answered: Readonly<Record<string, true>>;
 }
 
+/** The cards a pager renders: the first of each id, in order, so list positions match `createQueue`. */
+export function uniqueById<T extends { id: string }>(cards: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return cards.filter((c) => !seen.has(c.id) && Boolean(seen.add(c.id)));
+}
+
 export function createQueue(ids: readonly string[]): FeedQueue {
   return { order: [...new Set(ids)], answered: {} };
 }
