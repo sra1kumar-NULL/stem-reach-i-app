@@ -185,6 +185,13 @@ export function classifyWindow<Q extends PoolQuestion>(input: WindowInput<Q>): W
   });
 }
 
+/** The same window input after the student answers `q` in set `setId` (for the progress a late answer returns). */
+export function withAnswer<Q extends PoolQuestion>(input: WindowInput<Q>, setId: string, q: PoolQuestion): WindowInput<Q> {
+  const answeredBySet = new Map(input.answeredBySet);
+  answeredBySet.set(setId, [...(answeredBySet.get(setId) ?? []), { id: q.id, sectionId: q.sectionId }]);
+  return { ...input, seen: new Set([...input.seen, q.id]), answeredBySet };
+}
+
 /**
  * The missed questions a day lists for practice: per topic, its missed count
  * taken in pool order from questions not answered in that set and not pending

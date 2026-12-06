@@ -1,13 +1,16 @@
 import { Hono } from "hono";
 import { and, eq, getTableColumns, lte, sql } from "drizzle-orm";
-import { dailySetCohorts, dailySetSections, dailySets, questions, reviewStates, streaks, submissions } from "@stemreach/core/db/schema";
+import { dailySetCohorts, dailySetSections, dailySets, questions, reviewStates, streaks, submissions, type Profile } from "@stemreach/core/db/schema";
 import { gradeAnswer } from "../lib/grading.js";
 import { servableBaseWhere } from "../lib/reviews.js";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
-import { badRequest, conflict, notFound } from "../lib/http.js";
+import { badRequest, HttpError, notFound } from "../lib/http.js";
 import { buildDailyQueue } from "../lib/progress.js";
 import { inCohort } from "../lib/cohort.js";
+import { isLateSql } from "../lib/dates.js";
+import { loadDay, loadWindow } from "../lib/past-days.js";
+import { classifyWindow, inPendingWindow, withAnswer } from "../lib/practice.js";
 import { parseBody } from "../lib/validate.js";
 import {
   SubmissionRequest,
@@ -118,11 +121,18 @@ async function touchReviewState(
     .onConflictDoUpdate({ target: [reviewStates.studentId, reviewStates.questionId], set: values });
 }
 
-async function findSubmission(db: DbHandle, studentId: string, questionId: string, dailySetId: string) {
+type SetRow = { id: string; setDate: string };
+type QuestionWithServable = typeof questions.$inferSelect & { servable: boolean };
+
+/**
+ * The stored answer, if any, with `late` from the one SQL definition
+ * (lib/dates.ts isLateSql): answered on a school day after the set's date.
+ */
+async function findSubmission(db: DbHandle, tz: string, studentId: string, questionId: string, set: SetRow) {
   const [row] = await db
-    .select()
+    .select({ ...getTableColumns(submissions), late: isLateSql(tz, set.setDate) })
     .from(submissions)
-    .where(and(eq(submissions.studentId, studentId), eq(submissions.questionId, questionId), eq(submissions.dailySetId, dailySetId)))
+    .where(and(eq(submissions.studentId, studentId), eq(submissions.questionId, questionId), eq(submissions.dailySetId, set.id)))
     .limit(1);
   return row;
 }
@@ -135,6 +145,102 @@ async function isDueReview(db: DbHandle, studentId: string, questionId: string, 
     .where(and(eq(reviewStates.studentId, studentId), eq(reviewStates.questionId, questionId), lte(reviewStates.dueDate, today)))
     .limit(1);
   return row != null;
+}
+
+/**
+ * Grades and records a NEW answer: one transaction for the submission row,
+ * the SRS row (flashcards) and the streak, always for TODAY (a late answer is
+ * activity today and never back-fills, ADR-0004). Grading runs BEFORE the
+ * transaction so a 400 never opens one. The insert is conflict-safe: a
+ * concurrent duplicate (double tap, retry racing the first request) inserts
+ * nothing, skips the side effects and replays the winner's row.
+ */
+async function recordAnswer(
+  ctx: AppContext,
+  studentId: string,
+  question: QuestionWithServable,
+  set: SetRow,
+  body: SubmissionRequest,
+  today: string,
+): Promise<{ isCorrect: boolean; late: boolean }> {
+  const grade = gradeAnswer(question, body);
+  const selfEval = grade.selfEval;
+  // Flashcards store legacy values (existing PG enum); the precise grade lives in review_states (SRS).
+  const submission: typeof submissions.$inferInsert =
+    selfEval == null
+      ? { studentId, questionId: question.id, dailySetId: set.id, selectedOption: grade.selectedOption, isCorrect: grade.isCorrect }
+      : {
+          studentId,
+          questionId: question.id,
+          dailySetId: set.id,
+          selfEval: selfEval === "got_it" || selfEval === "good" || selfEval === "easy" ? "got_it" : "need_practice",
+          isCorrect: grade.isCorrect,
+        };
+
+  // If the SRS or streak write fails, the submission row rolls back too, so a retry re-runs the whole path.
+  const inserted = await ctx.db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(submissions)
+      .values(submission)
+      .onConflictDoNothing({ target: [submissions.studentId, submissions.questionId, submissions.dailySetId] })
+      .returning({ id: submissions.id, late: isLateSql(ctx.timezone, set.setDate) });
+    if (!row) return null;
+    if (selfEval != null) await touchReviewState(tx, studentId, question.id, selfEval, today);
+    await touchStreak(tx, studentId, today);
+    return row;
+  });
+  if (!inserted) {
+    const winner = await findSubmission(ctx.db, ctx.timezone, studentId, question.id, set);
+    return { isCorrect: winner?.isCorrect === true, late: winner?.late === true };
+  }
+  return { isCorrect: grade.isCorrect, late: inserted.late === true };
+}
+
+/**
+ * An answer to a past day's set (ADR-0004). A replay returns the stored grade.
+ * A NEW answer counts only while the question is pending on that day: the set
+ * must be visible to the student's class, on or after they joined and not in
+ * the future (otherwise 404, as if missing), inside the window (409
+ * `day_expired`), and the question pending on it right now (409
+ * `not_pending`; the due-review branch is today-only). Progress is that day's,
+ * from the same classifier as the day view: never buildDailyQueue.
+ */
+async function answerPastSet(
+  ctx: AppContext,
+  user: { id: string; profile: Profile },
+  a: { set: SetRow; question: QuestionWithServable; body: SubmissionRequest; existing: Awaited<ReturnType<typeof findSubmission>>; today: string },
+): Promise<SubmissionResponse> {
+  const { set, question, body, existing, today } = a;
+  if (!existing) {
+    const { eligibility } = await loadDay(ctx, user.profile, set.id, today);
+    if (eligibility !== "ok") throw notFound("daily set not found");
+    if (!inPendingWindow(set.setDate, today)) {
+      throw new HttpError(409, "day_expired", "This day's questions no longer count. You can still practise them from your Calendar.");
+    }
+  }
+
+  const window = await loadWindow(ctx, user.profile, user.id, today, [{ id: set.id, date: set.setDate }]);
+  let graded: { isCorrect: boolean; late: boolean };
+  let input = window.input;
+  if (existing) {
+    graded = { isCorrect: existing.isCorrect === true, late: existing.late === true };
+  } else {
+    const pendingHere = window.byId.get(set.id)?.pendingQuestions.some((q) => q.id === question.id) === true;
+    if (!pendingHere || !question.servable) {
+      throw new HttpError(409, "not_pending", "This question no longer counts for that day. Refresh the day to see what is left.");
+    }
+    graded = await recordAnswer(ctx, user.id, question, set, body, today);
+    input = withAnswer(input, set.id, question);
+  }
+
+  const day = classifyWindow(input).find((d) => d.id === set.id);
+  return {
+    is_correct: graded.isCorrect,
+    correct_option: question.correctOption,
+    explanation: question.explanation,
+    progress: { answered: day?.answered ?? 0, total: day?.total ?? 0, completed: (day?.pending ?? 0) === 0 },
+    late: graded.late,
+  };
 }
 
 export function routes(ctx: AppContext): Hono {
@@ -165,7 +271,11 @@ export function routes(ctx: AppContext): Hono {
 
     // Idempotency: an already-recorded answer replays its stored result (even
     // across midnight or a later disable) — the checks below gate NEW answers only.
-    const existing = await findSubmission(ctx.db, studentId, question.id, set.id);
+    const existing = await findSubmission(ctx.db, ctx.timezone, studentId, question.id, set);
+
+    // A stale/forged past daily_set_id used to let students score (and extend
+    // streaks) on any day; past sets now go through the pending-question gate.
+    if (set.setDate !== today) return c.json(await answerPastSet(ctx, c.var.user, { set, question, body, existing, today }));
 
     const cohorts = await ctx.db
       .select({ classSection: dailySetCohorts.classSection })
@@ -180,9 +290,6 @@ export function routes(ctx: AppContext): Hono {
     if (existing) {
       isCorrect = existing.isCorrect === true;
     } else {
-      // Only today's set accepts new answers: a stale/forged daily_set_id used
-      // to let students score (and extend streaks) on past or future days.
-      if (set.setDate !== today) throw conflict("this revision set is not today's — refresh to get today's questions");
       if (!question.servable) throw badRequest("question is no longer available");
       // In today's activated sections, or a flashcard the student has due for
       // review (due reviews are served from any section — see lib/reviews.ts).
@@ -191,44 +298,7 @@ export function routes(ctx: AppContext): Hono {
           question.qtype === "flashcard" ? await isDueReview(ctx.db, studentId, question.id, today) : false;
         if (!dueReview) throw badRequest("question is not part of this daily set");
       }
-
-      // Validate and grade BEFORE the transaction so a 400 never opens one;
-      // the transaction below only writes.
-      const grade = gradeAnswer(question, body);
-      const selfEval = grade.selfEval;
-      isCorrect = grade.isCorrect;
-      // Flashcards store legacy values (existing PG enum); the precise grade lives in review_states (SRS).
-      const submission: typeof submissions.$inferInsert =
-        selfEval == null
-          ? { studentId, questionId: question.id, dailySetId: set.id, selectedOption: grade.selectedOption, isCorrect }
-          : {
-              studentId,
-              questionId: question.id,
-              dailySetId: set.id,
-              selfEval: selfEval === "got_it" || selfEval === "good" || selfEval === "easy" ? "got_it" : "need_practice",
-              isCorrect,
-            };
-
-      // One transaction: if the SRS or streak write fails, the submission row
-      // rolls back too, so a retry re-runs the whole path. The insert is
-      // conflict-safe: a concurrent duplicate (double tap, retry racing the
-      // first request) used to hit the unique index and 500; now the loser
-      // inserts nothing, skips the side effects, and replays the winner's row.
-      const won = await ctx.db.transaction(async (tx) => {
-        const inserted = await tx
-          .insert(submissions)
-          .values(submission)
-          .onConflictDoNothing({ target: [submissions.studentId, submissions.questionId, submissions.dailySetId] })
-          .returning({ id: submissions.id });
-        if (inserted.length === 0) return false;
-        if (selfEval != null) await touchReviewState(tx, studentId, question.id, selfEval, today);
-        await touchStreak(tx, studentId, today);
-        return true;
-      });
-      if (!won) {
-        const winner = await findSubmission(ctx.db, studentId, question.id, set.id);
-        isCorrect = winner?.isCorrect === true;
-      }
+      ({ isCorrect } = await recordAnswer(ctx, studentId, question, set, body, today));
     }
 
     // Same builder as the feed (language-aware, same completed rule).

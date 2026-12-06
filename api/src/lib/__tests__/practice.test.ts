@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { addDaysIso, PENDING_DAYS } from "@stemreach/core";
 import type { questions } from "@stemreach/core/db/schema";
-import { classifyWindow, dayMissed, inPendingWindow, pendingUntil, pickMissed, practiceEligibility, practiceSections } from "../practice.js";
+import { classifyWindow, dayMissed, inPendingWindow, pendingUntil, pickMissed, practiceEligibility, practiceSections, withAnswer } from "../practice.js";
 
 type Row = typeof questions.$inferSelect;
 const row = (id: string, sectionId: string) => ({ id, sectionId }) as unknown as Row;
@@ -206,6 +206,27 @@ test("dayMissed: in the window, the shortfall from questions not pending on that
     ids(dayMissed(outside!, a, answeredIds)),
     ids(pickMissed(outside!.targets, new Map([["A", 1]]), a.filter((q) => !answeredIds.has(q.id)))),
   );
+});
+
+test("withAnswer: a late answer moves the question from pending to answered on its day and leaves other days alone", () => {
+  const input: WinInput = {
+    today: TODAY,
+    onFeedToday: new Set(),
+    days: [
+      { id: "NEW", date: ago(1), sections: ["A"] },
+      { id: "OLD", date: ago(3), sections: ["A"] },
+    ],
+    pool: pool("A", 12),
+    seen: new Set(),
+    answeredBySet: new Map(),
+  };
+  const [oldBefore, newBefore] = classifyWindow(input);
+  const after = classifyWindow(withAnswer(input, "OLD", row("A02", "A")));
+  assert.deepEqual(counts(after[0]!), [1, 4, 0, 5]);
+  assert.deepEqual(ids(after[0]!.pendingQuestions), ids(oldBefore!.pendingQuestions).filter((id) => id !== "A02"));
+  assert.deepEqual(ids(after[1]!.pendingQuestions), ids(newBefore!.pendingQuestions), "the newer day keeps its list");
+  assert.ok(after.every((d) => !ids(d.pendingQuestions).includes("A02")));
+  assert.equal(input.seen.size, 0, "the input is not mutated");
 });
 
 test("classifyWindow outside the window: per-topic clamp (one topic over target, one under), as ADR-0003's day list", () => {
