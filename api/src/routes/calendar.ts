@@ -1,19 +1,23 @@
 import { Hono } from "hono";
 import { and, asc, count, countDistinct, eq, gte, lt, sql } from "drizzle-orm";
-import { dailySetSections, dailySets, profiles, questions, submissions } from "@stemreach/core/db/schema";
+import { chapters, dailySetSections, dailySets, profiles, questions, sections, submissions } from "@stemreach/core/db/schema";
 import {
   CalendarDayQuery,
   CalendarQuery,
+  DayQuestionsQuery,
   addDaysIso,
   isValidIsoDate,
   type CalendarDayDto,
   type CalendarDayResponse,
   type CalendarMonthResponse,
+  type DayQuestionsResponse,
 } from "@stemreach/core";
 import { requireRole } from "../lib/auth.js";
 import { isLateSql, localDayOf, localDayStart } from "../lib/dates.js";
 import { badRequest, type AppContext } from "../lib/http.js";
+import { targetsByPref } from "../lib/progress.js";
 import { toTeacherQuestionDto } from "../lib/question-dto.js";
+import { servableBaseWhere } from "../lib/reviews.js";
 import { parseOr400 } from "../lib/validate.js";
 import { activationRange } from "./activations.js";
 
@@ -32,6 +36,8 @@ function share(answered: number, total: number): number {
 
 /** Upper bound for questions listed on one calendar day. */
 const DAY_QUESTION_LIMIT = 500;
+/** Upper bound for questions listed per topic on a day's question list. */
+export const DAY_LIST_LIMIT = 200;
 
 export function routes(ctx: AppContext): Hono {
   const app = new Hono();
@@ -126,6 +132,43 @@ export function routes(ctx: AppContext): Hono {
       participation,
       late_answers: lateAnswers,
     };
+    return c.json(body);
+  });
+
+  // GET /api/calendar/day/questions?date=YYYY-MM-DD — read-only: per activated topic, the
+  // questions students can be served from it now (every language, capped) and how many each
+  // language preference is served per student.
+  // Reads: the day's topics, then per topic its servable questions (limit + 1) and targetsByPref.
+  app.get("/day/questions", requireRole("teacher"), async (c) => {
+    const { date } = parseOr400(DayQuestionsQuery, c.req.query());
+
+    const topics = await ctx.db
+      .select({ id: sections.id, section_no: sections.sectionNo, name: sections.name, chapter: chapters.name, subject: chapters.subject })
+      .from(dailySetSections)
+      .innerJoin(dailySets, eq(dailySets.id, dailySetSections.dailySetId))
+      .innerJoin(sections, eq(sections.id, dailySetSections.sectionId))
+      .innerJoin(chapters, eq(chapters.id, sections.chapterId))
+      .where(eq(dailySets.setDate, date))
+      .orderBy(asc(chapters.ncertNo), asc(sections.sortOrder));
+
+    const out: DayQuestionsResponse["sections"] = [];
+    // One topic at a time: a day has a handful of topics (activation caps them at 50).
+    for (const topic of topics) {
+      const rows = await ctx.db
+        .select()
+        .from(questions)
+        .where(and(eq(questions.sectionId, topic.id), servableBaseWhere()))
+        .orderBy(asc(questions.createdAt), asc(questions.id))
+        .limit(DAY_LIST_LIMIT + 1);
+      out.push({
+        ...topic,
+        served_per_student: await targetsByPref(ctx.db, [topic.id]),
+        truncated: rows.length > DAY_LIST_LIMIT,
+        questions: rows.slice(0, DAY_LIST_LIMIT).map((q) => toTeacherQuestionDto(q)),
+      });
+    }
+
+    const body: DayQuestionsResponse = { date, sections: out };
     return c.json(body);
   });
 

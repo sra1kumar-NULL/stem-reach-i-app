@@ -183,3 +183,74 @@ test("calendar day: leap day window ends on 03-01", async () => {
   const where = render(spy.wheres.at(-1) as never);
   assert.ok(where.params.includes("2028-02-29") && where.params.includes("2028-03-01"));
 });
+
+// ── day question list (teacher, read-only) ──────────────────────────────────
+
+const topic = { id: S1, section_no: "12.1", name: "Fields", chapter: "Magnetism", subject: "physics" };
+const servedQ = (n: number, over: Record<string, unknown> = {}) => ({
+  ...qRow,
+  id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+  questionText: `Q${n}`,
+  status: "published",
+  ...over,
+});
+
+interface DayList {
+  date: string;
+  sections: Array<typeof topic & { served_per_student: Record<string, number>; truncated: boolean; questions: Array<{ id: string; language: string }> }>;
+}
+
+test("day questions: 403 student, 400 bad or impossible date", async () => {
+  assert.equal((await mk([], "student").app.request("/day/questions?date=2026-10-04")).status, 403);
+  const { spy, app } = mk([]);
+  for (const bad of ["", "?date=2026-10", "?date=2026-02-30"]) assert.equal((await app.request(`/day/questions${bad}`)).status, 400, bad);
+  assert.equal(spy.calls.length, 0);
+});
+
+test("day questions: nothing activated that day -> no sections", async () => {
+  const { spy, app } = mk([[]]);
+  const res = await app.request("/day/questions?date=2026-10-05");
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { date: "2026-10-05", sections: [] });
+  assert.equal(spy.calls.length, 1);
+});
+
+test("day questions: per topic, the servable questions (with subject) and what each language preference is served", async () => {
+  const { spy, app } = mk([
+    [topic], // the day's topics, with chapter and subject
+    [servedQ(1), servedQ(2, { language: "kn" })], // servable questions of the topic
+    [
+      { sectionId: S1, language: "en", count: 7 },
+      { sectionId: S1, language: "kn", count: 2 },
+    ], // targetsByPref
+  ]);
+  const res = await app.request("/day/questions?date=2026-10-04");
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as DayList;
+  assert.equal(body.date, "2026-10-04");
+  assert.equal(body.sections.length, 1);
+  const s = body.sections[0]!;
+  assert.deepEqual({ id: s.id, section_no: s.section_no, name: s.name, chapter: s.chapter, subject: s.subject }, topic);
+  assert.deepEqual(s.served_per_student, { en: 5, kn: 2, both: 5 });
+  assert.equal(s.truncated, false);
+  assert.deepEqual(
+    s.questions.map((q) => [q.id, q.language]),
+    [
+      [servedQ(1).id, "en"],
+      [servedQ(2).id, "kn"],
+    ],
+  );
+  // Only what students can be served: enabled, published, STEMRI switch (any language).
+  const questionsWhere = render(spy.wheres[1] as never).sql;
+  for (const part of ['"questions"."enabled"', '"questions"."status"', "include_default"]) assert.ok(questionsWhere.includes(part), `${part} in ${questionsWhere}`);
+  assert.ok(!questionsWhere.includes('"questions"."language"'), "every language is listed");
+});
+
+test("day questions: a topic lists at most DAY_LIST_LIMIT (200) questions and says it was truncated", async () => {
+  assert.equal(calendar.DAY_LIST_LIMIT, 200);
+  const rows = Array.from({ length: 201 }, (_, i) => servedQ(i + 1));
+  const { app } = mk([[topic], rows, [{ sectionId: S1, language: "en", count: 201 }]]);
+  const body = (await (await app.request("/day/questions?date=2026-10-04")).json()) as DayList;
+  assert.equal(body.sections[0]!.questions.length, 200);
+  assert.equal(body.sections[0]!.truncated, true);
+});

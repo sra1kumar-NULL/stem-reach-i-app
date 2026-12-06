@@ -2339,6 +2339,37 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
     });
   });
 
+  describe("teacher day question list", () => {
+    it("per topic: servable questions only (every language), served per student by language, subject; students 403; empty day", async () => {
+      await env.reset();
+      const ch = await mkChapter(45, "biology");
+      const secX = await mkSection(ch, "45.1", "Cells", 1);
+      const secY = await mkSection(ch, "45.2", "STEMRI only, switched off", 2);
+      const servable: string[] = [];
+      for (let i = 0; i < 6; i++) servable.push((await mkQ(secX)).id);
+      for (let i = 0; i < 2; i++) servable.push((await mkQ(secX, { language: "kn" })).id);
+      const hidden = [(await mkQ(secX, { status: "draft" })).id, (await mkQ(secX, { enabled: false })).id];
+      await mkQ(secY);
+      await env.db.update(sections).set({ includeDefault: false }).where(eq(sections.id, secY));
+      await mkSet(today(), [secX, secY]);
+
+      const res = await get(`/api/calendar/day/questions?date=${today()}`);
+      expectStatus(res, 200);
+      const [x, y] = res.body.sections as { id: string; subject: string; served_per_student: unknown; truncated: boolean; questions: { id: string }[] }[];
+      assert.deepEqual([x!.id, y!.id], [secX, secY]);
+      assert.equal(x!.subject, "biology");
+      assert.deepEqual(x!.questions.map((q) => q.id).sort(), [...servable].sort());
+      assert.ok(!x!.questions.some((q) => hidden.includes(q.id)));
+      assert.deepEqual(x!.served_per_student, { en: 5, kn: 2, both: 5 });
+      assert.equal(x!.truncated, false);
+      assert.deepEqual([y!.questions, y!.served_per_student], [[], { en: 0, kn: 0, both: 0 }]);
+
+      expectStatus(await get(`/api/calendar/day/questions?date=${today()}`, T.student1), 403);
+      const empty = await get(`/api/calendar/day/questions?date=${addDaysIso(today(), 3)}`);
+      assert.deepEqual(empty.body, { date: addDaysIso(today(), 3), sections: [] });
+    });
+  });
+
   // ── ADR-0004: pending questions and late answers ───────────────────────────
   describe("pending questions and late answers", () => {
     type Day = { daily_set_id: string; date: string; answered: number; total: number; missed: number; pending: number; practiced: number };
