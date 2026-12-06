@@ -57,6 +57,8 @@ export default function PracticeScreen() {
     void load();
   }, [load]);
 
+  // `?? 'To do'` is a second guard behind the `practisable` filter in load(), which already drops
+  // statuses this build does not know; the fallback only shows if STATUS_LABEL and PRACTISABLE drift.
   const labelFor = useCallback(
     (q: PracticeQuestionDto, index: number, count: number) => `${STATUS_LABEL[q.status] ?? 'To do'} · ${cardLabel(index, count)}`,
     [],
