@@ -89,6 +89,12 @@ test('rejects a submission for a question in another org')
 Keep each test to one behaviour with an arrange-act-assert shape. A 60-line test is usually a
 missing abstraction or a missing test.
 
+**Where tests live:** in a `__tests__/` folder beside the code they cover, never next to it, so
+a reviewer can collapse the tests and read only the code: `api/src/routes/catalog.ts` →
+`api/src/routes/__tests__/catalog.test.ts`. Import the code with `../` (`from "../catalog.js"`).
+Shared test helpers (`api/src/test-utils.ts`, `test-spy.ts`, `integration-utils.ts`) stay where
+they are. Never add `__tests__/` under `mobile/src/app/`: Expo Router would treat it as screens.
+
 ## Coverage discipline
 
 Do not chase a percentage. Aim for full coverage of the risky branches in the list above and accept
