@@ -5,7 +5,7 @@
  * unit-tested without a DB.
  */
 import type { questions } from "@stemreach/core/db/schema";
-import { addDaysIso, PENDING_DAYS, type PracticeDayDto } from "@stemreach/core";
+import { addDaysIso, PENDING_DAYS } from "@stemreach/core";
 import { sectionTarget } from "./progress.js";
 import { MAX_QUEUE } from "./reviews.js";
 
@@ -31,39 +31,6 @@ export function practiceEligibility(i: { setDate: string; today: string; joinedO
  */
 export function practiceSections(setSectionIds: readonly string[], onFeedToday: ReadonlySet<string>): string[] {
   return setSectionIds.filter((id) => !onFeedToday.has(id));
-}
-
-/** Key for the per-(set, section) answered counts. */
-export const setSectionKey = (setId: string, sectionId: string): string => `${setId}:${sectionId}`;
-
-/**
- * Day rows for the past-days list. Counted per section, like the feed:
- * `total` = sum of targets; `answered` = sum of min(answered, target) so
- * reviews or a re-activated topic never push one section over and hide
- * another's gap; `missed` = sum of max(0, target - answered). The caller
- * passes only the sections that count (see practiceSections).
- */
-export function summarizeDays(
-  sets: readonly { id: string; date: string }[],
-  sectionsBySet: ReadonlyMap<string, readonly string[]>,
-  targetBySection: ReadonlyMap<string, number>,
-  answered: ReadonlyMap<string, number>,
-  practiced: ReadonlyMap<string, number>,
-): PracticeDayDto[] {
-  return sets.map((set) => {
-    let total = 0;
-    let counted = 0;
-    let missed = 0;
-    for (const sectionId of sectionsBySet.get(set.id) ?? []) {
-      const target = targetBySection.get(sectionId) ?? 0;
-      const done = answered.get(setSectionKey(set.id, sectionId)) ?? 0;
-      const got = Math.min(done, target);
-      counted += got;
-      total += target;
-      missed += target - got;
-    }
-    return { daily_set_id: set.id, date: set.date, answered: counted, total, missed, practiced: practiced.get(set.id) ?? 0 };
-  });
 }
 
 /**

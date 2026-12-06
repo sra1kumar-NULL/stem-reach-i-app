@@ -1,7 +1,8 @@
 /**
- * Practice routes (feedback round D, ADR-0003). spyDb answers queries in
- * order; the order is documented on each route in practice.ts. Semantics that
- * depend on SQL (cohort filter, joins) are covered by api.integration.test.ts.
+ * Practice routes (ADR-0003) and pending questions on the day list and day
+ * view (ADR-0004). spyDb answers queries in order; the order is documented on
+ * loadWindow (lib/past-days.ts) and on each route. Semantics that depend on
+ * SQL (cohort filter, joins) are covered by api.integration.test.ts.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,14 +15,19 @@ import * as practice from "../practice.js";
 
 const TZ = "Asia/Kolkata";
 const today = todayInTz(TZ);
-const past = addDaysIso(today, -3);
-const older = addDaysIso(today, -4);
+// Outside the 7-day window: practice only, everything not answered is missed (ADR-0003).
+const past = addDaysIso(today, -9);
+const older = addDaysIso(today, -10);
+// Inside the window: unanswered questions are pending (ADR-0004).
+const recent = addDaysIso(today, -3);
+const recentOlder = addDaysIso(today, -5);
 const SET = "55555555-5555-4555-8555-555555555551";
 const SET2 = "55555555-5555-4555-8555-555555555552";
 const SEC = "44444444-4444-4444-8444-444444444444";
 const Q1 = "33333333-3333-4333-8333-333333333331";
 const Q2 = "33333333-3333-4333-8333-333333333332";
 const Q3 = "33333333-3333-4333-8333-333333333333";
+const qid = (n: number) => `33333333-3333-4333-8333-3333333333${String(n).padStart(2, "0")}`;
 
 const qrow = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -29,7 +35,7 @@ const qrow = (id: string, over: Record<string, unknown> = {}) => ({
   qtype: "mcq",
   language: "en",
   difficulty: "medium",
-  questionText: `Question ${id.slice(-1)}?`,
+  questionText: `Question ${id.slice(-2)}?`,
   options: ["a", "b", "c", "d"],
   correctOption: 2,
   answer: null,
@@ -53,15 +59,38 @@ function app(results: unknown[][], opts: { role?: "student" | "teacher"; limiter
 }
 
 const post = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const answer = (setId: string, questionId: string) => ({ dailySetId: setId, questionId, sectionId: SEC });
 
-// GET /day/:id and POST /attempts reads: set (class-filtered), set sections, today's sections, answered,
-// servable questions of the day's topics (targets and missed both come from this one read).
-const dayResults = (setDate = past): unknown[][] => [
+/**
+ * loadWindow reads, in order: window sets, set sections, today's sections, the
+ * servable pool, the student's answers in those topics (any set), their
+ * practice attempts in those topics. Pool, answers and attempts are skipped
+ * when no topic counts.
+ */
+type Win = { windowSets?: unknown[]; links?: unknown[]; onFeed?: unknown[]; pool?: unknown[]; answers?: unknown[]; attempts?: unknown[] };
+const windowReads = (w: Win): unknown[][] => [w.windowSets ?? [], w.links ?? [], w.onFeed ?? [], w.pool ?? [], w.answers ?? [], w.attempts ?? []];
+
+const labelRow = { id: SEC, section_no: "12.1", name: "Fields", chapter: "Magnetism", subject: "physics" };
+const answeredRow = (id: string, over: Record<string, unknown> = {}) => ({
+  question: qrow(id),
+  isCorrect: true,
+  selectedOption: 2,
+  selfEval: null,
+  servable: true,
+  late: false,
+  ...over,
+});
+
+// GET /days/:id and POST /attempts on a day OUTSIDE the window: the set, loadWindow, the day's answers.
+const dayResults = (setDate = past, w: Win = {}): unknown[][] => [
   [{ id: SET, setDate }],
-  [{ id: SEC }],
-  [],
-  [{ question: qrow(Q1), isCorrect: true }],
-  [qrow(Q1), qrow(Q2), qrow(Q3, { correctOption: 1 })],
+  ...windowReads({
+    links: [{ dailySetId: SET, sectionId: SEC }],
+    pool: [qrow(Q1), qrow(Q2), qrow(Q3, { correctOption: 1 })],
+    answers: [answer(SET, Q1)],
+    ...w,
+  }),
+  [answeredRow(Q1)],
 ];
 
 test("GET /days summarizes each day and pages with limit + 1", async () => {
@@ -70,22 +99,23 @@ test("GET /days summarizes each day and pages with limit + 1", async () => {
       { id: SET, date: past },
       { id: SET2, date: older },
     ],
-    [{ dailySetId: SET, sectionId: SEC }],
-    [],
-    [{ sectionId: SEC, count: 7 }],
-    [{ dailySetId: SET, sectionId: SEC, n: 2 }],
+    ...windowReads({
+      links: [{ dailySetId: SET, sectionId: SEC }],
+      pool: [1, 2, 3, 4, 5, 6, 7].map((n) => qrow(qid(n))),
+      answers: [answer(SET, qid(1)), answer(SET, qid(2))],
+    }),
     [{ dailySetId: SET, n: 1 }],
   ]);
   const res = await http.request("/days?limit=1");
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), {
-    days: [{ daily_set_id: SET, date: past, answered: 2, total: 5, missed: 3, practiced: 1 }],
+    days: [{ daily_set_id: SET, date: past, answered: 2, total: 5, missed: 3, pending: 0, practiced: 1 }],
     next_before: past,
   });
 });
 
 test("GET /days: no extra row means no next page; no sets means an empty list", async () => {
-  const one = app([[{ id: SET, date: past }], [], [], [], [], []]);
+  const one = app([[{ id: SET, date: past }], ...windowReads({}), []]);
   assert.equal(((await (await one.http.request("/days")).json()) as { next_before: unknown }).next_before, null);
   const none = app([[]]);
   assert.deepEqual(await (await none.http.request("/days")).json(), { days: [], next_before: null });
@@ -100,12 +130,13 @@ test("GET /days is students only", async () => {
   assert.equal((await app([], { role: "teacher" }).http.request("/days")).status, 403);
 });
 
-test("GET /days/:id lists answered then missed questions, never the answer key", async () => {
+test("GET /days/:id lists answered then missed questions, never the answer key before answering", async () => {
   const { http } = app(dayResults());
   const res = await http.request(`/days/${SET}`);
   assert.equal(res.status, 200);
-  const body = (await res.json()) as { daily_set_id: string; date: string; questions: Record<string, unknown>[] };
+  const body = (await res.json()) as { daily_set_id: string; date: string; pending_until: unknown; questions: Record<string, unknown>[] };
   assert.equal(body.date, past);
+  assert.equal(body.pending_until, null, "outside the window nothing is pending");
   assert.deepEqual(
     body.questions.map((q) => [q.id, q.status]),
     [
@@ -117,24 +148,22 @@ test("GET /days/:id lists answered then missed questions, never the answer key",
   for (const q of body.questions) {
     assert.equal("correct_option" in q, false);
     assert.equal("explanation" in q, false);
+    if (q.status === "missed") assert.equal("review" in q, false);
   }
 });
 
 test("GET /days/:id: a topic also in today's set lists nothing, answered questions included (no answer lookup)", async () => {
-  const results = dayResults();
-  results[2] = [{ id: SEC }];
-  const res = await app(results).http.request(`/days/${SET}`);
+  // No counted topic: pool, answers and attempts are not read.
+  const results = () => [[{ id: SET, setDate: past }], [], [{ dailySetId: SET, sectionId: SEC }], [{ id: SEC }], [answeredRow(Q1)]];
+  const res = await app(results()).http.request(`/days/${SET}`);
   assert.deepEqual(((await res.json()) as { questions: unknown[] }).questions, []);
-  const again = dayResults();
-  again[2] = [{ id: SEC }];
-  const attempt = await app(again).http.request("/attempts", post({ question_id: Q1, daily_set_id: SET, selected_option: 2 }));
+  const attempt = await app(results()).http.request("/attempts", post({ question_id: Q1, daily_set_id: SET, selected_option: 2 }));
   assert.equal(attempt.status, 400);
 });
 
 test("GET /days/:id: an answer to a question no longer served still counts, but is not listed", async () => {
-  const results = dayResults();
-  results[3] = [{ question: qrow(Q1), isCorrect: true, servable: false }];
-  results[4] = [qrow(Q2), qrow(Q3)];
+  const results = dayResults(past, { pool: [qrow(Q2), qrow(Q3)] });
+  results[results.length - 1] = [answeredRow(Q1, { servable: false })];
   const res = await app(results).http.request(`/days/${SET}`);
   const qs = ((await res.json()) as { questions: { id: string; status: string }[] }).questions;
   // Target = min(5, 2 servable) = 2; the old answer still counts, so 1 missed (not 2), and it is not listed.
@@ -145,11 +174,19 @@ test("GET /days/:id: an answer to a question no longer served still counts, but 
 });
 
 test("GET /days counts every answer of the day, servable or not (switching STEMRI off never un-completes a day)", async () => {
-  const { spy, http } = app([[{ id: SET, date: past }], [{ dailySetId: SET, sectionId: SEC }], [], [{ sectionId: SEC, count: 7 }], [], []]);
+  const { spy, http } = app([[{ id: SET, date: past }], ...windowReads({ links: [{ dailySetId: SET, sectionId: SEC }], pool: [qrow(Q1)] }), []]);
   assert.equal((await http.request("/days")).status, 200);
-  const answeredWhere = render(spy.wheres[spy.wheres.length - 2] as never).sql;
-  assert.ok(answeredWhere.includes('"submissions"."student_id"'), answeredWhere);
-  assert.ok(!answeredWhere.includes("include_default"), answeredWhere);
+  // Cohort filters hold spy subqueries that cannot be rendered; skip them.
+  const tryRender = (w: unknown) => {
+    try {
+      return render(w as never).sql;
+    } catch {
+      return "";
+    }
+  };
+  const answersWhere = spy.wheres.map(tryRender).find((s) => s.includes('"submissions"."student_id"'));
+  assert.ok(answersWhere, "the answers read filters by the student");
+  assert.ok(!answersWhere.includes("include_default"), answersWhere);
 });
 
 test("GET /days/:id: today's set, an unknown set or a bad uuid", async () => {
@@ -159,17 +196,184 @@ test("GET /days/:id: today's set, an unknown set or a bad uuid", async () => {
 });
 
 test("GET /days: topics also in today's set are left out of the day's counts", async () => {
+  const { http } = app([[{ id: SET, date: past }], [], [{ dailySetId: SET, sectionId: SEC }], [{ id: SEC }], []]);
+  const body = (await (await http.request("/days")).json()) as { days: { total: number; missed: number; answered: number; pending: number }[] };
+  assert.deepEqual(
+    body.days.map((d) => [d.total, d.answered, d.missed, d.pending]),
+    [[0, 0, 0, 0]],
+  );
+});
+
+// ── Pending questions inside the window (ADR-0004) ──────────────────────────
+
+// Day `recent` (−3): 1 answered (Q1), 7 servable → target 5 → 4 pending. Q2 was practised (seen) so it is skipped.
+const recentPool = [1, 2, 3, 4, 5, 6, 7].map((n) => qrow(qid(n)));
+const recentWindow: Win = {
+  windowSets: [{ id: SET, date: recent }],
+  links: [{ dailySetId: SET, sectionId: SEC }],
+  pool: recentPool,
+  answers: [answer(SET, qid(1))],
+  attempts: [{ questionId: qid(2) }],
+};
+
+test("GET /days/:id inside the window: answered (with review), then pending (no key, no review), then missed; pending_until and subject labels", async () => {
   const { http } = app([
-    [{ id: SET, date: past }],
-    [{ dailySetId: SET, sectionId: SEC }],
-    [{ id: SEC }],
-    [{ sectionId: SEC, count: 7 }],
-    [{ dailySetId: SET, sectionId: SEC, n: 2 }],
+    [{ id: SET, setDate: recent }],
+    ...windowReads(recentWindow),
+    [answeredRow(qid(1), { isCorrect: false, selectedOption: 0, late: true })],
+    [labelRow],
+  ]);
+  const res = await http.request(`/days/${SET}`);
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    pending_until: string;
+    sections: unknown[];
+    questions: (Record<string, unknown> & { id: string; status: string })[];
+  };
+  assert.equal(body.pending_until, addDaysIso(recent, 7));
+  assert.deepEqual(body.sections, [labelRow]);
+  assert.deepEqual(
+    body.questions.map((q) => [q.id, q.status]),
+    [
+      [qid(1), "wrong"],
+      [qid(3), "pending"],
+      [qid(4), "pending"],
+      [qid(5), "pending"],
+      [qid(6), "pending"],
+    ],
+  );
+  assert.deepEqual(body.questions[0]!.review, { selected_option: 0, self_eval: null, correct_option: 2, explanation: "because", late: true });
+  for (const q of body.questions.slice(1)) {
+    assert.equal("review" in q, false);
+    assert.equal("correct_option" in q, false);
+    assert.equal("explanation" in q, false);
+  }
+});
+
+test("GET /days/:id: a flashcard's review carries the stored legacy self_eval", async () => {
+  const card = qrow(qid(1), { qtype: "flashcard", options: null, correctOption: null, answer: "A" });
+  const { http } = app([
+    [{ id: SET, setDate: recent }],
+    ...windowReads(recentWindow),
+    [{ question: card, isCorrect: false, selectedOption: null, selfEval: "need_practice", servable: true, late: false }],
+    [labelRow],
+  ]);
+  const body = (await (await http.request(`/days/${SET}`)).json()) as { questions: { review?: unknown }[] };
+  assert.deepEqual(body.questions[0]!.review, { selected_option: null, self_eval: "need_practice", correct_option: null, explanation: "because", late: false });
+});
+
+test("GET /days counts match the day view: answered + pending + missed = total", async () => {
+  const { http } = app([[{ id: SET, date: recent }], ...windowReads(recentWindow), [{ dailySetId: SET, n: 1 }]]);
+  const body = (await (await http.request("/days")).json()) as { days: Record<string, unknown>[] };
+  assert.deepEqual(body.days, [{ daily_set_id: SET, date: recent, answered: 1, total: 5, missed: 0, pending: 4, practiced: 1 }]);
+});
+
+test("GET /days: the older of two days sharing a small topic takes the pending questions; the newer one's are missed", async () => {
+  const pool5 = [1, 2, 3, 4, 5].map((n) => qrow(qid(n)));
+  const w: Win = {
+    windowSets: [
+      { id: SET, date: recent },
+      { id: SET2, date: recentOlder },
+    ],
+    links: [
+      { dailySetId: SET, sectionId: SEC },
+      { dailySetId: SET2, sectionId: SEC },
+    ],
+    pool: pool5,
+  };
+  const { http } = app([
+    [
+      { id: SET, date: recent },
+      { id: SET2, date: recentOlder },
+    ],
+    ...windowReads(w),
     [],
   ]);
-  const body = (await (await http.request("/days")).json()) as { days: { total: number; missed: number; answered: number }[] };
-  assert.deepEqual(body.days.map((d) => [d.total, d.answered, d.missed]), [[0, 0, 0]]);
+  const body = (await (await http.request("/days")).json()) as { days: { daily_set_id: string; pending: number; missed: number }[] };
+  assert.deepEqual(
+    body.days.map((d) => [d.daily_set_id, d.pending, d.missed]),
+    [
+      [SET, 0, 5],
+      [SET2, 5, 0],
+    ],
+  );
 });
+
+test("GET /days: a student back after 30+ days has nothing pending (every day is outside the window)", async () => {
+  const d30 = addDaysIso(today, -30);
+  const d31 = addDaysIso(today, -31);
+  const { http } = app([
+    [
+      { id: SET, date: d30 },
+      { id: SET2, date: d31 },
+    ],
+    ...windowReads({
+      links: [
+        { dailySetId: SET, sectionId: SEC },
+        { dailySetId: SET2, sectionId: SEC },
+      ],
+      pool: recentPool,
+    }),
+    [],
+  ]);
+  const body = (await (await http.request("/days")).json()) as { days: { pending: number; missed: number }[] };
+  assert.deepEqual(
+    body.days.map((d) => [d.pending, d.missed]),
+    [
+      [0, 5],
+      [0, 5],
+    ],
+  );
+});
+
+test("POST /attempts refuses a question pending on that day: 409 answer_pending_first with the date, nothing written", async () => {
+  const { spy, http } = app([[{ id: SET, setDate: recent }], ...windowReads(recentWindow), [answeredRow(qid(1))]]);
+  const res = await http.request("/attempts", post({ question_id: qid(3), daily_set_id: SET, selected_option: 2 }));
+  assert.equal(res.status, 409);
+  const err = ((await res.json()) as { error: { code: string; message: string } }).error;
+  assert.equal(err.code, "answer_pending_first");
+  assert.match(err.message, new RegExp(recent));
+  assert.equal(spy.values.length, 0);
+});
+
+test("POST /attempts on an old day refuses a question pending on a window day (with that day's date)", async () => {
+  // Day −9 lists Q-pool questions as missed; the same topic was set on −3, where they are pending.
+  const { spy, http } = app([
+    [{ id: SET2, setDate: past }],
+    ...windowReads({
+      windowSets: [{ id: SET, date: recent }],
+      links: [
+        { dailySetId: SET, sectionId: SEC },
+        { dailySetId: SET2, sectionId: SEC },
+      ],
+      pool: recentPool,
+    }),
+    [],
+  ]);
+  const res = await http.request("/attempts", post({ question_id: qid(1), daily_set_id: SET2, selected_option: 2 }));
+  assert.equal(res.status, 409);
+  const err = ((await res.json()) as { error: { code: string; message: string } }).error;
+  assert.equal(err.code, "answer_pending_first");
+  assert.match(err.message, new RegExp(recent));
+  assert.equal(spy.values.length, 0);
+  // A question of that topic NOT pending anywhere (6th and 7th go to nobody: −3 takes 5) is practised normally.
+  const ok = await app([
+    [{ id: SET2, setDate: past }],
+    ...windowReads({
+      windowSets: [{ id: SET, date: recent }],
+      links: [
+        { dailySetId: SET, sectionId: SEC },
+        { dailySetId: SET2, sectionId: SEC },
+      ],
+      pool: recentPool,
+      answers: [answer(SET2, qid(6))],
+    }),
+    [answeredRow(qid(6))],
+  ]).http.request("/attempts", post({ question_id: qid(6), daily_set_id: SET2, selected_option: 2 }));
+  assert.equal(ok.status, 200);
+});
+
+// ── Practice attempts ───────────────────────────────────────────────────────
 
 test("POST /attempts grades an MCQ and writes exactly one practice row, nothing else", async () => {
   const { spy, http } = app(dayResults());
@@ -244,9 +448,7 @@ test("POST /attempts: every attempt counts toward the cap (two allowed, the thir
 
 test("POST /attempts stores a flashcard's exact grade (no legacy mapping in practice)", async () => {
   const card = qrow(Q2, { qtype: "flashcard", options: null, correctOption: null, answer: "the answer" });
-  const results = dayResults();
-  results[4] = [qrow(Q1), card];
-  const { spy, http } = app(results);
+  const { spy, http } = app(dayResults(past, { pool: [qrow(Q1), card] }));
   const res = await http.request("/attempts", post({ question_id: Q2, daily_set_id: SET, self_eval: "hard" }));
   assert.equal(res.status, 200);
   assert.deepEqual(spy.values[0]!.args, { studentId: STUDENT_ID, questionId: Q2, dailySetId: SET, selectedOption: null, selfEval: "hard", isCorrect: false });

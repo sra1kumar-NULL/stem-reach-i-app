@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { addDaysIso, PENDING_DAYS } from "@stemreach/core";
 import type { questions } from "@stemreach/core/db/schema";
-import { classifyWindow, dayMissed, inPendingWindow, pendingUntil, pickMissed, practiceEligibility, practiceSections, summarizeDays } from "../practice.js";
+import { classifyWindow, dayMissed, inPendingWindow, pendingUntil, pickMissed, practiceEligibility, practiceSections } from "../practice.js";
 
 type Row = typeof questions.$inferSelect;
 const row = (id: string, sectionId: string) => ({ id, sectionId }) as unknown as Row;
@@ -29,36 +29,6 @@ test("practiceEligibility: today's set before joining is not_found, not 'today'"
 test("practiceEligibility: a future day or one before joining is not_found", () => {
   assert.equal(elig({ setDate: "2026-12-06" }), "not_found");
   assert.equal(elig({ joinedOn: "2026-12-02" }), "not_found");
-});
-
-test("summarizeDays: per-section clamp (one section over target, one under)", () => {
-  const [d] = summarizeDays(
-    [{ id: "S1", date: "2026-12-01" }],
-    new Map([["S1", ["A", "B"]]]),
-    new Map([["A", 5], ["B", 5]]),
-    new Map([["S1:A", 7]]),
-    new Map([["S1", 2]]),
-  );
-  assert.deepEqual(
-    { total: d!.total, answered: d!.answered, missed: d!.missed, practiced: d!.practiced },
-    { total: 10, answered: 5, missed: 5, practiced: 2 },
-  );
-  assert.equal(d!.daily_set_id, "S1");
-  assert.equal(d!.date, "2026-12-01");
-});
-
-test("summarizeDays: keeps order; sections with no servable questions count 0; missing maps mean 0", () => {
-  const days = summarizeDays(
-    [{ id: "S2", date: "2026-12-02" }, { id: "S1", date: "2026-12-01" }],
-    new Map([["S2", ["A", "Z"]], ["S1", []]]),
-    new Map([["A", 3]]),
-    new Map(),
-    new Map(),
-  );
-  assert.deepEqual(days.map((d) => [d.daily_set_id, d.total, d.answered, d.missed, d.practiced]), [
-    ["S2", 3, 0, 3, 0],
-    ["S1", 0, 0, 0, 0],
-  ]);
 });
 
 test("pickMissed fills remaining targets in pool order", () => {
@@ -235,5 +205,33 @@ test("dayMissed: in the window, the shortfall from questions not pending on that
   assert.deepEqual(
     ids(dayMissed(outside!, a, answeredIds)),
     ids(pickMissed(outside!.targets, new Map([["A", 1]]), a.filter((q) => !answeredIds.has(q.id)))),
+  );
+});
+
+test("classifyWindow outside the window: per-topic clamp (one topic over target, one under), as ADR-0003's day list", () => {
+  const [d] = classify({
+    days: [{ id: "S1", date: ago(10), sections: ["A", "B"] }],
+    pool: [...pool("A", 8), ...pool("B", 6)],
+    answeredBySet: new Map([["S1", ["x1", "x2", "x3", "x4", "x5", "x6", "x7"].map((id) => row(id, "A"))]]),
+  });
+  assert.deepEqual(counts(d!), [5, 0, 5, 10]);
+  assert.equal(d!.date, ago(10));
+});
+
+test("classifyWindow: topics with no servable questions count 0; a day with no topics is all zeros; an answer repeated in one set counts once", () => {
+  const days = classify({
+    days: [
+      { id: "S2", date: ago(9), sections: ["A", "Z"] },
+      { id: "S1", date: ago(10), sections: [] },
+    ],
+    pool: pool("A", 3),
+    answeredBySet: new Map([["S2", [row("A00", "A"), row("A00", "A")]]]),
+  });
+  assert.deepEqual(
+    days.map((d) => [d.id, ...counts(d)]),
+    [
+      ["S1", 0, 0, 0, 0],
+      ["S2", 1, 0, 2, 3],
+    ],
   );
 });

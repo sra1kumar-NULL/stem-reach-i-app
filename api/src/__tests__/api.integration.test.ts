@@ -2202,9 +2202,9 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       missedQs = old.slice(1).map((q) => q.id);
 
       preJoinSet = await mkSet(d(-20), [oldSec]); // before the student joined
-      eligibleSet = await mkSet(d(-5), [oldSec]);
+      eligibleSet = await mkSet(d(-9), [oldSec]);
       await mkSub(STUDENT_1, answeredQ, eligibleSet);
-      tenB = await mkSet(d(-3), [oldSec]);
+      tenB = await mkSet(d(-8), [oldSec]);
       await env.db.insert(dailySetCohorts).values({ dailySetId: tenB, classSection: "10B" });
       yesterdaySet = await mkSet(d(-1), [bothSec]);
       // An MCQ answered yesterday can be served again on today's feed (same topic).
@@ -2219,7 +2219,7 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       const days = res.body.days as Day[];
       assert.deepEqual(
         days.map((x) => x.date),
-        [d(-1), d(-5)],
+        [d(-1), d(-9)],
         "no today, no 10B-only day, no day before joining",
       );
       const eligible = days.find((x) => x.daily_set_id === eligibleSet)!;
@@ -2324,7 +2324,7 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       await env.db.update(profiles).set({ createdAt: new Date(`${addDaysIso(today(), -10)}T06:00:00Z`) }).where(eq(profiles.id, STUDENT_1));
       const sec = await mkSection(await mkChapter(43), "43.1");
       const stemri = [await mkQ(sec), await mkQ(sec)];
-      const day = await mkSet(addDaysIso(today(), -4), [sec]);
+      const day = await mkSet(addDaysIso(today(), -8), [sec]);
       for (const q of stemri) await mkSub(STUDENT_1, q.id, day);
       await mkQ(sec, { createdBy: TEACHER_A }); // written later by a teacher
 

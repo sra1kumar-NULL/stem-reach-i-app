@@ -1,20 +1,22 @@
 /**
- * DB-backed loaders for past days (practice, ADR-0003). The pure rules live in
- * lib/practice.ts; these functions read rows and hand them over, so every
- * route that asks "what does this past day hold for this student" shares them.
+ * DB-backed loaders for past days: practice (ADR-0003) and pending questions
+ * (ADR-0004). The pure rules live in lib/practice.ts; these functions read
+ * rows and hand them over, so the day list, the day view, practice attempts
+ * and late answers in POST /api/submissions all share one loader
+ * (`loadWindow`) and one classifier (`classifyWindow`).
  */
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { dailySetSections, dailySets, questions, submissions, type Profile } from "@stemreach/core/db/schema";
-import { todayInTz, type PracticeStatus } from "@stemreach/core";
+import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { dailySetSections, dailySets, practiceAttempts, questions, submissions, type Profile } from "@stemreach/core/db/schema";
+import { addDaysIso, PENDING_DAYS, todayInTz, type PracticeAnswerReview, type PracticeStatus } from "@stemreach/core";
 import { cohortVisibleSql } from "./cohort.js";
+import { isLateSql } from "./dates.js";
 import { notFound, type AppContext } from "./http.js";
-import { pickMissed, practiceEligibility, practiceSections } from "./practice.js";
-import { sectionTarget } from "./progress.js";
+import { classifyWindow, dayMissed, practiceEligibility, practiceSections, type WindowDay, type WindowInput } from "./practice.js";
 import { servableWhere } from "./reviews.js";
 
 type QuestionRow = typeof questions.$inferSelect;
 export type DaySet = { id: string; setDate: string };
-export type DayItem = { row: QuestionRow; status: PracticeStatus };
+export type DayItem = { row: QuestionRow; status: PracticeStatus; review?: PracticeAnswerReview };
 
 /** First calendar day (school timezone) the student's account existed; null when unknown (no lower bound). */
 export function joinedOn(profile: Profile, tz: string): string | null {
@@ -46,60 +48,169 @@ export async function loadDay(ctx: AppContext, profile: Profile, setId: string, 
   return { set, eligibility: practiceEligibility({ setDate: set.setDate, today, joinedOn: joinedOn(profile, ctx.timezone) }) };
 }
 
+export interface LoadedWindow {
+  input: WindowInput<QuestionRow>;
+  /** classifyWindow(input): the window days plus `extra`, oldest first. */
+  days: WindowDay<QuestionRow>[];
+  byId: Map<string, WindowDay<QuestionRow>>;
+}
+
 /**
- * THE list of questions a day offers for practice; the day view shows it and
- * attempts are accepted only for questions in it. Answered ones first, then
- * the missed ones rebuilt from current servability. Only servable questions
- * are listed, but every answer of that day counts toward its topic, so a
- * question archived or switched off later never turns a done day into missed.
- * Reads: set sections, today's sections, answered, servable questions of the
- * practised topics (targets and the missed pool both come from that read).
+ * Reads everything classifyWindow needs for this student: every past day in
+ * the window their class can see (on or after they joined), plus `extra` days
+ * the caller already loaded (a page of the day list, or the day being viewed),
+ * which are classified too (outside the window: nothing pending).
+ * Reads, in order: window sets, set sections, today's sections; then, only
+ * when some topic counts: the servable pool (student's language, by id), the
+ * student's answers in those topics (any set: counts per set and "seen"),
+ * their practice attempts in those topics ("seen").
  */
-export async function dayQuestions(ctx: AppContext, profile: Profile, studentId: string, set: DaySet, today: string): Promise<DayItem[]> {
-  const pref = profile.questionLanguage;
-  const setSections = await ctx.db.select({ id: dailySetSections.sectionId }).from(dailySetSections).where(eq(dailySetSections.dailySetId, set.id));
+export async function loadWindow(
+  ctx: AppContext,
+  profile: Profile,
+  studentId: string,
+  today: string,
+  extra: readonly { id: string; date: string }[] = [],
+): Promise<LoadedWindow> {
+  const joined = joinedOn(profile, ctx.timezone);
+  const from = addDaysIso(today, -PENDING_DAYS);
+  const windowSets = await ctx.db
+    .select({ id: dailySets.id, date: dailySets.setDate })
+    .from(dailySets)
+    .where(
+      and(
+        gte(dailySets.setDate, joined && joined > from ? joined : from),
+        lt(dailySets.setDate, today),
+        cohortVisibleSql(ctx.db, profile.classSection),
+      ),
+    );
+  const sets = new Map<string, { id: string; date: string }>();
+  for (const s of [...windowSets, ...extra]) sets.set(s.id, { id: s.id, date: s.date });
+
+  const empty = (onFeedToday: ReadonlySet<string>): LoadedWindow => {
+    const input: WindowInput<QuestionRow> = { today, days: [], onFeedToday, pool: [], seen: new Set(), answeredBySet: new Map() };
+    return { input, days: [], byId: new Map() };
+  };
+  if (sets.size === 0) return empty(new Set());
+
+  const setIds = [...sets.keys()];
+  const links = await ctx.db
+    .select({ dailySetId: dailySetSections.dailySetId, sectionId: dailySetSections.sectionId })
+    .from(dailySetSections)
+    .where(inArray(dailySetSections.dailySetId, setIds));
   const onFeedToday = await todaysSections(ctx, profile, today);
-  const sectionIds = practiceSections(
-    setSections.map((s) => s.id),
-    onFeedToday,
-  );
+
+  const sectionsBySet = new Map<string, string[]>();
+  for (const l of links) {
+    const list = sectionsBySet.get(l.dailySetId) ?? [];
+    list.push(l.sectionId);
+    sectionsBySet.set(l.dailySetId, list);
+  }
+  const days = [...sets.values()].map((s) => ({ id: s.id, date: s.date, sections: sectionsBySet.get(s.id) ?? [] }));
+  const counted = [...new Set(days.flatMap((d) => practiceSections(d.sections, onFeedToday)))];
+
+  let pool: QuestionRow[] = [];
+  const seen = new Set<string>();
+  const answeredBySet = new Map<string, { id: string; sectionId: string }[]>();
+  if (counted.length > 0) {
+    pool = await ctx.db
+      .select()
+      .from(questions)
+      .where(and(inArray(questions.sectionId, counted), servableWhere(profile.questionLanguage)))
+      .orderBy(asc(questions.id));
+    // Every answer counts, servable or not (an archived question still counts toward its topic).
+    const answers = await ctx.db
+      .select({ dailySetId: submissions.dailySetId, questionId: submissions.questionId, sectionId: questions.sectionId })
+      .from(submissions)
+      .innerJoin(questions, eq(questions.id, submissions.questionId))
+      .where(and(eq(submissions.studentId, studentId), inArray(questions.sectionId, counted)));
+    const attempts = await ctx.db
+      .select({ questionId: practiceAttempts.questionId })
+      .from(practiceAttempts)
+      .innerJoin(questions, eq(questions.id, practiceAttempts.questionId))
+      .where(and(eq(practiceAttempts.studentId, studentId), inArray(questions.sectionId, counted)))
+      .groupBy(practiceAttempts.questionId);
+    for (const a of answers) {
+      seen.add(a.questionId);
+      if (!sets.has(a.dailySetId)) continue;
+      const list = answeredBySet.get(a.dailySetId) ?? [];
+      list.push({ id: a.questionId, sectionId: a.sectionId });
+      answeredBySet.set(a.dailySetId, list);
+    }
+    for (const a of attempts) seen.add(a.questionId);
+  }
+
+  const input: WindowInput<QuestionRow> = { today, days, onFeedToday, pool, seen, answeredBySet };
+  const classified = classifyWindow(input);
+  return { input, days: classified, byId: new Map(classified.map((d) => [d.id, d])) };
+}
+
+/** The window day a question is pending on, if any (a question is pending on at most one day). */
+export function pendingDayOf(window: LoadedWindow, questionId: string): WindowDay<QuestionRow> | undefined {
+  return window.days.find((d) => d.inWindow && d.pendingQuestions.some((q) => q.id === questionId));
+}
+
+/**
+ * THE list of questions a day offers; the day view shows it and practice
+ * attempts are accepted only for its answered and missed questions. Answered
+ * ones first (with the stored answer for review), then pending (inside the
+ * window), then missed, all from loadWindow + classifyWindow. Only servable
+ * questions are listed, but every answer of that day counts toward its topic,
+ * so a question archived or switched off later never turns a done day into
+ * missed.
+ * Reads: loadWindow (see there), then the day's answers.
+ */
+export async function dayQuestions(
+  ctx: AppContext,
+  profile: Profile,
+  studentId: string,
+  set: DaySet,
+  today: string,
+): Promise<{ items: DayItem[]; day: WindowDay<QuestionRow> | undefined; window: LoadedWindow }> {
+  const window = await loadWindow(ctx, profile, studentId, today, [{ id: set.id, date: set.setDate }]);
+  const day = window.byId.get(set.id);
 
   const answered = await ctx.db
-    .select({ question: questions, isCorrect: submissions.isCorrect, servable: sql<boolean>`(${servableWhere(pref)})` })
+    .select({
+      question: questions,
+      isCorrect: submissions.isCorrect,
+      selectedOption: submissions.selectedOption,
+      selfEval: submissions.selfEval,
+      servable: sql<boolean>`(${servableWhere(profile.questionLanguage)})`,
+      late: isLateSql(ctx.timezone, set.setDate),
+    })
     .from(submissions)
     .innerJoin(questions, eq(questions.id, submissions.questionId))
     .where(and(eq(submissions.studentId, studentId), eq(submissions.dailySetId, set.id)))
     .orderBy(asc(submissions.answeredAt), asc(questions.id));
 
-  const answeredIds = new Set<string>();
-  const answeredBySection = new Map<string, number>();
-  for (const a of answered) {
-    answeredIds.add(a.question.id);
-    answeredBySection.set(a.question.sectionId, (answeredBySection.get(a.question.sectionId) ?? 0) + 1);
-  }
-
-  let missed: QuestionRow[] = [];
-  if (sectionIds.length > 0) {
-    const servable = await ctx.db
-      .select()
-      .from(questions)
-      .where(and(inArray(questions.sectionId, sectionIds), servableWhere(pref)))
-      .orderBy(asc(questions.id));
-    const servableCount = new Map<string, number>();
-    for (const q of servable) servableCount.set(q.sectionId, (servableCount.get(q.sectionId) ?? 0) + 1);
-    const targets = new Map([...servableCount].map(([id, n]) => [id, sectionTarget(n)]));
-    missed = pickMissed(
-      targets,
-      answeredBySection,
-      servable.filter((q) => !answeredIds.has(q.id)),
-    );
-  }
+  const answeredIds = new Set(answered.map((a) => a.question.id));
+  const pending = day?.pendingQuestions ?? [];
+  const missed = day ? dayMissed(day, window.input.pool, answeredIds) : [];
+  const onFeedToday = window.input.onFeedToday;
 
   // Answered rows can include due reviews from other topics; the same today rule applies to them.
-  return [
-    ...answered
-      .filter((a) => a.servable !== false && !onFeedToday.has(a.question.sectionId))
-      .map((a): DayItem => ({ row: a.question, status: a.isCorrect === true ? "correct" : "wrong" })),
-    ...missed.map((row): DayItem => ({ row, status: "missed" })),
-  ];
+  return {
+    day,
+    window,
+    items: [
+      ...answered
+        .filter((a) => a.servable !== false && !onFeedToday.has(a.question.sectionId))
+        .map(
+          (a): DayItem => ({
+            row: a.question,
+            status: a.isCorrect === true ? "correct" : "wrong",
+            review: {
+              selected_option: a.selectedOption ?? null,
+              self_eval: a.selfEval ?? null,
+              correct_option: a.question.correctOption ?? null,
+              explanation: a.question.explanation ?? null,
+              late: a.late === true,
+            },
+          }),
+        ),
+      ...pending.map((row): DayItem => ({ row, status: "pending" })),
+      ...missed.map((row): DayItem => ({ row, status: "missed" })),
+    ],
+  };
 }
