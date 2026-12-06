@@ -67,9 +67,9 @@ case "${1:-}" in
     echo "stack ready: web http://localhost:8301 | api http://localhost:3100 | logs in $RUN_DIR"
     ;;
   reset)
-    psql_ -c "truncate submissions, streaks, review_states, password_resets" \
+    psql_ -c "truncate submissions, practice_attempts, streaks, review_states, password_resets" \
       -c "delete from question_revisions" -c "delete from questions where created_by is not null" \
-      -c "delete from chapters where ncert_no > 12" \
+      -c "delete from chapters where ncert_no > 12 and ncert_no <> 99" \
       -c "update profiles set question_language='en' where role='student'" \
       -c "update profiles set full_name='Ananya' where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'" \
       -c "update profiles set full_name='Mrs. Kavya' where id='b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9'" \

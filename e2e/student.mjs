@@ -87,7 +87,7 @@ check('Missed days heading', await vis(p.getByText('Missed days', { exact: true 
 const missedRow = p.getByRole('button', { name: /Missed 2 of 2/ }).first();
 check('one missed-day row', await vis(missedRow));
 await missedRow.click(); await p.waitForTimeout(2500);
-check('practice header + no-score note', await vis(p.getByText(/Practice doesn.t change your streak or scores/)));
+check('practice header + no-score note', await vis(p.getByText(/Practice doesn.t change your streak or scores$/)));
 check('day opens with a missed card', await vis(p.getByText(/Missed · Card 1 of 2/)));
 const subsBefore = await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'");
 const pn = p.reqs.length;
@@ -99,6 +99,7 @@ check('practice attempt stored apart from submissions',
   (await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === subsBefore);
 
 step('Change password, then sign in with it');
+await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
 await p.getByRole('button', { name: 'Change password' }).first().click(); await p.waitForTimeout(600);
 const pwFields = p.locator('input[type=password]:visible');
 check('two password fields appear', (await pwFields.count()) === 2);
