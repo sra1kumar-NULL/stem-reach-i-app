@@ -10,20 +10,20 @@ import {
   View,
 } from 'react-native';
 
-import { type AnswerResult, QuestionCard } from '@/components/question-card';
+import { type AnswerBody, type AnswerResult, QuestionCard } from '@/components/question-card';
 import { FeedNav, type NextKind } from '@/components/student/feed-nav';
 import {
   createQueue,
   type FeedQueue,
   isAnswered,
+  isComplete,
   markAnswered,
   nextIndex,
   nextTarget,
-  remainingCount,
   stepIndex,
   stripItems,
 } from '@/lib/feed-queue';
-import type { QuestionDto, SelfEval } from '@stemreach/core';
+import type { QuestionDto } from '@stemreach/core';
 
 /** Visible strip of the next card under the current one (px at font scale 1). */
 const PEEK_BASE = 28;
@@ -38,11 +38,11 @@ interface Remembered {
   selected?: number;
 }
 
-interface Props {
-  questions: QuestionDto[];
+interface Props<Q extends QuestionDto> {
+  questions: Q[];
   /** Meta line on each card, e.g. "Electricity · Card 2 of 12". */
-  labelFor: (question: QuestionDto, index: number, count: number) => string;
-  onSubmit: (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => Promise<AnswerResult>;
+  labelFor: (question: Q, index: number, count: number) => string;
+  onSubmit: (questionId: string, body: AnswerBody) => Promise<AnswerResult>;
   /** Called once per card, the first time it is answered this session. */
   onAnswered?: (questionId: string, isCorrect: boolean) => void;
   /** Every card answered and the student moved on (card Next/Finish, or the bar's Finish). */
@@ -62,36 +62,36 @@ interface Props {
  * Previous/Next card, a numbered strip, or ArrowUp/ArrowDown on web. Nothing
  * is locked. Results are remembered per card here (cards outside the render
  * window unmount), so a card the student comes back to stays answered and is
- * never counted twice.
+ * never counted twice. A new session (reload) = the parent remounts it with a new `key`.
  */
-export function QuestionPager({ questions, labelFor, onSubmit, onAnswered, onFinish, onSwipe, onIndexChange, paused, overlay }: Props) {
+export function QuestionPager<Q extends QuestionDto>({
+  questions,
+  labelFor,
+  onSubmit,
+  onAnswered,
+  onFinish,
+  onSwipe,
+  onIndexChange,
+  paused,
+  overlay,
+}: Props<Q>) {
   const { fontScale, height: windowHeight } = useWindowDimensions();
   const [listHeight, setListHeight] = useState(0);
   const peek = Math.round(PEEK_BASE * Math.min(Math.max(fontScale, 1), 1.3));
   const itemHeight = Math.max((listHeight > 0 ? listHeight : windowHeight * 0.6) - peek, 240);
 
-  const questionsById = useMemo(() => new Map(questions.map((q) => [q.id, q])), [questions]);
   const [queue, setQueue] = useState<FeedQueue>(() => createQueue(questions.map((q) => q.id)));
   const [results, setResults] = useState<Record<string, Remembered>>({});
   const [current, setCurrent] = useState(0);
 
-  const listRef = useRef<FlatList<string>>(null);
+  const listRef = useRef<FlatList<Q>>(null);
   const queueRef = useRef(queue);
   queueRef.current = queue;
+  // Same map as `results`, readable synchronously when the session finishes.
+  const resultsRef = useRef(results);
   const currentRef = useRef(0);
-  const statsRef = useRef<PagerStats>({ correct: 0, attempted: 0 });
   const programmaticRef = useRef(false);
   const finishedRef = useRef(false);
-
-  // A new question list (reload) starts a fresh session.
-  useEffect(() => {
-    setQueue(createQueue(questions.map((q) => q.id)));
-    setResults({});
-    setCurrent(0);
-    currentRef.current = 0;
-    statsRef.current = { correct: 0, attempted: 0 };
-    finishedRef.current = false;
-  }, [questions]);
 
   useEffect(() => {
     onIndexChange?.(current);
@@ -100,7 +100,8 @@ export function QuestionPager({ questions, labelFor, onSubmit, onAnswered, onFin
   const finish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    onFinish({ ...statsRef.current });
+    const answered = Object.values(resultsRef.current);
+    onFinish({ correct: answered.filter((r) => r.result.is_correct).length, attempted: answered.length });
   }, [onFinish]);
 
   /** Button, strip, keyboard and auto-advance moves: not counted as a swipe. */
@@ -120,11 +121,8 @@ export function QuestionPager({ questions, labelFor, onSubmit, onAnswered, onFin
       if (isAnswered(queueRef.current, id)) return;
       queueRef.current = markAnswered(queueRef.current, id);
       setQueue(queueRef.current);
-      setResults((r) => ({ ...r, [id]: { result, selected } }));
-      statsRef.current = {
-        correct: statsRef.current.correct + (isCorrect ? 1 : 0),
-        attempted: statsRef.current.attempted + 1,
-      };
+      resultsRef.current = { ...resultsRef.current, [id]: { result, selected } };
+      setResults(resultsRef.current);
       onAnswered?.(id, isCorrect);
     },
     [onAnswered],
@@ -194,12 +192,11 @@ export function QuestionPager({ questions, labelFor, onSubmit, onAnswered, onFin
       <View style={styles.listWrap} onLayout={(e) => setListHeight(Math.round(e.nativeEvent.layout.height))}>
         <FlatList
           ref={listRef}
-          data={queue.order as string[]}
-          extraData={{ current, results, itemHeight, count }}
-          keyExtractor={(id) => id}
-          renderItem={({ item: id, index }) => {
-            const question = questionsById.get(id);
-            if (!question) return null;
+          data={questions}
+          extraData={{ current, results, itemHeight, queue }}
+          keyExtractor={(q) => q.id}
+          renderItem={({ item: question, index }) => {
+            const id = question.id;
             // Only the current card takes taps or is announced; the peeking next
             // card must never steal touches (hidden buttons swallowed taps on Android).
             const active = index === current;
@@ -213,7 +210,7 @@ export function QuestionPager({ questions, labelFor, onSubmit, onAnswered, onFin
                 <QuestionCard
                   question={question}
                   label={labelFor(question, index, count)}
-                  isLast={remainingCount(queue) === 0}
+                  isLast={isComplete(queue)}
                   initialResult={remembered?.result}
                   initialSelected={remembered?.selected}
                   onSubmit={onSubmit}

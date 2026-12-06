@@ -10,16 +10,19 @@ import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { toFriendlyError } from '@/lib/friendly-error';
-import type { QuestionDto, SelfEval, SubmissionResponse } from '@stemreach/core';
+import type { PracticeAttemptResponse, QuestionDto, SelfEval, SubmissionRequest } from '@stemreach/core';
 
 /** What a card needs back from a submit: the daily feed and practice both return at least this. */
-export type AnswerResult = Pick<SubmissionResponse, 'is_correct' | 'correct_option' | 'explanation'>;
+/** The graded part of an answer (daily submission or practice attempt). */
+export type AnswerResult = PracticeAttemptResponse;
+/** What the student answered: an MCQ option or a flashcard self-evaluation. */
+export type AnswerBody = Pick<SubmissionRequest, 'selected_option' | 'self_eval'>;
 
 interface Props {
   question: QuestionDto;
   /** Meta line next to the type badge, e.g. "Electricity · Card 2 of 12". */
   label: string;
-  onSubmit: (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => Promise<AnswerResult>;
+  onSubmit: (questionId: string, body: AnswerBody) => Promise<AnswerResult>;
   onAnswered: (isCorrect: boolean, result: AnswerResult, selected?: number) => void;
   onAdvance: () => void;
   /** True when nothing else is left to answer; the Next button reads "Finish". */
@@ -32,7 +35,6 @@ interface Props {
 
 /** One full-screen question card (MCQ or flashcard) for the vertical feed. */
 export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance, isLast = false, initialResult, initialSelected }: Props) {
-  const finishing = isLast;
   const [selected, setSelected] = useState<number | null>(initialSelected ?? null);
   const [result, setResult] = useState<AnswerResult | null>(initialResult ?? null);
   /** True until the first effect run when the card mounted already answered: no re-announce, no auto-advance. */
@@ -379,9 +381,9 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
               className="min-h-11 rounded-2xl"
               onPress={onAdvance}
               accessibilityRole="button"
-              accessibilityLabel={finishing ? 'Finish' : 'Next question'}
+              accessibilityLabel={isLast ? 'Finish' : 'Next question'}
             >
-              <ButtonText style={Type.bodyBold}>{finishing ? 'Finish' : 'Next →'}</ButtonText>
+              <ButtonText style={Type.bodyBold}>{isLast ? 'Finish' : 'Next →'}</ButtonText>
             </Button>
           )}
         </Box>

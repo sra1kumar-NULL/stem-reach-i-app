@@ -16,8 +16,8 @@ import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate, formatShortDate } from '@/lib/calendar';
 import { toFriendlyError } from '@/lib/friendly-error';
-import { dayLabel, splitDays } from '@/lib/practice';
-import type { PracticeDayDto } from '@stemreach/core';
+import { dayLabel } from '@/lib/practice';
+import { addDaysIso, type PracticeDayDto } from '@stemreach/core';
 
 export default function PastQuestionsScreen() {
   const theme = useTheme();
@@ -26,31 +26,38 @@ export default function PastQuestionsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
-  // Pages already shown, so a refresh on focus (after practising) reloads them all with fresh counts.
-  const pagesRef = useRef(1);
+  /** Date of the day the student opened; on return only that row is refreshed (practice changes only its count). */
+  const openedRef = useRef<string | null>(null);
+  const loadedRef = useRef(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      let all: PracticeDayDto[] = [];
-      let before: string | null = null;
-      for (let page = 0; page < pagesRef.current; page++) {
-        const res = await getPracticeDays(before);
-        all = [...all, ...res.days];
-        before = res.next_before;
-        if (!before) break;
-      }
-      setDays(all);
-      setNextBefore(before);
+      const res = await getPracticeDays();
+      setDays(res.days);
+      setNextBefore(res.next_before);
+      loadedRef.current = true;
     } catch (e) {
       setError(toFriendlyError(e, 'Could not load your past questions.'));
     }
   }, []);
 
+  const refreshOpened = useCallback(async (date: string) => {
+    try {
+      const [fresh] = (await getPracticeDays(addDaysIso(date, 1), 1)).days;
+      if (fresh?.date === date) setDays((d) => d?.map((x) => (x.daily_set_id === fresh.daily_set_id ? fresh : x)) ?? d);
+    } catch {
+      // Keep the shown counts; the next full load corrects them.
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      const opened = openedRef.current;
+      openedRef.current = null;
+      if (!loadedRef.current) void load();
+      else if (opened) void refreshOpened(opened);
+    }, [load, refreshOpened]),
   );
 
   const loadMore = async () => {
@@ -61,7 +68,6 @@ export default function PastQuestionsScreen() {
       const res = await getPracticeDays(nextBefore);
       setDays((d) => [...(d ?? []), ...res.days]);
       setNextBefore(res.next_before);
-      pagesRef.current += 1;
     } catch (e) {
       setMoreError(toFriendlyError(e, 'Could not load older days.'));
     } finally {
@@ -78,12 +84,15 @@ export default function PastQuestionsScreen() {
   }
   if (!days) return <LoadingScreen label="Loading past questions" />;
 
-  const { missed } = splitDays(days);
-  const open = (d: PracticeDayDto) => router.push({ pathname: '/(student)/practice', params: { set: d.daily_set_id, date: d.date } } as unknown as Href);
+  const missed = days.filter((d) => d.missed > 0);
+  const open = (d: PracticeDayDto) => {
+    openedRef.current = d.date;
+    router.push({ pathname: '/(student)/practice', params: { set: d.daily_set_id, date: d.date } } as unknown as Href);
+  };
 
-  const row = (d: PracticeDayDto, keyPrefix: string) => (
+  const row = (d: PracticeDayDto) => (
     <Pressable
-      key={`${keyPrefix}-${d.daily_set_id}`}
+      key={d.daily_set_id}
       onPress={() => open(d)}
       style={({ pressed }) => [styles.row, { borderColor: Accents.border }, pressed && { opacity: 0.6 }]}
       accessibilityRole="button"
@@ -131,13 +140,13 @@ export default function PastQuestionsScreen() {
                   <Heading accessibilityRole="header" className="text-lg mt-2" style={Type.heading}>
                     Missed days
                   </Heading>
-                  <Box className="bg-card rounded-2xl px-4">{missed.map((d) => row(d, 'missed'))}</Box>
+                  <Box className="bg-card rounded-2xl px-4">{missed.map(row)}</Box>
                 </>
               ) : null}
               <Heading accessibilityRole="header" className="text-lg mt-2" style={Type.heading}>
                 All past days
               </Heading>
-              <Box className="bg-card rounded-2xl px-4">{days.map((d) => row(d, 'all'))}</Box>
+              <Box className="bg-card rounded-2xl px-4">{days.map(row)}</Box>
               {nextBefore ? (
                 <Button
                   variant="outline"

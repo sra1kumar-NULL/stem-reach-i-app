@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getFeedToday, getMe, submitAnswer } from '@/api/client';
 import { CoachOverlay } from '@/components/coach-overlay';
 import { ErrorState } from '@/components/error-state';
+import type { AnswerBody } from '@/components/question-card';
 import { type PagerStats, QuestionPager } from '@/components/student/question-pager';
 import { SwipeHint } from '@/components/swipe-hint';
 import { Box } from '@/components/ui/box';
@@ -21,7 +22,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
-import type { FeedResponse, QuestionDto, SelfEval } from '@stemreach/core';
+import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
 
 const HEADER_HEIGHT = 64;
@@ -51,6 +52,8 @@ export default function FeedScreen() {
   const [cueOn, setCueOn] = useState(false);
   const barWidth = useRef(new Animated.Value(0)).current;
   const coachCheckedFor = useRef<string | null>(null);
+  /** Bumped on every load: remounts the pager so a reload starts a fresh session. */
+  const [feedVersion, setFeedVersion] = useState(0);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -58,6 +61,7 @@ export default function FeedScreen() {
     Promise.all([getFeedToday(), getMe()])
       .then(([f, me]) => {
         setFeed(f);
+        setFeedVersion((v) => v + 1);
         setAttempted(0);
         setCurrent(0);
         setStreak(me.streak.current);
@@ -124,7 +128,7 @@ export default function FeedScreen() {
   );
 
   const handleSubmit = useCallback(
-    async (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => {
+    async (questionId: string, body: AnswerBody) => {
       if (!feed?.set) throw new Error('no active set');
       return submitAnswer({ question_id: questionId, daily_set_id: feed.set.id, ...body });
     },
@@ -161,39 +165,9 @@ export default function FeedScreen() {
   // empty and error states so a student is never stuck on a screen with only Retry.
   const escapeHatches = (
     <View style={styles.emptyActions}>
-      <Pressable
-        onPress={openStudy}
-        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]}
-        accessibilityRole="button"
-        accessibilityLabel="My decks"
-      >
-        <Ionicons name="library-outline" size={14} color={theme.textSecondary} />
-        <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
-          My decks
-        </UIText>
-      </Pressable>
-      <Pressable
-        onPress={openPast}
-        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Past questions"
-      >
-        <Ionicons name="time-outline" size={14} color={theme.textSecondary} />
-        <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
-          Past questions
-        </UIText>
-      </Pressable>
-      <Pressable
-        onPress={openProfile}
-        style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]}
-        accessibilityRole="button"
-        accessibilityLabel="Profile"
-      >
-        <Ionicons name="person-circle-outline" size={16} color={theme.textSecondary} />
-        <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
-          Profile
-        </UIText>
-      </Pressable>
+      <NavPill icon="library-outline" label="My decks" onPress={openStudy} />
+      <NavPill icon="time-outline" label="Past questions" onPress={openPast} />
+      <NavPill icon="person-circle-outline" iconSize={16} label="Profile" onPress={openProfile} />
     </View>
   );
 
@@ -324,6 +298,7 @@ export default function FeedScreen() {
       </View>
 
       <QuestionPager
+        key={feedVersion}
         questions={feed.questions}
         labelFor={labelFor}
         onSubmit={handleSubmit}
@@ -337,6 +312,19 @@ export default function FeedScreen() {
 
       <CoachOverlay visible={coachOpen} onClose={closeCoach} topOffset={listTop} />
     </Box>
+  );
+}
+
+/** Outlined 44pt pill used for the feed's escape hatches. */
+function NavPill({ icon, label, onPress, iconSize = 14 }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; iconSize?: number }) {
+  const theme = useTheme();
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.pill, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={label}>
+      <Ionicons name={icon} size={iconSize} color={theme.textSecondary} />
+      <UIText className="text-muted-foreground font-semibold" style={Type.bodySemi}>
+        {label}
+      </UIText>
+    </Pressable>
   );
 }
 

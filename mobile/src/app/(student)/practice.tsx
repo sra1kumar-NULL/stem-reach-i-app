@@ -16,7 +16,8 @@ import { Type } from '@/constants/theme';
 import { formatShortDate } from '@/lib/calendar';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
-import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus, QuestionDto, SelfEval } from '@stemreach/core';
+import type { AnswerBody } from '@/components/question-card';
+import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus } from '@stemreach/core';
 
 const STATUS_LABEL: Record<PracticeStatus, string> = {
   missed: 'Missed',
@@ -52,13 +53,13 @@ export default function PracticeScreen() {
     void load();
   }, [load]);
 
-  const labelFor = useCallback((q: QuestionDto, index: number, count: number) => {
-    const status = (q as PracticeQuestionDto).status;
-    return `${STATUS_LABEL[status] ?? 'Practice'} · ${cardLabel(index, count)}`;
-  }, []);
+  const labelFor = useCallback(
+    (q: PracticeQuestionDto, index: number, count: number) => `${STATUS_LABEL[q.status]} · ${cardLabel(index, count)}`,
+    [],
+  );
 
   const handleSubmit = useCallback(
-    (questionId: string, body: { selected_option?: number; self_eval?: SelfEval }) => {
+    (questionId: string, body: AnswerBody) => {
       if (!day) return Promise.reject(new Error('day not loaded'));
       return submitPracticeAttempt({ question_id: questionId, daily_set_id: day.daily_set_id, ...body });
     },
@@ -123,7 +124,7 @@ export default function PracticeScreen() {
   return (
     <Box className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
       {header}
-      <QuestionPager questions={day.questions} labelFor={labelFor} onSubmit={handleSubmit} onFinish={setDone} />
+      <QuestionPager key={day.daily_set_id} questions={day.questions} labelFor={labelFor} onSubmit={handleSubmit} onFinish={setDone} />
     </Box>
   );
 }

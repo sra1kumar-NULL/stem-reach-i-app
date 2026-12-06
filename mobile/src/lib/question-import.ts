@@ -12,6 +12,8 @@
  * No imports — it runs under `node --test` and in the app bundle alike.
  */
 
+import { LIMITS } from './question-editor.ts';
+
 /** Mirrors `IMPORT_MAX_ROWS` in core/src/contracts.ts. */
 export const IMPORT_MAX_ROWS = 200;
 
@@ -237,7 +239,7 @@ export function normalizeRow(raw: Raw, opts: ParseOptions = {}): { row?: ImportR
     if (hasCorrect) errors.push('a flashcard must not have a correct option');
   }
   if (answer && answer.length > 1000) errors.push(`answer is ${answer.length} characters (max 1000)`);
-  if (hint && hint.length > 300) errors.push(`hint is ${hint.length} characters (max 300)`);
+  if (hint && hint.length > LIMITS.hint) errors.push(`hint is ${hint.length} characters (max ${LIMITS.hint})`);
 
   const chapterRaw = str(raw.chapter_no);
   const sectionNo = str(raw.section_no);

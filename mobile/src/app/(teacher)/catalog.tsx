@@ -121,6 +121,9 @@ export default function CatalogScreen() {
   };
 
   const chapters = syllabus?.chapters ?? [];
+  // The open topic sheet shows live counts (the syllabus reloads after the STEMRI switch saves).
+  const editingTopic = form?.kind === 'topic' ? form.topic : null;
+  const liveTopic = editingTopic ? (chapters.flatMap((c) => c.sections).find((t) => t.id === editingTopic.id) ?? editingTopic) : null;
 
   return (
     <Box className="flex-1 bg-background">
@@ -278,8 +281,7 @@ export default function CatalogScreen() {
       {form?.kind === 'topic' ? (
         <TopicForm
           chapter={form.chapter}
-          // Fresh counts after the STEMRI switch saves (the sheet stays open and the syllabus reloads).
-          topic={form.topic ? (syllabus?.chapters.flatMap((c) => c.sections).find((t) => t.id === form.topic?.id) ?? form.topic) : null}
+          topic={liveTopic}
           onClose={() => setForm(null)}
           onSaved={async (msg) => {
             setForm(null);
