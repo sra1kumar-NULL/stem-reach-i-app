@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, count, countDistinct, eq, gte, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, gte, lt, sql } from "drizzle-orm";
 import { dailySetSections, dailySets, profiles, questions, submissions } from "@stemreach/core/db/schema";
 import {
   CalendarDayQuery,
@@ -11,6 +11,7 @@ import {
   type CalendarMonthResponse,
 } from "@stemreach/core";
 import { requireRole } from "../lib/auth.js";
+import { localDayOf, localDayStart } from "../lib/dates.js";
 import { badRequest, type AppContext } from "../lib/http.js";
 import { toTeacherQuestionDto } from "../lib/question-dto.js";
 import { parseOr400 } from "../lib/validate.js";
@@ -22,16 +23,6 @@ export function monthBounds(month: string): { first: string; nextFirst: string }
   const [y, m] = month.split("-").map(Number);
   const nextFirst = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
   return { first, nextFirst };
-}
-
-/** `YYYY-MM-DD` of a timestamptz column in the school timezone (parameterised, never string-built). */
-export function localDayOf(column: SQL | typeof questions.createdAt, tz: string): SQL<string> {
-  return sql<string>`to_char(${column} at time zone ${tz}, 'YYYY-MM-DD')`;
-}
-
-/** The instant a local calendar day starts in the school timezone. */
-export function localDayStart(date: string, tz: string): SQL {
-  return sql`(${date}::timestamp at time zone ${tz})`;
 }
 
 function share(answered: number, total: number): number {
