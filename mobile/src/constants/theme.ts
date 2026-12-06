@@ -8,9 +8,11 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 import { Colors, Nord } from './palette';
+import { NATIVE_TYPE, WEB_TYPE, type TypeKey } from './typography';
 
 export { Colors, Nord } from './palette';
 export type { ColorKey, ColorScheme } from './palette';
+export type { NativeFamily, TypeKey } from './typography';
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
@@ -96,14 +98,15 @@ export const Fonts = Platform.select({
   },
 });
 
-/** Typography pairs for use with the design-system components. */
-export const Type = {
-  body: { fontFamily: Fonts.sans, fontWeight: '400' } as const,
-  bodySemi: { fontFamily: Fonts.sans, fontWeight: '600' } as const,
-  bodyBold: { fontFamily: Fonts.sans, fontWeight: '700' } as const,
-  heading: { fontFamily: Fonts.rounded, fontWeight: '600' } as const,
-  headingBold: { fontFamily: Fonts.rounded, fontWeight: '700' } as const,
-};
+type TypeStyle = { fontFamily: string; fontWeight: '400' | '500' | '600' | '700' };
+
+/**
+ * Text styles: the only place a font weight is set (ADR-0005). Native names the file for each
+ * weight (no faux bold on Android); web uses the self-hosted stack plus the weight.
+ */
+export const Type = Object.fromEntries(
+  Object.entries(Platform.OS === 'web' ? WEB_TYPE : NATIVE_TYPE).map(([key, t]) => [key, { fontFamily: t.family, fontWeight: t.weight }]),
+) as { readonly [K in TypeKey]: Readonly<TypeStyle> };
 
 export const Spacing = {
   half: 2,
