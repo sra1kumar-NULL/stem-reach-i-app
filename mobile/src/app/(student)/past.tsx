@@ -17,7 +17,9 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate, formatShortDate } from '@/lib/calendar';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { dayLabel } from '@/lib/practice';
-import { addDaysIso, type PracticeDayDto } from '@stemreach/core';
+import type { PracticeDayDto } from '@stemreach/core';
+// Runtime imports from core use dependency-free subpaths: Metro cannot resolve the barrel's .js re-exports.
+import { addDaysIso } from '@stemreach/core/dates';
 
 export default function PastQuestionsScreen() {
   const theme = useTheme();
