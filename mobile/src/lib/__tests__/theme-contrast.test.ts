@@ -3,15 +3,43 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-// theme.ts imports react-native and CSS, so read the literal values out of the source.
-const theme = readFileSync(new URL('../../constants/theme.ts', import.meta.url), 'utf8');
+import { Colors, CSS_ONLY, CSS_VAR_TO_COLOR, JS_ONLY, type ColorKey } from '../../constants/palette.ts';
+
+// palette.ts is import-free, so the tokens that ship are tested directly. global.css is the
+// second channel (uniwind classes); the parity tests below hold the two equal.
 const css = readFileSync(new URL('../../global.css', import.meta.url), 'utf8');
 
-const hex = (re: RegExp): string => {
-  const m = re.exec(theme);
-  assert.ok(m, `not found: ${re}`);
-  return m[1]!;
+type Mode = 'light' | 'dark';
+const MODES: Mode[] = ['light', 'dark'];
+
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** The `--name: value;` declarations inside `@variant <mode> { ... }`. */
+function variantVars(mode: Mode): Map<string, string> {
+  const start = css.indexOf(`@variant ${mode} {`);
+  assert.ok(start >= 0, `@variant ${mode} not found in global.css`);
+  let depth = 0;
+  let end = -1;
+  for (let i = css.indexOf('{', start); i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}' && --depth === 0) {
+      end = i;
+      break;
+    }
+  }
+  const body = stripComments(css.slice(start, end));
+  const vars = new Map<string, string>();
+  for (const m of body.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)) vars.set(m[1]!, m[2]!.trim());
+  return vars;
+}
+
+/** `R G B` (the format every @variant colour uses) → `#RRGGBB`. */
+const cssToHex = (v: string) => {
+  const parts = v.split(/\s+/).map(Number);
+  assert.equal(parts.length, 3, `expected "R G B", got "${v}"`);
+  return '#' + parts.map((n) => n.toString(16).padStart(2, '0')).join('').toUpperCase();
 };
+
 const lum = (h: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const v = parseInt(h.slice(i, i + 2), 16) / 255;
@@ -23,26 +51,52 @@ const ratio = (a: string, b: string) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x! + 0.05) / (y! + 0.05);
 };
-const cssRgbToHex = (v: string) => '#' + v.split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('');
 
-test('Accents.primary fill matches CSS --primary and carries a 4.5:1 label', () => {
-  const primary = hex(/primary: '(#[0-9A-Fa-f]{6})'/);
-  const cssPrimary = [...css.matchAll(/--primary: (\d+ \d+ \d+);/g)].map((m) => cssRgbToHex(m[1]!));
-  assert.ok(cssPrimary.length >= 2);
-  for (const c of cssPrimary) assert.equal(c.toLowerCase(), primary.toLowerCase());
-  assert.ok(ratio('#ECEFF4', primary) >= 4.5, 'nord6 on primary');
-  assert.ok(ratio('#FFFFFF', primary) >= 4.5, 'white on primary');
+for (const mode of MODES) {
+  test(`every --var in @variant ${mode} equals its Colors mirror`, () => {
+    const vars = variantVars(mode);
+    assert.ok(vars.size > 0);
+    for (const [name, value] of vars) {
+      if (name in CSS_ONLY) continue;
+      const key = (CSS_VAR_TO_COLOR as Record<string, ColorKey | undefined>)[name];
+      assert.ok(key, `${name} is in global.css but neither mapped in CSS_VAR_TO_COLOR nor listed in CSS_ONLY`);
+      assert.equal(cssToHex(value), Colors[mode][key].toUpperCase(), `${mode} ${name} vs Colors.${mode}.${key}`);
+    }
+  });
+
+  test(`every mapped and CSS-only var exists in @variant ${mode} (no stale entries)`, () => {
+    const vars = variantVars(mode);
+    for (const name of Object.keys(CSS_VAR_TO_COLOR)) assert.ok(vars.has(name), `CSS_VAR_TO_COLOR lists ${name}, missing in @variant ${mode}`);
+    for (const name of Object.keys(CSS_ONLY)) assert.ok(vars.has(name), `CSS_ONLY lists ${name}, missing in @variant ${mode}`);
+  });
+}
+
+test('every Colors key has a CSS mirror or is listed in JS_ONLY, never both', () => {
+  const mirrored = new Set<string>(Object.values(CSS_VAR_TO_COLOR));
+  for (const key of Object.keys(Colors.light)) {
+    const jsOnly = key in JS_ONLY;
+    assert.ok(mirrored.has(key) !== jsOnly, `Colors.${key}: ${jsOnly ? 'listed in JS_ONLY but also mapped' : 'has no CSS variable and is not in JS_ONLY'}`);
+  }
+  for (const key of Object.keys(JS_ONLY)) assert.ok(key in Colors.light, `JS_ONLY lists ${key}, which is not a Colors key`);
 });
 
-test('destructive fill matches CSS --destructive and carries a 4.5:1 white label', () => {
-  const d = hex(/destructive: '(#[0-9A-Fa-f]{6})'/);
-  for (const m of css.matchAll(/--destructive: (\d+ \d+ \d+);/g)) assert.equal(cssRgbToHex(m[1]!).toLowerCase(), d.toLowerCase());
-  assert.ok(ratio('#FFFFFF', d) >= 4.5);
-  assert.ok(ratio('#ECEFF4', d) >= 4.5);
+test('light and dark declare the same Colors keys', () => {
+  assert.deepEqual(Object.keys(Colors.dark).sort(), Object.keys(Colors.light).sort());
 });
 
-test('dark error text is readable on the dark card and background', () => {
-  const t = hex(/dangerText: '(#[0-9A-Fa-f]{6})',\n    purpleText: '#D2BBCD'/);
-  assert.ok(ratio(t, '#3B4252') >= 4.5);
-  assert.ok(ratio(t, '#2E3440') >= 4.5);
-});
+for (const mode of MODES) {
+  const c = Colors[mode];
+
+  test(`${mode} primary fill carries a 4.5:1 onPrimary label`, () => {
+    assert.ok(ratio(c.onPrimary, c.primary) >= 4.5, `${ratio(c.onPrimary, c.primary).toFixed(2)}`);
+  });
+
+  test(`${mode} destructive fill carries a 4.5:1 white label`, () => {
+    assert.ok(ratio('#FFFFFF', c.destructive) >= 4.5);
+  });
+
+  test(`${mode} error text is readable on the card and the page`, () => {
+    assert.ok(ratio(c.dangerText, c.backgroundElement) >= 4.5);
+    assert.ok(ratio(c.dangerText, c.background) >= 4.5);
+  });
+}

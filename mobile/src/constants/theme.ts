@@ -1,66 +1,16 @@
 /**
- * Nord theme (https://www.nordtheme.com) — the entire app uses this palette.
- * Dark mode: Polar Night backgrounds. Light mode: Snow Storm backgrounds.
+ * Theme entry point: re-exports the pure tokens in `palette.ts` / `typography.ts` (ADR-0005) and
+ * adds the platform-dependent pieces (fonts per platform, `Type`).
  */
 
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
-/** Raw Nord palette (16 colors). */
-export const Nord = {
-  /** Polar Night — backgrounds */
-  nord0: '#2E3440',
-  nord1: '#3B4252',
-  nord2: '#434C5E',
-  nord3: '#4C566A',
-  /** Snow Storm — text/foregrounds */
-  nord4: '#D8DEE9',
-  nord5: '#E5E9F0',
-  nord6: '#ECEFF4',
-  /** Frost — blues */
-  nord7: '#8FBCBB',
-  nord8: '#88C0D0',
-  nord9: '#81A1C1',
-  nord10: '#5E81AC',
-  /** Aurora — accents */
-  nord11: '#BF616A',
-  nord12: '#D08770',
-  nord13: '#EBCB8B',
-  nord14: '#A3BE8C',
-  nord15: '#B48EAD',
-} as const;
+import { Colors, Nord } from './palette';
 
-export const Colors = {
-  light: {
-    text: Nord.nord0,
-    background: Nord.nord6,
-    backgroundElement: Nord.nord5,
-    backgroundSelected: Nord.nord4,
-    textSecondary: Nord.nord3,
-    /* Accent-colored text on light surfaces — mirrors the `--*-text` light
-       values in global.css (same Nord hue, lightness lowered for ≥4.5:1). */
-    primaryText: '#446083',
-    successText: '#526B3D',
-    warnText: '#846017',
-    dangerText: '#9C3F48',
-    purpleText: '#7E5376',
-  },
-  dark: {
-    text: Nord.nord6,
-    background: Nord.nord0,
-    backgroundElement: Nord.nord1,
-    backgroundSelected: Nord.nord2,
-    textSecondary: Nord.nord4,
-    /* Accent-colored text on dark surfaces — mirrors the `--*-text` dark
-       values in global.css (same Nord hue, lightness raised for ≥4.5:1). */
-    primaryText: '#ABBDD3',
-    successText: '#BACEA9',
-    warnText: '#EBCB8B',
-    dangerText: '#E8BBC0',
-    purpleText: '#D2BBCD',
-  },
-} as const;
+export { Colors, Nord } from './palette';
+export type { ColorKey, ColorScheme } from './palette';
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
@@ -102,9 +52,8 @@ export const Accents = {
   warn: Nord.nord13,
   warnSoft: 'rgba(235, 203, 139, 0.18)',
   danger: Nord.nord11,
-  /** Solid destructive FILL — white / nord6 labels reach 6.24:1 / 5.41:1
-      (raw nord11 only gives 4.09:1). Mirrors the CSS `--destructive`. */
-  destructive: '#A33F4A',
+  /** Solid destructive FILL (mirrors the CSS `--destructive`, same in both modes). */
+  destructive: Colors.light.destructive,
   dangerSoft: 'rgba(191, 97, 106, 0.18)',
   purple: Nord.nord15,
   purpleSoft: 'rgba(180, 142, 173, 0.18)',
