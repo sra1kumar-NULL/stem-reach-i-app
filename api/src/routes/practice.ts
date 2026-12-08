@@ -8,7 +8,7 @@
  * answered through POST /api/submissions, never here. The student is always
  * the verified user; no id is read from the request.
  */
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { dailySets, practiceAttempts } from "@stemreach/core/db/schema";
 import {
@@ -34,14 +34,26 @@ import { parseBody, parseOr400, uuidParam } from "../lib/validate.js";
 /** Each attempt returns the answer key and writes a row, so attempts are capped per student. */
 export const ATTEMPTS_PER_HOUR = 300;
 const ATTEMPT_WINDOW_MS = 3_600_000;
+/** Day list and day view reads per student per hour: each loads the student's whole window. */
+export const READS_PER_HOUR = 600;
 
 export function routes(
   ctx: AppContext,
   // Injectable for tests. Per-instance memory: not shared across replicas.
   limiter = new FailureLimiter({ max: ATTEMPTS_PER_HOUR, windowMs: ATTEMPT_WINDOW_MS }),
+  readLimiter = new FailureLimiter({ max: READS_PER_HOUR, windowMs: ATTEMPT_WINDOW_MS }),
 ): Hono {
   const app = new Hono();
   app.use("*", requireRole("student"));
+  // Every day list / day view read counts toward the student's hourly read cap, checked before any query.
+  const capReads: MiddlewareHandler = async (c, next) => {
+    const studentId = c.var.user.id;
+    const retryAfter = readLimiter.retryAfterSeconds(studentId);
+    if (retryAfter > 0) return tooManyAttempts(c, "Too many requests. Take a break and try again later.", retryAfter);
+    readLimiter.recordFailure(studentId);
+    await next();
+  };
+  app.use("/days/*", capReads); // Hono's "/days/*" also matches "/days" itself
 
   // GET /api/practice/days?before=&limit= — past days of the student's class, newest first.
   // Reads: sets (limit + 1), loadWindow (the window plus this page, see lib/past-days.ts), practiced.

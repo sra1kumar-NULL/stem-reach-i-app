@@ -5,7 +5,8 @@ import { gradeAnswer } from "../lib/grading.js";
 import { servableBaseWhere } from "../lib/reviews.js";
 import { requireRole } from "../lib/auth.js";
 import type { AppContext } from "../lib/http.js";
-import { badRequest, HttpError, notFound } from "../lib/http.js";
+import { badRequest, HttpError, notFound, tooManyAttempts } from "../lib/http.js";
+import { FailureLimiter } from "../lib/rate-limit.js";
 import { buildDailyQueue } from "../lib/progress.js";
 import { inCohort } from "../lib/cohort.js";
 import { isLateSql } from "../lib/dates.js";
@@ -121,6 +122,11 @@ async function touchReviewState(
     .onConflictDoUpdate({ target: [reviewStates.studentId, reviewStates.questionId], set: values });
 }
 
+/** Answers to past days' sets (late answers and their replays) allowed per student per hour. */
+export const PAST_ANSWERS_PER_HOUR = 300;
+const PAST_ANSWER_WINDOW_MS = 3_600_000;
+const SET_NOT_FOUND = "daily set not found";
+
 type SetRow = { id: string; setDate: string };
 type QuestionWithServable = typeof questions.$inferSelect & { servable: boolean };
 
@@ -212,10 +218,11 @@ async function answerPastSet(
 ): Promise<SubmissionResponse> {
   const { set, question, body, existing, today } = a;
   if (!existing) {
-    const { eligibility } = await loadDay(ctx, user.profile, set.id, today);
-    if (eligibility !== "ok") throw notFound("daily set not found");
+    // One 404 for every "not yours" case, identical to an unknown set: never confirm the set exists.
+    const { eligibility } = await loadDay(ctx, user.profile, set.id, today, SET_NOT_FOUND);
+    if (eligibility !== "ok") throw notFound(SET_NOT_FOUND);
     if (!inPendingWindow(set.setDate, today)) {
-      throw new HttpError(409, "day_expired", "This day's questions no longer count. You can still practise them from your Calendar.");
+      throw new HttpError(409, "day_expired", "That day has closed. Refresh to get today's questions.");
     }
   }
 
@@ -227,7 +234,7 @@ async function answerPastSet(
   } else {
     const pendingHere = window.byId.get(set.id)?.pendingQuestions.some((q) => q.id === question.id) === true;
     if (!pendingHere || !question.servable) {
-      throw new HttpError(409, "not_pending", "This question no longer counts for that day. Refresh the day to see what is left.");
+      throw new HttpError(409, "not_pending", "This question doesn't count any more. Refresh to get today's questions.");
     }
     graded = await recordAnswer(ctx, user.id, question, set, body, today);
     input = withAnswer(input, set.id, question);
@@ -243,7 +250,11 @@ async function answerPastSet(
   };
 }
 
-export function routes(ctx: AppContext): Hono {
+export function routes(
+  ctx: AppContext,
+  // Injectable for tests. Per-instance memory: not shared across replicas.
+  pastLimiter = new FailureLimiter({ max: PAST_ANSWERS_PER_HOUR, windowMs: PAST_ANSWER_WINDOW_MS }),
+): Hono {
   const app = new Hono();
 
   // POST /api/submissions — grade + log answer (idempotent per student+question+set)
@@ -253,7 +264,7 @@ export function routes(ctx: AppContext): Hono {
     const today = todayInTz(ctx.timezone);
 
     const [set] = await ctx.db.select().from(dailySets).where(eq(dailySets.id, body.daily_set_id)).limit(1);
-    if (!set) throw notFound("daily set not found");
+    if (!set) throw notFound(SET_NOT_FOUND);
 
     // `servable` = the shared rule (enabled, published, STEMRI switch), evaluated with the read.
     const [question] = await ctx.db
@@ -275,7 +286,14 @@ export function routes(ctx: AppContext): Hono {
 
     // A stale/forged past daily_set_id used to let students score (and extend
     // streaks) on any day; past sets now go through the pending-question gate.
-    if (set.setDate !== today) return c.json(await answerPastSet(ctx, c.var.user, { set, question, body, existing, today }));
+    if (set.setDate !== today) {
+      // Each past-set answer runs the window loader, so they are capped per student
+      // (every attempt counts, refused or replayed); today's path is never limited here.
+      const retryAfter = pastLimiter.retryAfterSeconds(studentId);
+      if (retryAfter > 0) return tooManyAttempts(c, "Too many answers to past days. Take a break and try again later.", retryAfter);
+      pastLimiter.recordFailure(studentId);
+      return c.json(await answerPastSet(ctx, c.var.user, { set, question, body, existing, today }));
+    }
 
     const cohorts = await ctx.db
       .select({ classSection: dailySetCohorts.classSection })

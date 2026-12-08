@@ -52,9 +52,9 @@ const qrow = (id: string, over: Record<string, unknown> = {}) => ({
 
 const joined = { createdAt: new Date(`${addDaysIso(today, -30)}T12:00:00Z`) };
 
-function app(results: unknown[][], opts: { role?: "student" | "teacher"; limiter?: FailureLimiter } = {}) {
+function app(results: unknown[][], opts: { role?: "student" | "teacher"; limiter?: FailureLimiter; readLimiter?: FailureLimiter } = {}) {
   const spy = spyDb(results);
-  const routes = practice.routes(fakeCtx(spy.db, { timezone: TZ }), opts.limiter);
+  const routes = practice.routes(fakeCtx(spy.db, { timezone: TZ }), opts.limiter, opts.readLimiter);
   return { spy, http: harness(routes, opts.role ?? "student", undefined, { ...joined, classSection: "10A" }) };
 }
 
@@ -452,4 +452,28 @@ test("POST /attempts stores a flashcard's exact grade (no legacy mapping in prac
   const res = await http.request("/attempts", post({ question_id: Q2, daily_set_id: SET, self_eval: "hard" }));
   assert.equal(res.status, 200);
   assert.deepEqual(spy.values[0]!.args, { studentId: STUDENT_ID, questionId: Q2, dailySetId: SET, selectedOption: null, selfEval: "hard", isCorrect: false });
+});
+
+// ── Read limit (G1 review S1): every day list or day view loads the whole window ──
+
+test("GET /days and /days/:id share a per-student read cap: at the cap, 429 with Retry-After and nothing read", async () => {
+  assert.equal(practice.READS_PER_HOUR, 600);
+  const readLimiter = new FailureLimiter({ max: 2, windowMs: 3_600_000 });
+  assert.equal((await app([[]], { readLimiter }).http.request("/days")).status, 200);
+  assert.equal((await app([[]], { readLimiter }).http.request(`/days/${SET}`)).status, 404, "a 404 still counts");
+  for (const path of ["/days", `/days/${SET}`]) {
+    const { spy, http } = app(dayResults(), { readLimiter });
+    const res = await http.request(path);
+    assert.equal(res.status, 429, path);
+    assert.equal(((await res.json()) as { error: { code: string } }).error.code, "too_many_attempts");
+    assert.ok(Number(res.headers.get("Retry-After")) > 0);
+    assert.equal(spy.calls.length, 0, `${path}: nothing read`);
+  }
+});
+
+test("the read cap does not limit practice attempts (they have their own cap)", async () => {
+  const readLimiter = new FailureLimiter({ max: 1, windowMs: 3_600_000 });
+  readLimiter.recordFailure(STUDENT_ID);
+  const res = await app(dayResults(), { readLimiter }).http.request("/attempts", post({ question_id: Q2, daily_set_id: SET, selected_option: 2 }));
+  assert.equal(res.status, 200);
 });

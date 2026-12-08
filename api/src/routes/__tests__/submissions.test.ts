@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { addDaysIso, todayInTz } from "@stemreach/core";
 import { fakeCtx, fakeDb, harness, STUDENT_ID } from "../../test-utils.js";
 import { spyDb } from "../../test-spy.js";
+import { FailureLimiter } from "../../lib/rate-limit.js";
 import * as submissions from "../submissions.js";
 
 const SET = "55555555-5555-4555-8555-555555555555";
@@ -206,9 +207,13 @@ const lateReads = (date = recent, w: Win = {}): unknown[][] => [
   ...windowReads({ windowSets: [{ id: SET, date }], links: [{ dailySetId: SET, sectionId: SEC }], pool: [poolQ(Q), poolQ(Q2)], ...w }),
 ];
 
-const postSpy = (results: unknown[][], body: Record<string, unknown>, opts: { role?: "student" | "teacher"; profile?: Record<string, unknown> } = {}) => {
+const postSpy = (
+  results: unknown[][],
+  body: Record<string, unknown>,
+  opts: { role?: "student" | "teacher"; profile?: Record<string, unknown>; limiter?: FailureLimiter } = {},
+) => {
   const spy = spyDb(results);
-  const app = harness(submissions.routes(fakeCtx(spy.db)), opts.role ?? "student", undefined, opts.profile ?? {});
+  const app = harness(submissions.routes(fakeCtx(spy.db), opts.limiter), opts.role ?? "student", undefined, opts.profile ?? {});
   return {
     spy,
     res: app.request("/", {
@@ -372,4 +377,69 @@ test("today's set: the response carries no late flag (today's path is unchanged)
   const { res } = post([[set()], [mcq()], [{ id: SEC }], [], [], [{ id: "row" }], [], [{ sectionId: SEC, count: 5 }], [{ n: 1 }]], { selected_option: 2 });
   const body = (await (await res).json()) as Record<string, unknown>;
   assert.equal("late" in body, false);
+});
+
+// ── G1 review: abuse limits, uniform 404s, copy for installed feed builds ──
+
+test("past-set answers are capped per student: at the cap, 429 too_many_attempts with Retry-After, before loadDay/loadWindow, nothing written", async () => {
+  assert.equal(submissions.PAST_ANSWERS_PER_HOUR, 300);
+  const limiter = new FailureLimiter({ max: 2, windowMs: 3_600_000 });
+  // Every past-set attempt counts, refused or not: two 409 day_expired refusals use up the cap.
+  for (let i = 0; i < 2; i++) {
+    const old = addDaysIso(today, -9);
+    const { res } = postSpy([[set(old)], [mcq()], [{ id: SEC }], [], [set(old)]], { selected_option: 2 }, { limiter });
+    assert.equal((await res).status, 409, `attempt ${i + 1}`);
+  }
+  const { spy, res } = postSpy([[set(recent)], [mcq()], [{ id: SEC }], [], ...lateReads(), [{ id: "row", late: true }], []], { selected_option: 2 }, { limiter });
+  const r = await res;
+  assert.equal(r.status, 429);
+  assert.equal(await errorCode(r), "too_many_attempts");
+  assert.ok(Number(r.headers.get("Retry-After")) > 0);
+  assert.equal(spy.calls.length, 4, "only set, question, set sections and the stored answer were read");
+  assert.equal(spy.values.length, 0);
+});
+
+test("the past-set cap never touches today's path", async () => {
+  const limiter = new FailureLimiter({ max: 1, windowMs: 3_600_000 });
+  limiter.recordFailure(STUDENT_ID);
+  const spy = spyDb([[set()], [mcq()], [{ id: SEC }], [], [], [{ id: "row" }], [], [{ sectionId: SEC, count: 5 }], [{ n: 1 }]]);
+  const app = harness(submissions.routes(fakeCtx(spy.db), limiter), "student");
+  const res = await app.request("/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question_id: Q, daily_set_id: SET, selected_option: 2 }),
+  });
+  assert.equal(res.status, 200);
+});
+
+test("POST /submissions: an unknown set and another class's, a pre-join or a future set give the identical 404 body", async () => {
+  const bodies: unknown[] = [];
+  const unknown = postSpy([[]], { selected_option: 2 });
+  const otherClass = postSpy([[set(recent)], [mcq()], [{ id: SEC }], [], []], { selected_option: 2 });
+  const beforeJoin = postSpy([[set(recent)], [mcq()], [{ id: SEC }], [], [set(recent)]], { selected_option: 2 }, { profile: { createdAt: new Date(`${yesterday}T12:00:00Z`) } });
+  const tomorrow = addDaysIso(today, 1);
+  const future = postSpy([[set(tomorrow)], [mcq()], [{ id: SEC }], [], [set(tomorrow)]], { selected_option: 2 });
+  for (const p of [unknown, otherClass, beforeJoin, future]) {
+    const r = await p.res;
+    assert.equal(r.status, 404);
+    bodies.push(await r.json());
+  }
+  for (const b of bodies.slice(1)) assert.deepEqual(b, bodies[0]);
+  assert.deepEqual(bodies[0], { error: { code: "not_found", message: "daily set not found" } });
+});
+
+test("409 messages read well on installed feed builds (they show error.message and have no day view)", async () => {
+  const old = addDaysIso(today, -8);
+  const expired = await postSpy([[set(old)], [mcq()], [{ id: SEC }], [], [set(old)]], { selected_option: 2 }).res;
+  assert.deepEqual(await expired.json(), { error: { code: "day_expired", message: "That day has closed. Refresh to get today's questions." } });
+  const stale = await postSpy([[set(recent)], [mcq()], [{ id: SEC }], [], ...lateReads(recent, { pool: [poolQ(Q2)] })], { selected_option: 2 }).res;
+  assert.deepEqual(await stale.json(), { error: { code: "not_pending", message: "This question doesn't count any more. Refresh to get today's questions." } });
+});
+
+test("late answer: the 7th day back is still open (200, late: true)", async () => {
+  const d7 = addDaysIso(today, -7);
+  const { res } = postSpy([[set(d7)], [mcq()], [{ id: SEC }], [], ...lateReads(d7), [{ id: "row", late: true }], []], { selected_option: 2 });
+  const r = await res;
+  assert.equal(r.status, 200);
+  assert.equal(((await r.json()) as { late: boolean }).late, true);
 });

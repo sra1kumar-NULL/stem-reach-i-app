@@ -35,16 +35,18 @@ export async function todaysSections(ctx: AppContext, profile: Profile, today: s
 
 /**
  * Loads a set this student's class can see (another class's set is a missing
- * row, so the same 404) and decides whether it may be practised.
+ * row, so the same 404) and decides whether it may be practised. `missing` is
+ * the 404 message, so a caller can make every "not yours" case read the same
+ * as an unknown set.
  * Reads: the set.
  */
-export async function loadDay(ctx: AppContext, profile: Profile, setId: string, today: string) {
+export async function loadDay(ctx: AppContext, profile: Profile, setId: string, today: string, missing = "day not found") {
   const [set] = await ctx.db
     .select({ id: dailySets.id, setDate: dailySets.setDate })
     .from(dailySets)
     .where(and(eq(dailySets.id, setId), cohortVisibleSql(ctx.db, profile.classSection)))
     .limit(1);
-  if (!set) throw notFound("day not found");
+  if (!set) throw notFound(missing);
   return { set, eligibility: practiceEligibility({ setDate: set.setDate, today, joinedOn: joinedOn(profile, ctx.timezone) }) };
 }
 
