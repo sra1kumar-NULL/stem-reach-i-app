@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  canFinishEarly,
   cardLabel,
+  FINISH_EARLY_COPY,
   createQueue,
   uniqueById,
   isComplete,
@@ -103,6 +105,19 @@ test('stripScrollX: unmeasured viewport or a bad index → 0', () => {
   assert.equal(stripScrollX(7, 0, DOT, GAP, PAD), 0);
   assert.equal(stripScrollX(-1, 300, DOT, GAP, PAD), 0);
   assert.equal(stripScrollX(Number.NaN, 300, DOT, GAP, PAD), 0);
+});
+
+test('canFinishEarly: at least one answered this session and some left', () => {
+  const q = createQueue(['a', 'b', 'c']);
+  assert.equal(canFinishEarly(q), false, 'nothing answered yet');
+  assert.equal(canFinishEarly(markAnswered(q, 'b')), true);
+  assert.equal(canFinishEarly(markAnswered(markAnswered(q, 'a'), 'b')), true);
+  assert.equal(canFinishEarly(markAnswered(markAnswered(markAnswered(q, 'a'), 'b'), 'c')), false, 'all answered: the normal Finish');
+  assert.equal(canFinishEarly(createQueue([])), false);
+});
+
+test('FINISH_EARLY_COPY is the agreed summary copy, with no date computed on the client', () => {
+  assert.equal(FINISH_EARLY_COPY, 'The rest stay open in your Calendar for the next 7 days — unless your teacher sets this topic again.');
 });
 
 test('shouldPulseFlame: the first answer of the day raised the server streak (0 → 1, 4 → 5)', () => {

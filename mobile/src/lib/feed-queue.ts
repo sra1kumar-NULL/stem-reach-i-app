@@ -55,6 +55,21 @@ export function isComplete(q: FeedQueue): boolean {
 }
 
 /**
+ * "Finish for today" is offered once the student answered at least one card this session and
+ * some are left (with everything answered, the normal Finish takes over). Client-only: nothing is
+ * sent, today's leftovers become pending on the server from tomorrow (ADR-0004).
+ */
+export function canFinishEarly(q: FeedQueue): boolean {
+  return Object.keys(q.answered).length > 0 && !isComplete(q);
+}
+
+/**
+ * Summary and confirm-sheet copy for finishing early. Relative on purpose: the API owns the window
+ * (PENDING_DAYS) and the client never computes the closing date.
+ */
+export const FINISH_EARLY_COPY = 'The rest stay open in your Calendar for the next 7 days — unless your teacher sets this topic again.';
+
+/**
  * Position to show after position `from`: the first unanswered card after it,
  * else the first unanswered card anywhere, else -1 (everything answered).
  */
