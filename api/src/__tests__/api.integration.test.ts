@@ -2545,9 +2545,23 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       assert.equal(refused.body.error.code, "answer_pending_first");
       assert.match(refused.body.error.message, new RegExp(d(-2)));
       assert.equal(await count("practice_attempts"), before);
-      const missedOld = (await dayView(oldDay)).questions.filter((q) => q.status === "missed" && !pendingE.includes(q.id));
-      assert.ok(missedOld.length > 0);
-      expectStatus(await post("/api/practice/attempts", { daily_set_id: oldDay, question_id: missedOld[0]!.id, self_eval: "good" }, T.student1), 200);
+      // The old day's missed list puts questions pending on any window day last, so its first one is practisable.
+      // Un-answer qa[1] on D for this check only, so a pending question sits ahead of free ones in pool order.
+      const onD = and(eq(submissions.studentId, STUDENT_1), eq(submissions.dailySetId, dayD), eq(submissions.questionId, qa[1]!));
+      const [row] = await env.db.select().from(submissions).where(onD);
+      assert.ok(row, "qa[1] was answered on D earlier");
+      await env.db.delete(submissions).where(onD);
+      try {
+        assert.deepEqual(await pendingOf(dayD), [qa[1]]);
+        const pendingAnywhere = new Set([...(await pendingOf(dayE)), qa[1]!]);
+        const missedOld = (await dayView(oldDay)).questions.filter((q) => q.status === "missed").map((q) => q.id);
+        assert.deepEqual(missedOld, [qa[0], qa[2], qa[3], qa[4], qa[1]], "free questions in pool order, then the ones pending elsewhere");
+        assert.equal(pendingAnywhere.has(missedOld[0]!), false);
+        expectStatus(await post("/api/practice/attempts", { daily_set_id: oldDay, question_id: missedOld[0]!, self_eval: "good" }, T.student1), 200);
+      } finally {
+        await env.db.insert(submissions).values(row);
+      }
+      assert.deepEqual(await pendingOf(dayD), [], "restored");
     });
 
     it("gate: outside the window is 409 day_expired; another class's, a future or a pre-join day is 404; teachers 403", async () => {

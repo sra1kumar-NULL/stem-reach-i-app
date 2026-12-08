@@ -194,18 +194,25 @@ export function withAnswer<Q extends PoolQuestion>(input: WindowInput<Q>, setId:
 
 /**
  * The missed questions a day lists for practice: per topic, its missed count
- * taken in pool order from questions not answered in that set and not pending
- * on it (pickMissed). Outside the window nothing is pending, so this is
- * exactly ADR-0003's list. A question pending on ANOTHER day can be listed
- * here; practising it is refused until it is answered there.
+ * taken from questions not answered in that set and not pending on it
+ * (pickMissed). Questions pending on ANY window day (`pendingAnywhere`) go
+ * last, pool order kept within each group, so the list prefers questions the
+ * student can practise now; its length is still `day.missed`. With nothing
+ * pending anywhere this is exactly ADR-0003's list. A question pending on
+ * another day is listed only when nothing else is left; practising it is
+ * refused until it is answered there.
  */
-export function dayMissed<Q extends PoolQuestion>(day: WindowDay<Q>, pool: readonly Q[], answeredIds: ReadonlySet<string>): Q[] {
+export function dayMissed<Q extends PoolQuestion>(
+  day: WindowDay<Q>,
+  pool: readonly Q[],
+  answeredIds: ReadonlySet<string>,
+  pendingAnywhere: ReadonlySet<string> = new Set(),
+): Q[] {
   const pendingIds = new Set(day.pendingQuestions.map((q) => q.id));
   const taken = new Map(day.answeredBySection);
   for (const q of day.pendingQuestions) taken.set(q.sectionId, (taken.get(q.sectionId) ?? 0) + 1);
-  return pickMissed(
-    day.targets,
-    taken,
-    pool.filter((q) => !answeredIds.has(q.id) && !pendingIds.has(q.id)),
-  );
+  const free = pool.filter((q) => !answeredIds.has(q.id) && !pendingIds.has(q.id));
+  // Array.prototype.sort is stable, so pool order holds inside each group.
+  free.sort((a, b) => Number(pendingAnywhere.has(a.id)) - Number(pendingAnywhere.has(b.id)));
+  return pickMissed(day.targets, taken, free);
 }

@@ -256,3 +256,32 @@ test("classifyWindow: topics with no servable questions count 0; a day with no t
     ],
   );
 });
+
+test("dayMissed prefers questions not pending anywhere: an old day sharing a topic with a window day lists the free ones first", () => {
+  const a = pool("A", 7);
+  const [old, recent] = classify({
+    days: [
+      { id: "RECENT", date: ago(3), sections: ["A"] },
+      { id: "OLD", date: ago(9), sections: ["A"] },
+    ],
+    pool: a,
+  });
+  assert.deepEqual(ids(recent!.pendingQuestions), ["A00", "A01", "A02", "A03", "A04"]);
+  const pendingAnywhere = new Set(ids(recent!.pendingQuestions));
+  const missed = dayMissed(old!, a, new Set(), pendingAnywhere);
+  assert.deepEqual(ids(missed), ["A05", "A06", "A00", "A01", "A02"], "free ones first, then pool order");
+  assert.equal(missed.length, old!.missed, "the list still matches the missed count");
+});
+
+test("dayMissed never lists a question that is pending on the same day; a day view lists each id once", () => {
+  const p = [row("q1", "A"), row("q2", "A"), row("q3", "A")];
+  const [d] = classify({ days: [{ id: "D", date: ago(2), sections: ["A"] }], pool: p, seen: new Set(["q3"]) });
+  assert.deepEqual(ids(d!.pendingQuestions), ["q1", "q2"]);
+  assert.equal(d!.missed, 1);
+  // The same-day rule holds on its own, without the "pending anywhere" ordering.
+  assert.deepEqual(ids(dayMissed(d!, p, new Set())), ["q3"]);
+  const missed = dayMissed(d!, p, new Set(), new Set(ids(d!.pendingQuestions)));
+  assert.deepEqual(ids(missed), ["q3"]);
+  const listed = [...ids(d!.pendingQuestions), ...ids(missed)];
+  assert.equal(new Set(listed).size, listed.length);
+});

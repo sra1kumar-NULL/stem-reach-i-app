@@ -190,7 +190,8 @@ export async function dayQuestions(
 
   const answeredIds = new Set(answered.map((a) => a.question.id));
   const pending = day?.pendingQuestions ?? [];
-  const missed = day ? dayMissed(day, window.input.pool, answeredIds) : [];
+  const pendingAnywhere = new Set(window.days.flatMap((d) => d.pendingQuestions.map((q) => q.id)));
+  const missed = day ? dayMissed(day, window.input.pool, answeredIds, pendingAnywhere) : [];
   const onFeedToday = window.input.onFeedToday;
 
   // Answered rows can include due reviews from other topics; the same today rule applies to them.
