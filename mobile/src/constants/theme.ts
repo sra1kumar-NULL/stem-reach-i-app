@@ -10,7 +10,7 @@ import { Platform } from 'react-native';
 import { Colors, Nord } from './palette';
 import { NATIVE_TYPE, WEB_TYPE, type TypeKey } from './typography';
 
-export { Colors, Nord } from './palette';
+export { Colors, Nord, Scrims, StudentAvatarFills } from './palette';
 export type { ColorKey, ColorScheme } from './palette';
 export type { NativeFamily, TypeKey } from './typography';
 
@@ -52,6 +52,8 @@ export const Accents = {
   warn: Nord.nord13,
   warnSoft: 'rgba(235, 203, 139, 0.18)',
   danger: Nord.nord11,
+  /** Frost nord9 (decorative only). */
+  frost: Nord.nord9,
   /** Solid destructive FILL (mirrors the CSS `--destructive`, same in both modes). */
   destructive: Colors.light.destructive,
   dangerSoft: 'rgba(191, 97, 106, 0.18)',

@@ -6,13 +6,13 @@ import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { Box } from '@/components/ui/box';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Nord, onAccent, Type } from '@/constants/theme';
+import { onAccent, StudentAvatarFills, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { initials } from '@/lib/profile';
 import { studentSubtitle } from '@/lib/students';
 import type { StudentDto } from '@stemreach/core';
 
-const AVATAR_COLORS = [Nord.nord15, Nord.nord7, Nord.nord12, Nord.nord10, Nord.nord13, Nord.nord11];
+const AVATAR_COLORS = StudentAvatarFills;
 
 /** Stable colour per student so it does not shift when filtering or grouping. */
 function avatarColor(id: string): string {

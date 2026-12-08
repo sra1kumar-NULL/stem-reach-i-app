@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Accents, Scrims, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatQuestionCounts } from '@/lib/question-editor';
 import type { SyllabusResponse } from '@stemreach/core';
@@ -159,7 +159,7 @@ function Row({ label, hint, selected, onPress }: { label: string; hint?: string;
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `${Nord.nord0}99` },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: Scrims.base },
   sheet: { maxHeight: '85%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 10 },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center' },
   title: { fontSize: 20, marginTop: 12, marginBottom: 8 },

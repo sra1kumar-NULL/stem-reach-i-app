@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, type DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Nord, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useAuth } from '@/state/auth';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useRouteGuard } from '@/hooks/use-route-guard';
@@ -18,10 +18,10 @@ import { Heading } from '@/components/ui/heading';
 import { Text } from '@/components/ui/text';
 
 const DECOR: { icon: string; color: string; top?: DimensionValue; left?: DimensionValue; right?: DimensionValue; bottom?: DimensionValue; size: number; rot: string }[] = [
-  { icon: 'book-outline', color: Nord.nord9, top: '12%', left: '12%', size: 40, rot: '-15deg' },
-  { icon: 'school-outline', color: Nord.nord7, top: '16%', right: '14%', size: 46, rot: '10deg' },
-  { icon: 'star-outline', color: Nord.nord13, bottom: '28%', left: '16%', size: 34, rot: '0deg' },
-  { icon: 'flask-outline', color: Nord.nord15, bottom: '34%', right: '18%', size: 38, rot: '12deg' },
+  { icon: 'book-outline', color: Accents.frost, top: '12%', left: '12%', size: 40, rot: '-15deg' },
+  { icon: 'school-outline', color: Accents.teal, top: '16%', right: '14%', size: 46, rot: '10deg' },
+  { icon: 'star-outline', color: Accents.warn, bottom: '28%', left: '16%', size: 34, rot: '0deg' },
+  { icon: 'flask-outline', color: Accents.purple, bottom: '34%', right: '18%', size: 38, rot: '12deg' },
 ];
 
 export default function LoginScreen() {

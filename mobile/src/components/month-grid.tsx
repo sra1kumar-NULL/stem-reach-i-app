@@ -79,10 +79,10 @@ export interface MonthGridProps {
   accessibilityLabel?: string;
 }
 
-function hexToRgba(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(2)})`;
+/** `#RRGGBB` token + alpha (0..1) → `#RRGGBBAA`. */
+function withAlpha(hex: string, alpha: number): string {
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
+  return `${hex.slice(0, 7)}${a.toString(16).padStart(2, '0')}`;
 }
 
 const KEY_STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -233,7 +233,7 @@ export function MonthGrid({
                 isSelected
                   ? theme.primary
                   : display?.intensity != null
-                    ? hexToRgba(tintBase, display.intensity)
+                    ? withAlpha(tintBase, display.intensity)
                     : 'transparent';
               const textColor = isSelected ? theme.onPrimary : theme.text;
               const label =

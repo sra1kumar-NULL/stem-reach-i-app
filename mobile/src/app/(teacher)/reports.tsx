@@ -11,7 +11,7 @@ import { AnimatedBar } from '@/components/ui/animated-bar';
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { addDays } from '@/lib/sm2';
@@ -101,7 +101,7 @@ export default function ReportsScreen() {
             renderItem={({ item }) => {
               const pct = item.attempts > 0 ? item.accuracy * 100 : 0;
               const color = item.attempts > 0 ? accuracyColor(pct) : Accents.border;
-              const badgeBg = item.attempts > 0 ? color : Nord.nord2;
+              const badgeBg = item.attempts > 0 ? color : theme.backgroundSelected;
               return (
                 <Box className="bg-card rounded-2xl p-3.5 mt-2.5 gap-2.5">
                   <View style={styles.sectionHead}>
@@ -144,7 +144,7 @@ export default function ReportsScreen() {
                 </UIText>
                 {students.map((s, i) => {
                   const answered = s.questions_answered > 0;
-                  const accColor = answered ? accuracyColor(s.avg_accuracy * 100) : Nord.nord2;
+                  const accColor = answered ? accuracyColor(s.avg_accuracy * 100) : theme.backgroundSelected;
                   const avColor = avatarColor(s.id);
                   return (
                     <Box key={s.id} className="bg-card flex-row items-center gap-3 rounded-2xl p-3">

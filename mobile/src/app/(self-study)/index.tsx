@@ -23,7 +23,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Accents, Scrims, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
@@ -32,8 +32,6 @@ import { getSelfStudyDb, newLocalId, type LocalDeck } from '@/lib/self-study-db'
 import { SQL } from '@/lib/self-study-owner';
 import { localDateString } from '@/lib/sm2';
 
-/** Nord Polar Night scrim (nord0 @ 60%) — reads the same in light and dark (confirm-sheet idiom). */
-const SCRIM = `${Nord.nord0}99`;
 
 interface DeckRow extends LocalDeck {
   /** Cards whose due_date is today or earlier. */
@@ -216,7 +214,7 @@ export default function SelfStudyScreen() {
         >
           <View style={styles.modalRoot}>
             <Pressable
-              style={[styles.scrim, { backgroundColor: SCRIM }]}
+              style={[styles.scrim, { backgroundColor: Scrims.base }]}
               onPress={() => setModalVisible(false)}
               accessibilityRole="button"
               accessibilityLabel="Close"

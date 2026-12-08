@@ -20,7 +20,7 @@ import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Nord, Type } from '@/constants/theme';
+import { Scrims, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -46,11 +46,9 @@ export interface ConfirmSheetProps {
   onCancel: () => void;
 }
 
-/** Nord Polar Night scrim (nord0 @ 60%) — reads the same in light and dark. */
 /** Cap on large screens (matches Profile). */
 const MAX_SHEET_WIDTH = 560;
 
-const SCRIM = `${Nord.nord0}99`;
 
 export function ConfirmSheet({
   visible,
@@ -120,7 +118,7 @@ export function ConfirmSheet({
     <Modal visible={visible} transparent animationType={animationType} statusBarTranslucent onRequestClose={handleCancel}>
       <View style={styles.root}>
         <Pressable
-          style={[styles.backdrop, { backgroundColor: SCRIM }]}
+          style={[styles.backdrop, { backgroundColor: Scrims.base }]}
           disabled={loading}
           onPress={handleCancel}
           accessibilityRole="button"

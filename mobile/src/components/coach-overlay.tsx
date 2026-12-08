@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '@/components/swipe-hint';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Scrims, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 interface Step {
@@ -194,7 +194,7 @@ function Illustration({ step, reduce }: { step: number; reduce: boolean }): Reac
     return (
       <View style={styles.illo} accessible={false} importantForAccessibility="no-hide-descendants">
         <View style={styles.pillRow}>
-          <MiniPill label="Again" bg={Nord.nord11} fg={onAccent(Nord.nord11)} />
+          <MiniPill label="Again" bg={Accents.danger} fg={onAccent(Accents.danger)} />
           <MiniPill label="Average" bg={Accents.success} fg={onAccent(Accents.success)} />
           <MiniPill label="Easy" bg={Accents.teal} fg={onAccent(Accents.teal)} />
         </View>
@@ -226,7 +226,7 @@ function MiniPill({ label, bg, fg }: { label: string; bg: string; fg: string }) 
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: `${Nord.nord0}B3`, paddingHorizontal: 20 },
+  scrim: { flex: 1, backgroundColor: Scrims.strong, paddingHorizontal: 20 },
   panel: {
     width: '100%',
     maxWidth: 420,

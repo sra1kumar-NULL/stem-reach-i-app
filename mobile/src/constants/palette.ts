@@ -161,6 +161,19 @@ export const Status = {
 } as const satisfies Record<string, Partial<Record<'fill' | 'on' | 'text', ColorKey>>>;
 
 /**
+ * Scrims behind sheets and overlays, the same in both modes: the dark page colour, so a scrim
+ * always dims (nord0 over the darker dark-mode page would lighten it).
+ */
+export const Scrims = {
+  soft: '#1E222A66',
+  base: '#1E222A99',
+  strong: '#1E222AB3',
+} as const;
+
+/** Teacher student-list avatar fills (fixed; the initial is labelled with onAccent()). */
+export const StudentAvatarFills = [Nord.nord15, Nord.nord7, Nord.nord12, Nord.nord10, Nord.nord13, Nord.nord11] as const;
+
+/**
  * The one mapping between the two styling channels: every CSS custom property declared in
  * `global.css` `@variant light` / `@variant dark`, and the Colors key whose value it must equal.
  */

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Accents, Scrims, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 interface MenuProps {
@@ -60,7 +60,7 @@ export function MenuNote({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: `${Nord.nord0}66` },
+  scrim: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: Scrims.soft },
   menu: { position: 'absolute', right: 12, minWidth: 220, maxWidth: 300, borderWidth: 1, borderRadius: 14, paddingVertical: 6 },
   item: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   note: { fontSize: 12, paddingHorizontal: 16, paddingVertical: 10 },

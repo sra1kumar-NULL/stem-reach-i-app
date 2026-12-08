@@ -23,7 +23,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Accents, Scrims, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
@@ -32,8 +32,6 @@ import { getSelfStudyDb, newLocalId, normalizeDeckId, type LocalCard, type Local
 import { SQL } from '@/lib/self-study-owner';
 import { isLearned, localDateString } from '@/lib/sm2';
 
-/** Nord Polar Night scrim (nord0 @ 60%) — reads the same in light and dark (confirm-sheet idiom). */
-const SCRIM = `${Nord.nord0}99`;
 
 /** Editor target: a new card, an existing card, or the deck's own title/description. */
 type Editing = { mode: 'add' } | { mode: 'edit'; card: LocalCard } | { mode: 'deck' };
@@ -384,7 +382,7 @@ export default function DeckScreen() {
         >
           <View style={styles.modalRoot}>
             <Pressable
-              style={[styles.scrim, { backgroundColor: SCRIM }]}
+              style={[styles.scrim, { backgroundColor: Scrims.base }]}
               onPress={closeEditor}
               accessibilityRole="button"
               accessibilityLabel="Close"

@@ -10,9 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
-import { Nord, Type } from '@/constants/theme';
+import { Scrims, Type } from '@/constants/theme';
 
-const SCRIM = `${Nord.nord0}99`;
 
 export interface FormSheetProps {
   visible: boolean;
@@ -36,7 +35,7 @@ export function FormSheet({ visible, title, onClose, children, footer, busy = fa
     <Modal visible transparent animationType={reducedMotion ? 'fade' : 'slide'} statusBarTranslucent onRequestClose={close}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable
-          style={[styles.backdrop, { backgroundColor: SCRIM }]}
+          style={[styles.backdrop, { backgroundColor: Scrims.base }]}
           onPress={close}
           accessibilityRole="button"
           accessibilityLabel="Close"
