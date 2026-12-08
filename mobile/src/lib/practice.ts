@@ -1,4 +1,4 @@
-/** Pure helpers for the past-questions screens (feedback round D). */
+/** Pure helpers for the past-questions and calendar screens (feedback round D, ADR-0004). */
 import type { PracticeDayDto, PracticeStatus } from '@stemreach/core';
 
 /** Row label: "Missed 3 of 8" or "8 of 8 done", plus " · practised N" once the student has practised that day. */
@@ -18,4 +18,30 @@ const PRACTISABLE: Record<PracticeStatus, boolean> = { missed: true, wrong: true
 
 export function practisable(status: string): boolean {
   return (PRACTISABLE as Record<string, boolean | undefined>)[status] === true;
+}
+
+/**
+ * A past day's state for the calendar. Something still answerable (`pending`) wins over `missed`,
+ * because the student can still act on it. An API older than ADR-0004 sends no `pending`: every
+ * unanswered question is then `missed`, as it was. Practice never changes the state.
+ */
+export type DayStatus = 'done' | 'pending' | 'missed' | 'empty';
+
+export function dayStatus(d: PracticeDayDto): DayStatus {
+  if (d.total === 0) return 'empty';
+  if ((d.pending ?? 0) > 0) return 'pending';
+  // `answered + pending + missed = total`; if a server bug breaks that, never claim "done" early.
+  return d.answered >= d.total ? 'done' : 'missed';
+}
+
+/**
+ * The days of `month` (`YYYY-MM`) keyed by date, for a month grid. Pages of `/practice/days` are
+ * newest first, so a date repeated across pages keeps the first entry seen.
+ */
+export function monthDays(days: readonly PracticeDayDto[], month: string): ReadonlyMap<string, PracticeDayDto> {
+  const out = new Map<string, PracticeDayDto>();
+  for (const d of days) {
+    if (d.date.slice(0, 7) === month && !out.has(d.date)) out.set(d.date, d);
+  }
+  return out;
 }
