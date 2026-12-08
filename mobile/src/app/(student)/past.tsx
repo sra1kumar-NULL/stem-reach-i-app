@@ -127,7 +127,7 @@ export default function PastQuestionsScreen() {
 
           {days.length === 0 ? (
             <Box className="bg-card rounded-2xl p-6 items-center gap-2">
-              <Ionicons name="time-outline" size={28} color={Accents.primary} accessible={false} />
+              <Ionicons name="time-outline" size={28} color={theme.primary} accessible={false} />
               <UIText className="text-foreground text-center" style={Type.bodyBold}>
                 No past days yet
               </UIText>

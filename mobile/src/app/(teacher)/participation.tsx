@@ -86,7 +86,7 @@ export default function ParticipationScreen() {
         ) : null}
 
         {loading ? (
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => load()} />
         ) : noActivation ? (
@@ -103,7 +103,7 @@ export default function ParticipationScreen() {
           <FlatList
             data={rows}
             keyExtractor={(r) => r.id}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={Accents.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
             renderItem={({ item }) => {
               // Pending = outlined chip in secondary text colour (>= 4.5:1 on the card in both themes).
               const chipBg = !item.done ? 'transparent' : item.completed ? Accents.success : Accents.warn;

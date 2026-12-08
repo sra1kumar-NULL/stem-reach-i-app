@@ -15,8 +15,9 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { DateDisplay } from '@/components/ui/date-display';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
+import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { getSelfStudyDb, normalizeDeckId, type LocalCard } from '@/lib/self-study-db';
 import { SQL } from '@/lib/self-study-owner';
@@ -32,6 +33,7 @@ export default function ReviewScreen() {
   const params = useLocalSearchParams<{ deckId?: string | string[] }>();
   const deckId = normalizeDeckId(params.deckId) ?? '';
   const ownerId = useSelfStudyOwner();
+  const theme = useTheme();
   const { showToast } = useToast();
   const [cards, setCards] = useState<LocalCard[]>([]);
   const [idx, setIdx] = useState(0);
@@ -165,7 +167,7 @@ export default function ReviewScreen() {
 
         {loading ? (
           <Box className="flex-1 items-center justify-center bg-background">
-            <ActivityIndicator size="large" color={Accents.primary} />
+            <ActivityIndicator size="large" color={theme.primary} />
           </Box>
         ) : !deckId ? (
           <Box className="flex-1 items-center justify-center gap-4 bg-background p-8">

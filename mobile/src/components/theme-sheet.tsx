@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Nord, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemePreference, type ThemePreference } from '@/state/theme';
 
@@ -117,7 +117,7 @@ export function ThemeSheet({ visible, onClose }: ThemeSheetProps): JSX.Element |
                     <Ionicons
                       name={option.icon}
                       size={18}
-                      color={selected ? onAccent(Accents.primary) : theme.textSecondary}
+                      color={selected ? theme.onPrimary : theme.textSecondary}
                     />
                   </Box>
 

@@ -9,6 +9,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import type { PracticeAttemptResponse, QuestionDto, SelfEval, SubmissionRequest } from '@stemreach/core';
 
@@ -57,6 +58,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
   /** Local to the card: closed whenever a card mounts; toggling never submits or changes progress. */
   const [hintOpen, setHintOpen] = useState(false);
   const reduceMotion = useReducedMotion();
+  const theme = useTheme();
   const reduceRef = useRef(reduceMotion);
   reduceRef.current = reduceMotion;
 
@@ -235,7 +237,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                     style={({ pressed }) => [
                       styles.option,
                       pressed && styles.optionPressed,
-                      isSelected && !showResult && styles.optionSelected,
+                      isSelected && !showResult && { borderColor: theme.primary, backgroundColor: theme.primarySoft },
                       isCorrectOption && styles.optionCorrect,
                       isWrongPick && styles.optionWrong,
                     ]}
@@ -406,7 +408,6 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   optionPressed: { transform: [{ scale: 0.97 }], opacity: 0.85 },
-  optionSelected: { borderColor: Accents.primary, backgroundColor: Accents.primarySoft },
   optionCorrect: { borderColor: Accents.success, backgroundColor: Accents.successSoft },
   optionWrong: { borderColor: Accents.danger, backgroundColor: Accents.dangerSoft },
   feedbackEmoji: { fontSize: 26 },

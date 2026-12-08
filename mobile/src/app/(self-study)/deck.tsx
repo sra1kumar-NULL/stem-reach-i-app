@@ -23,7 +23,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, Nord, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
@@ -201,7 +201,7 @@ export default function DeckScreen() {
       <Box className="flex-1 bg-background">
         <SafeAreaView style={styles.safe}>
           {header}
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         </SafeAreaView>
       </Box>
     );
@@ -353,7 +353,7 @@ export default function DeckScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Rename or describe this deck"
               >
-                <Ionicons name="create-outline" size={16} color={Accents.primary} />
+                <Ionicons name="create-outline" size={16} color={theme.primary} />
                 <ButtonText className="text-primary-text" style={Type.bodyBold}>
                   Edit deck
                 </ButtonText>
@@ -453,7 +453,7 @@ export default function DeckScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !canSave }}
                   >
-                    {saving ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+                    {saving ? <ActivityIndicator color={theme.onPrimary} /> : null}
                     <ButtonText style={Type.bodyBold}>{editing?.mode === 'add' ? 'Add' : 'Save'}</ButtonText>
                   </Button>
                 </View>

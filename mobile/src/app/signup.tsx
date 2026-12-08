@@ -95,7 +95,7 @@ export default function SignupScreen() {
             <Box className="bg-card rounded-3xl p-5 gap-3">
               <Box className="flex-row gap-2.5 mb-1" accessibilityRole="radiogroup" accessibilityLabel="Account type">
                 <Pressable
-                  style={({ pressed }) => [styles.roleBtn, role === 'student' && styles.roleActive, pressed && { opacity: 0.8 }]}
+                  style={({ pressed }) => [styles.roleBtn, role === 'student' && { backgroundColor: theme.primary, borderColor: theme.primary }, pressed && { opacity: 0.8 }]}
                   onPress={() => setRole('student')}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: role === 'student' }}
@@ -107,7 +107,7 @@ export default function SignupScreen() {
                   </UIText>
                 </Pressable>
                 <Pressable
-                  style={({ pressed }) => [styles.roleBtn, role === 'teacher' && styles.roleActive, pressed && { opacity: 0.8 }]}
+                  style={({ pressed }) => [styles.roleBtn, role === 'teacher' && { backgroundColor: theme.primary, borderColor: theme.primary }, pressed && { opacity: 0.8 }]}
                   onPress={() => setRole('teacher')}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: role === 'teacher' }}
@@ -214,5 +214,4 @@ const styles = {
     borderRadius: 12,
     paddingVertical: 12,
   },
-  roleActive: { backgroundColor: Accents.primary, borderColor: Accents.primary },
 } as const;

@@ -13,7 +13,7 @@ import { QuestionRow } from '@/components/question-editor/question-row';
 import { SectionButton, SectionPicker } from '@/components/question-editor/section-picker';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { syllabusStore } from '@/lib/syllabus-store';
@@ -204,7 +204,7 @@ export default function QuestionsListScreen() {
             onPress={newQuestion}
             accessibilityLabel="New question"
           >
-            <Ionicons name="add" size={18} color={Accents.primary} />
+            <Ionicons name="add" size={18} color={theme.primary} />
             <ButtonText style={[Type.bodyBold, { fontSize: 15 }]}>{narrow ? 'New' : 'New question'}</ButtonText>
           </Button>
           <Pressable
@@ -311,7 +311,7 @@ export default function QuestionsListScreen() {
         style={styles.list}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchFirst('refresh')} tintColor={Accents.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchFirst('refresh')} tintColor={theme.primary} />}
         ListEmptyComponent={
           body === 'skeleton' ? (
             <View style={{ gap: 10 }} accessibilityLabel="Loading questions" accessibilityRole="progressbar">
@@ -327,7 +327,7 @@ export default function QuestionsListScreen() {
         }
         ListFooterComponent={
           loadingMore ? (
-            <ActivityIndicator style={{ margin: 16 }} color={Accents.primary} accessibilityLabel="Loading more" />
+            <ActivityIndicator style={{ margin: 16 }} color={theme.primary} accessibilityLabel="Loading more" />
           ) : moreError ? (
             <ErrorState message={moreError} onRetry={loadMore} />
           ) : cursor == null && items.length > 0 ? (
@@ -392,10 +392,10 @@ function EmptyState({ filtered, onClear, onNew }: { filtered: boolean; onClear: 
           onPress={onNew}
           accessibilityRole="button"
           accessibilityLabel="New question"
-          style={[styles.primaryBtn, { backgroundColor: Accents.primary }]}
+          style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
         >
-          <Ionicons name="add" size={20} color={onAccent(Accents.primary)} />
-          <Text style={[Type.bodyBold, { color: onAccent(Accents.primary), fontSize: 15 }]}>New question</Text>
+          <Ionicons name="add" size={20} color={theme.onPrimary} />
+          <Text style={[Type.bodyBold, { color: theme.onPrimary, fontSize: 15 }]}>New question</Text>
         </Pressable>
       </View>
     </View>

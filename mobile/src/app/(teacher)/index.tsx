@@ -158,7 +158,7 @@ export default function ActivateScreen() {
           style={styles.flex}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={Accents.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
         >
           <View style={styles.header}>
             <Text style={[styles.date, { color: theme.textSecondary }]}>{headerDate(schoolDate ? dateFromIso(schoolDate) : new Date())}</Text>
@@ -218,7 +218,7 @@ export default function ActivateScreen() {
               <Text style={[styles.cohortLabel, { color: theme.textSecondary }]}>Who sees this?</Text>
               <View style={styles.cohortChips} accessibilityRole="radiogroup" accessibilityLabel="Target students">
                 <Pressable
-                  style={[styles.cohortChip, { borderColor: Accents.border }, selectedCohorts.length === 0 && { backgroundColor: Accents.primary, borderColor: Accents.primary }]}
+                  style={[styles.cohortChip, { borderColor: Accents.border }, selectedCohorts.length === 0 && { backgroundColor: theme.primary, borderColor: theme.primary }]}
                   onPress={() => setSelectedCohorts([])}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selectedCohorts.length === 0 }}
@@ -231,7 +231,7 @@ export default function ActivateScreen() {
                   return (
                     <Pressable
                       key={s}
-                      style={[styles.cohortChip, { borderColor: Accents.border }, active && { backgroundColor: Accents.primary, borderColor: Accents.primary }]}
+                      style={[styles.cohortChip, { borderColor: Accents.border }, active && { backgroundColor: theme.primary, borderColor: theme.primary }]}
                       onPress={() => setSelectedCohorts((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s])}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: active }}

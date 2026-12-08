@@ -8,7 +8,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { validateTemporaryPassword } from '@/lib/students';
 import type { StudentDto } from '@stemreach/core';
@@ -45,7 +45,7 @@ function ConfirmBody({ student, resetting, onSubmit, onCancel }: ConfirmProps & 
   return (
     <>
       <View style={styles.titleBlock}>
-        <View style={[styles.iconBadge, { backgroundColor: Accents.primarySoft }]}>
+        <View style={[styles.iconBadge, { backgroundColor: theme.primarySoft }]}>
           <Ionicons name="key-outline" size={24} color={theme.primaryText} />
         </View>
         <Heading accessibilityRole="header" style={[Type.heading, styles.center]}>
@@ -122,7 +122,7 @@ function ConfirmBody({ student, resetting, onSubmit, onCancel }: ConfirmProps & 
           accessibilityLabel="Reset password"
           accessibilityState={{ disabled: resetting, busy: resetting }}
         >
-          {resetting ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+          {resetting ? <ActivityIndicator color={theme.onPrimary} /> : null}
           <ButtonText style={Type.bodyBold} >
             Reset password
           </ButtonText>

@@ -6,7 +6,7 @@ import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { Box } from '@/components/ui/box';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Nord, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { initials } from '@/lib/profile';
 import { studentSubtitle } from '@/lib/students';
@@ -51,7 +51,7 @@ export const StudentRow = memo(function StudentRow({ student, today, onReset }: 
         accessibilityRole="button"
         accessibilityLabel={`Reset password for ${student.full_name}`}
         hitSlop={4}
-        style={({ pressed }) => [styles.action, { backgroundColor: Accents.primarySoft, opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.action, { backgroundColor: theme.primarySoft, opacity: pressed ? 0.6 : 1 }]}
       >
         <Ionicons name="key-outline" size={22} color={theme.primaryText} />
       </Pressable>

@@ -83,7 +83,7 @@ export function RevisionsSheet({ visible, questionId, onClose, onRestore }: Prop
           {error ? (
             <ErrorState message={error} onRetry={load} />
           ) : rows == null ? (
-            <ActivityIndicator style={{ margin: 32 }} color={Accents.primary} accessibilityLabel="Loading history" />
+            <ActivityIndicator style={{ margin: 32 }} color={theme.primary} accessibilityLabel="Loading history" />
           ) : rows.length === 0 ? (
             <Text style={[Type.body, styles.empty, { color: theme.textSecondary }]}>No earlier versions yet. Edits are recorded here.</Text>
           ) : (
@@ -100,7 +100,7 @@ export function RevisionsSheet({ visible, questionId, onClose, onRestore }: Prop
                     onPress={() => setPick(r)}
                     accessibilityRole="button"
                     accessibilityLabel={`Restore version ${r.revision_no}`}
-                    style={({ pressed }) => [styles.restore, { borderColor: Accents.primary }, pressed && { opacity: 0.6 }]}
+                    style={({ pressed }) => [styles.restore, { borderColor: theme.primary }, pressed && { opacity: 0.6 }]}
                   >
                     <Text style={[Type.bodyBold, { color: theme.primaryText }]}>Restore this version</Text>
                   </Pressable>

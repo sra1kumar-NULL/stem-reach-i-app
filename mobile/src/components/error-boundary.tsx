@@ -4,7 +4,13 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Colors, Type } from '@/constants/theme';
+
+/**
+ * Static fill/label pair: the boundary is a class component (no useTheme()) and must render even if
+ * the theme failed. The light primary pair (#3E6A84 + white, 6.0:1) reads on both page colours.
+ */
+const FALLBACK_BUTTON = { fill: Colors.light.primary, label: Colors.light.onPrimary } as const;
 
 interface Props {
   children: ReactNode;
@@ -44,6 +50,6 @@ export class ErrorBoundary extends Component<Props, State> {
 
 const styles = StyleSheet.create({
   emoji: { fontSize: 56 },
-  button: { backgroundColor: Accents.primary, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 32 },
-  buttonLabel: { ...Type.bodyBold, color: Nord.nord6, fontSize: 16 },
+  button: { backgroundColor: FALLBACK_BUTTON.fill, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 32 },
+  buttonLabel: { ...Type.bodyBold, color: FALLBACK_BUTTON.label, fontSize: 16 },
 });

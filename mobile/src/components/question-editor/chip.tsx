@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 interface ChipProps {
@@ -25,13 +25,13 @@ export function Chip({ label, selected, onPress, disabled, accessibilityLabel }:
       accessibilityState={{ selected, checked: selected, disabled: !!disabled }}
       style={({ pressed }) => [
         styles.chip,
-        { borderColor: selected ? Accents.primary : Accents.border, backgroundColor: selected ? Accents.primary : 'transparent' },
+        { borderColor: selected ? theme.primary : Accents.border, backgroundColor: selected ? theme.primary : 'transparent' },
         disabled && { opacity: 0.5 },
         pressed && { opacity: 0.7 },
       ]}
     >
-      {selected ? <Ionicons name="checkmark" size={16} color={onAccent(Accents.primary)} /> : null}
-      <Text style={[Type.bodyBold, styles.text, { color: selected ? onAccent(Accents.primary) : theme.text }]}>{label}</Text>
+      {selected ? <Ionicons name="checkmark" size={16} color={theme.onPrimary} /> : null}
+      <Text style={[Type.bodyBold, styles.text, { color: selected ? theme.onPrimary : theme.text }]}>{label}</Text>
     </Pressable>
   );
 }

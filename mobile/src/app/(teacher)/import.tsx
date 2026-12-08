@@ -17,7 +17,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, onAccent, Type } from '@/constants/theme';
+import { Accents, Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { syllabusStore } from '@/lib/syllabus-store';
@@ -322,7 +322,7 @@ export default function ImportScreen() {
               accessibilityHint="Checks every row without saving anything"
               accessibilityState={{ busy, disabled: busy || !text.trim() }}
             >
-              {phase === 'checking' ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+              {phase === 'checking' ? <ActivityIndicator color={theme.onPrimary} /> : null}
               <ButtonText style={Type.bodyBold}>{phase === 'checking' ? 'Checking…' : 'Check file'}</ButtonText>
             </Button>
 
@@ -376,7 +376,7 @@ export default function ImportScreen() {
                       accessibilityLabel="Publish immediately so students can see these questions"
                       style={styles.checkRow}
                     >
-                      <View style={[styles.checkbox, { borderColor: publish ? Accents.primary : Accents.border, backgroundColor: publish ? Accents.primary : 'transparent' }]}>
+                      <View style={[styles.checkbox, { borderColor: publish ? theme.primary : Accents.border, backgroundColor: publish ? theme.primary : 'transparent' }]}>
                         {publish ? <Ionicons name="checkmark" size={14} color="#ECEFF4" /> : null}
                       </View>
                       <UIText className="flex-1 text-sm text-foreground" style={Type.body}>
@@ -391,7 +391,7 @@ export default function ImportScreen() {
                       onPress={() => void commit()}
                       accessibilityState={{ busy, disabled: busy || result.invalid > 0 || importable === 0 }}
                     >
-                      {phase === 'importing' ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+                      {phase === 'importing' ? <ActivityIndicator color={theme.onPrimary} /> : null}
                       <ButtonText style={Type.bodyBold}>
                         {phase === 'importing' ? 'Importing…' : `Import ${importable} ${importable === 1 ? 'question' : 'questions'}`}
                       </ButtonText>
@@ -440,7 +440,7 @@ export default function ImportScreen() {
               Downloads the chapter&apos;s active questions (drafts included) as a JSON file you can re-import.
             </UIText>
             {syllabusError ? <ErrorState message={syllabusError} onRetry={() => void loadSyllabus()} /> : null}
-            {!syllabus && !syllabusError ? <ActivityIndicator color={Accents.primary} accessibilityLabel="Loading chapters" /> : null}
+            {!syllabus && !syllabusError ? <ActivityIndicator color={theme.primary} accessibilityLabel="Loading chapters" /> : null}
             <View style={styles.chapterList} accessibilityRole="radiogroup">
               {(syllabus?.chapters ?? []).map((ch) => {
                 const on = ch.id === exportChapterId;
@@ -451,7 +451,7 @@ export default function ImportScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ checked: on }}
                     accessibilityLabel={`Chapter ${ch.ncert_no}, ${ch.name}`}
-                    style={[styles.radioRow, { borderColor: on ? Accents.primary : Accents.border, backgroundColor: on ? Accents.primarySoft : 'transparent' }]}
+                    style={[styles.radioRow, { borderColor: on ? theme.primary : Accents.border, backgroundColor: on ? theme.primarySoft : 'transparent' }]}
                   >
                     <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? theme.primaryText : theme.textSecondary} />
                     <UIText className="flex-1 text-foreground" style={Type.bodySemi}>
@@ -469,7 +469,7 @@ export default function ImportScreen() {
               onPress={() => void doExport()}
               accessibilityState={{ busy: exporting, disabled: !exportChapterId || exporting }}
             >
-              {exporting ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+              {exporting ? <ActivityIndicator color={theme.onPrimary} /> : null}
               <ButtonText style={Type.bodyBold}>{Platform.OS === 'web' ? 'Download JSON' : 'Share JSON'}</ButtonText>
             </Button>
           </Box>
@@ -519,7 +519,7 @@ function TopicOption({ label, checked, onPress }: { label: string; checked: bool
       accessibilityRole="radio"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
-      style={[styles.radioRow, { borderColor: checked ? Accents.primary : Accents.border, backgroundColor: checked ? Accents.primarySoft : 'transparent' }]}
+      style={[styles.radioRow, { borderColor: checked ? theme.primary : Accents.border, backgroundColor: checked ? theme.primarySoft : 'transparent' }]}
     >
       <Ionicons name={checked ? 'radio-button-on' : 'radio-button-off'} size={20} color={checked ? theme.primaryText : theme.textSecondary} />
       <UIText className="flex-1 text-foreground" style={Type.body}>

@@ -117,7 +117,7 @@ export function CoachOverlay({ visible, onClose, topOffset }: Props) {
           style={[styles.panel, { backgroundColor: theme.background, borderColor: Accents.border }]}
         >
           {s.anchor === 'top' && (
-            <Ionicons name="arrow-up" size={22} color={Accents.primary} style={styles.upArrow} accessible={false} />
+            <Ionicons name="arrow-up" size={22} color={theme.primary} style={styles.upArrow} accessible={false} />
           )}
 
           <Illustration step={step} reduce={reduce} />
@@ -149,9 +149,9 @@ export function CoachOverlay({ visible, onClose, topOffset }: Props) {
               onPress={() => (last ? onClose() : setStep(step + 1))}
               accessibilityRole="button"
               accessibilityLabel={last ? 'Got it, close the tour' : 'Next step'}
-              style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => [styles.primary, { backgroundColor: theme.primary }, pressed && { opacity: 0.85 }]}
             >
-              <Text style={[{ color: onAccent(Accents.primary) }, Type.bodyBold, styles.btnText]}>
+              <Text style={[{ color: theme.onPrimary }, Type.bodyBold, styles.btnText]}>
                 {last ? 'Got it' : 'Next'}
               </Text>
             </Pressable>
@@ -163,6 +163,7 @@ export function CoachOverlay({ visible, onClose, topOffset }: Props) {
 }
 
 function Illustration({ step, reduce }: { step: number; reduce: boolean }): ReactNode {
+  const theme = useTheme();
   const move = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -204,12 +205,12 @@ function Illustration({ step, reduce }: { step: number; reduce: boolean }): Reac
     <View style={styles.illo} accessible={false} importantForAccessibility="no-hide-descendants">
       <View style={styles.pillRow}>
         <View style={[styles.chip, { borderColor: Accents.border }]}>
-          <Ionicons name="flash" size={14} color={Accents.primary} />
-          <Text style={[styles.chipText, Type.bodyBold]}>3/15</Text>
+          <Ionicons name="flash" size={14} color={theme.primary} />
+          <Text style={[styles.chipText, Type.bodyBold, { color: theme.primaryText }]}>3/15</Text>
         </View>
         <View style={[styles.chip, { borderColor: Accents.border }]}>
           <Ionicons name="flame" size={14} color={Accents.warn} />
-          <Text style={[styles.chipText, Type.bodyBold]}>4</Text>
+          <Text style={[styles.chipText, Type.bodyBold, { color: theme.primaryText }]}>4</Text>
         </View>
       </View>
     </View>
@@ -251,7 +252,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: 'transparent',
   },
-  chipText: { fontSize: 14, color: Accents.primary },
+  chipText: { fontSize: 14 },
   count: { fontSize: 13, textAlign: 'center' },
   title: { fontSize: 21, lineHeight: 28, textAlign: 'center' },
   body: { fontSize: 16, lineHeight: 23, textAlign: 'center' },
@@ -264,7 +265,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
-    backgroundColor: Accents.primary,
   },
   btnText: { fontSize: 16 },
 });

@@ -24,7 +24,6 @@ import { Heading } from '@/components/ui/heading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
-import { PRIMARY_SOLID } from '@/components/teacher-home/tokens';
 import { useTheme } from '@/hooks/use-theme';
 import {
   copyLastWeek,
@@ -53,7 +52,6 @@ interface PendingConfirm {
   run: () => Promise<void>;
 }
 
-const DOT_QUESTIONS = Accents.primary;
 const DOT_TOPICS = Accents.success;
 /** Day-panel cache lifetime: short, because teachers add questions/activations in other tabs. */
 const DAY_TTL_MS = 60_000;
@@ -134,7 +132,7 @@ export default function CalendarScreen() {
       if (planMode && past) display.labelExtra = ['in the past, cannot be planned'];
       if (d) {
         const dots: string[] = [];
-        if (d.created_count > 0) dots.push(DOT_QUESTIONS);
+        if (d.created_count > 0) dots.push(theme.primary);
         if (d.activated_section_count > 0) dots.push(DOT_TOPICS);
         display.dots = dots;
         display.intensity = tintFromPct(d.participation_pct);
@@ -143,7 +141,7 @@ export default function CalendarScreen() {
       }
       return display;
     },
-    [byDate, planMode, today],
+    [byDate, planMode, today, theme.primary],
   );
 
   // ── Day panel ──
@@ -401,7 +399,7 @@ export default function CalendarScreen() {
               accessibilityLabel={planMode ? 'Leave plan mode' : 'Plan ahead'}
               style={({ pressed }) => [
                 styles.pill,
-                { borderColor: planMode ? PRIMARY_SOLID : Accents.primary, backgroundColor: planMode ? PRIMARY_SOLID : 'transparent' },
+                { borderColor: theme.primary, backgroundColor: planMode ? theme.primary : 'transparent' },
                 pressed && { opacity: 0.7 },
               ]}
             >
@@ -431,7 +429,7 @@ export default function CalendarScreen() {
           />
 
           <View style={styles.legend} accessibilityLabel="Legend">
-            <LegendItem color={DOT_QUESTIONS} label="Questions added" textColor={theme.textSecondary} />
+            <LegendItem color={theme.primary} label="Questions added" textColor={theme.textSecondary} />
             <LegendItem color={DOT_TOPICS} label="Topics activated" textColor={theme.textSecondary} />
             <LegendItem color={Accents.successSoft} label="Green day = students took part" textColor={theme.textSecondary} square />
           </View>
@@ -626,11 +624,12 @@ function LegendItem({ color, label, textColor, square }: { color: string; label:
 }
 
 function Check({ state }: { state: 'on' | 'off' | 'mixed' }) {
+  const theme = useTheme();
   return (
     <View
       style={[
         styles.check,
-        { borderColor: state === 'off' ? Accents.border : PRIMARY_SOLID, backgroundColor: state === 'off' ? 'transparent' : PRIMARY_SOLID },
+        { borderColor: state === 'off' ? Accents.border : theme.primary, backgroundColor: state === 'off' ? 'transparent' : theme.primary },
       ]}
     >
       {state !== 'off' ? <Ionicons name={state === 'on' ? 'checkmark' : 'remove'} size={14} color="#ECEFF4" /> : null}
@@ -743,7 +742,7 @@ function DayPanel({
               accessibilityLabel={`Edit question: ${q.question_text}`}
               style={({ pressed }) => [styles.rowCard, { borderColor: Accents.border }, pressed && { opacity: 0.7 }]}
             >
-              <View style={[styles.legendDot, { backgroundColor: DOT_QUESTIONS }]} />
+              <View style={[styles.legendDot, { backgroundColor: theme.primary }]} />
               <UIText className="flex-1 text-foreground" style={Type.body} numberOfLines={2}>
                 {q.question_text}
               </UIText>

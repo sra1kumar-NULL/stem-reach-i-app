@@ -90,14 +90,14 @@ export default function ReportsScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => load(range)} />
         ) : (
           <FlatList
             data={report?.per_section ?? []}
             keyExtractor={(s) => s.section_id}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(range, true)} tintColor={Accents.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(range, true)} tintColor={theme.primary} />}
             renderItem={({ item }) => {
               const pct = item.attempts > 0 ? item.accuracy * 100 : 0;
               const color = item.attempts > 0 ? accuracyColor(pct) : Accents.border;

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { memo, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { StripItem } from '@/lib/feed-queue';
 
@@ -72,8 +72,8 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind }: Props
             onPress={() => onJump(item.index)}
             style={({ pressed }) => [
               styles.dot,
-              { borderColor: item.current ? Accents.primary : Accents.border },
-              item.answered && { backgroundColor: Accents.primary, borderColor: Accents.primary },
+              { borderColor: item.current ? theme.primary : Accents.border },
+              item.answered && { backgroundColor: theme.primary, borderColor: theme.primary },
               item.current && styles.dotCurrent,
               pressed && styles.pressed,
             ]}
@@ -81,7 +81,7 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind }: Props
             accessibilityLabel={`Card ${item.index + 1}${item.answered ? ', answered' : ''}`}
             accessibilityState={{ selected: item.current }}
           >
-            <Text style={[Type.bodyBold, styles.dotText, { color: item.answered ? onAccent(Accents.primary) : theme.text }]}>
+            <Text style={[Type.bodyBold, styles.dotText, { color: item.answered ? theme.onPrimary : theme.text }]}>
               {item.index + 1}
             </Text>
           </Pressable>
@@ -93,7 +93,7 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind }: Props
         disabled={nextDisabled}
         style={({ pressed }) => [
           finishing ? styles.finish : styles.arrow,
-          finishing ? { backgroundColor: Accents.primary } : { borderColor: Accents.border },
+          finishing ? { backgroundColor: theme.primary } : { borderColor: Accents.border },
           nextDisabled && styles.disabled,
           pressed && styles.pressed,
         ]}
@@ -102,7 +102,7 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind }: Props
         accessibilityState={{ disabled: nextDisabled }}
       >
         {finishing ? (
-          <Text style={[Type.bodyBold, { color: onAccent(Accents.primary) }]}>Finish</Text>
+          <Text style={[Type.bodyBold, { color: theme.onPrimary }]}>Finish</Text>
         ) : (
           <Ionicons name="chevron-down" size={22} color={theme.text} />
         )}

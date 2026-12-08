@@ -3,8 +3,8 @@ import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-n
 
 import { Accents } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useTheme } from '@/hooks/use-theme';
 
-const COLORS = [Accents.success, Accents.warn, Accents.primary, Accents.purple, Accents.teal, Accents.pink];
 const PIECES = 14;
 
 interface Piece {
@@ -19,6 +19,8 @@ export function Confetti({ fire }: { fire: boolean }) {
   const { width, height } = useWindowDimensions();
   const progress = useRef(new Animated.Value(0)).current;
   const reducedMotion = useReducedMotion();
+  const theme = useTheme();
+  const COLORS = [Accents.success, Accents.warn, theme.primary, Accents.purple, Accents.teal, Accents.pink];
 
   useEffect(() => {
     if (!fire || reducedMotion) return;

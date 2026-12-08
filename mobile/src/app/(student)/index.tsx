@@ -16,7 +16,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { LoadingScreen } from '@/components/ui/loading-screen';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
@@ -252,7 +252,7 @@ export default function FeedScreen() {
               accessible
               accessibilityLabel={`Progress: ${shownCount} of ${feed.progress.total} questions answered`}
             >
-              <Ionicons name="flash" size={14} color={Accents.primary} />
+              <Ionicons name="flash" size={14} color={theme.primary} />
               <UIText className="text-sm font-bold text-foreground" style={Type.bodyBold} numberOfLines={1}>
                 {shownCount}/{feed.progress.total}
               </UIText>
@@ -269,7 +269,7 @@ export default function FeedScreen() {
             </View>
           </View>
           <View style={[styles.barTrack, { backgroundColor: theme.track }]} accessible={false} importantForAccessibility="no-hide-descendants">
-            <Animated.View style={[styles.barFill, { width: barWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
+            <Animated.View style={[styles.barFill, { backgroundColor: theme.primary, width: barWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
           </View>
         </Box>
         <Pressable
@@ -287,11 +287,11 @@ export default function FeedScreen() {
         </Pressable>
         <Pressable
           onPress={openProfile}
-          style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.7 }]}
+          style={({ pressed }) => [styles.avatar, { backgroundColor: theme.primary }, pressed && { opacity: 0.7 }]}
           accessibilityRole="button"
           accessibilityLabel="Profile"
         >
-          <Text style={[styles.avatarText, Type.bodyBold, { color: onAccent(Accents.primary) }]} accessible={false}>
+          <Text style={[styles.avatarText, Type.bodyBold, { color: theme.onPrimary }]} accessible={false}>
             {initials(fullName)}
           </Text>
         </Pressable>
@@ -343,12 +343,11 @@ const styles = StyleSheet.create({
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   progressLabel: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4, backgroundColor: Accents.primary },
+  barFill: { height: 8, borderRadius: 4 },
   avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: Accents.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

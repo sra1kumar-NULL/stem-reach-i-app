@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Nord, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { PRIMARY_SOLID } from './tokens';
 
 interface Props {
   label: string;
@@ -27,7 +26,7 @@ export function FilterChip({ label, selected, onPress, role = 'tab' }: Props) {
       style={({ pressed }) => [
         styles.chip,
         selected
-          ? { backgroundColor: PRIMARY_SOLID, borderColor: theme.primaryText, borderWidth: 2 }
+          ? { backgroundColor: theme.primary, borderColor: theme.primaryText, borderWidth: 2 }
           : { backgroundColor: 'transparent', borderColor: theme.textSecondary, borderWidth: 1 },
         pressed && { opacity: 0.75 },
       ]}

@@ -25,7 +25,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { deleteBlockedHint, formatQuestionCounts } from '@/lib/question-editor';
@@ -139,7 +139,7 @@ export default function CatalogScreen() {
 
           <View style={styles.actionRow}>
             <Button variant="default" className="min-h-11 rounded-2xl" onPress={() => setForm({ kind: 'chapter', chapter: null })}>
-              <Ionicons name="add" size={18} color={onAccent(Accents.primary)} />
+              <Ionicons name="add" size={18} color={theme.onPrimary} />
               <ButtonText style={Type.bodyBold}>Add chapter</ButtonText>
             </Button>
             <Link href={'/(teacher)/import' as Href} asChild>
@@ -481,7 +481,7 @@ function ChapterForm({
             <ButtonText style={Type.bodyBold}>Cancel</ButtonText>
           </Button>
           <Button variant="default" className={`min-h-11 flex-1 rounded-2xl ${busy ? 'opacity-50' : ''}`} onPress={() => void submit()} disabled={busy} accessibilityState={{ busy }}>
-            {busy ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+            {busy ? <ActivityIndicator color={theme.onPrimary} /> : null}
             <ButtonText style={Type.bodyBold}>{chapter ? 'Save' : 'Add'}</ButtonText>
           </Button>
         </>
@@ -501,9 +501,9 @@ function ChapterForm({
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={cap(s)}
-                style={[styles.chip, { borderColor: on ? Accents.primary : Accents.border, backgroundColor: on ? Accents.primary : 'transparent' }]}
+                style={[styles.chip, { borderColor: on ? theme.primary : Accents.border, backgroundColor: on ? theme.primary : 'transparent' }]}
               >
-                <Text style={[styles.chipText, { color: on ? onAccent(Accents.primary) : theme.text }]}>{cap(s)}</Text>
+                <Text style={[styles.chipText, { color: on ? theme.onPrimary : theme.text }]}>{cap(s)}</Text>
               </Pressable>
             );
           })}
@@ -591,7 +591,7 @@ function TopicForm({
             <ButtonText style={Type.bodyBold}>Cancel</ButtonText>
           </Button>
           <Button variant="default" className={`min-h-11 flex-1 rounded-2xl ${busy ? 'opacity-50' : ''}`} onPress={() => void submit()} disabled={busy} accessibilityState={{ busy }}>
-            {busy ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+            {busy ? <ActivityIndicator color={theme.onPrimary} /> : null}
             <ButtonText style={Type.bodyBold}>{topic ? 'Save' : 'Add'}</ButtonText>
           </Button>
         </>
@@ -613,7 +613,7 @@ function TopicForm({
             value={includeDefault}
             onValueChange={(v) => void toggleDefault(v)}
             disabled={switchBusy || busy}
-            trackColor={{ true: Accents.primary, false: theme.track }}
+            trackColor={{ true: theme.primary, false: theme.track }}
             accessibilityRole="switch"
             accessibilityLabel="Include STEMRI questions"
             accessibilityHint="Off means only questions written by teachers are served in this topic."

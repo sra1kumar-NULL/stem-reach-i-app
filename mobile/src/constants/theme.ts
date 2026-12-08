@@ -41,14 +41,12 @@ export function onAccent(fill: string): string {
   return contrastWith(Nord.nord0) >= contrastWith(Nord.nord6) ? Nord.nord0 : Nord.nord6;
 }
 
-/** Semantic accent palette (Nord-derived) shared across light & dark mode. */
+/**
+ * Fixed Aurora accents (same in both modes) for fills that do not follow the theme, labelled with
+ * `onAccent()`. Primary is NOT here: it flips per mode, so use `theme.primary` / `theme.onPrimary`
+ * / `theme.primarySoft` (`useTheme()`), or the `bg-primary` / `text-primary-foreground` classes.
+ */
 export const Accents = {
-  /* Frost nord10 darkened (same hue) — mirrors the CSS `--primary`. nord6/white
-     labels on it reach 4.82:1 / 5.56:1 (raw nord10 gave 3.50:1 / 4.03:1).
-     This is a FILL colour: for primary-coloured text or icons on a theme
-     surface use `Colors[scheme].primaryText` instead (2.25:1 on Polar Night). */
-  primary: '#4C6A91',
-  primarySoft: 'rgba(94, 129, 172, 0.18)',
   success: Nord.nord14,
   successSoft: 'rgba(163, 190, 140, 0.18)',
   warn: Nord.nord13,

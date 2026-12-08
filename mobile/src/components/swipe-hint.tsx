@@ -3,8 +3,9 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useTheme } from '@/hooks/use-theme';
 
 /** Kept for existing imports; the shared hook is the single implementation. */
 export const useReduceMotion = useReducedMotion;
@@ -22,6 +23,7 @@ interface Props {
  * readers use the Next button instead.
  */
 export function SwipeHint({ bottom }: Props) {
+  const theme = useTheme();
   const reduce = useReduceMotion();
   const bob = useRef(new Animated.Value(0)).current;
 
@@ -48,7 +50,7 @@ export function SwipeHint({ bottom }: Props) {
       style={[styles.wrap, { bottom }]}
     >
       <Animated.View style={[styles.pill, { transform: [{ translateY: bob }] }]}>
-        <Ionicons name="chevron-up" size={16} color={Accents.primary} />
+        <Ionicons name="chevron-up" size={16} color={theme.primary} />
         <UIText className="text-muted-foreground" style={[Type.bodySemi, styles.text]}>
           {SWIPE_CUE_COPY}
         </UIText>

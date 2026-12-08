@@ -169,7 +169,7 @@ export default function ProfileScreen() {
     me.srs.learned === 0 &&
     me.srs.reviewed === 0;
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  const avatarBg = isStudent ? Accents.primary : Accents.purple;
+  const avatarBg = isStudent ? theme.primary : Accents.purple;
 
   return (
     <Box className="flex-1 bg-background">
@@ -328,7 +328,7 @@ export default function ProfileScreen() {
                         <Stat icon="flame" color={Accents.warn} label="Streak" value={`${me.streak.current}`} suffix="days" />
                         <Stat icon="trophy" color={Accents.purple} label="Best streak" value={`${me.streak.best}`} suffix="days" />
                         <Stat icon="checkmark-circle" color={Accents.success} label="Accuracy" value={percent(me.totals.accuracy)} />
-                        <Stat icon="help-circle" color={Accents.primary} label="Answered" value={`${me.totals.questions_answered}`} />
+                        <Stat icon="help-circle" color={theme.primary} label="Answered" value={`${me.totals.questions_answered}`} />
                       </View>
                       <UIText className="text-xs text-muted-foreground" style={Type.bodyBold}>
                         Deck cards due
@@ -501,7 +501,7 @@ function Row({
       accessibilityLabel={[label, value, hint].filter(Boolean).join(', ')}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
     >
-      <Ionicons name={icon} size={20} color={Accents.primary} />
+      <Ionicons name={icon} size={20} color={theme.primary} />
       <View style={styles.rowText}>
         <UIText className="text-base text-foreground" style={Type.bodySemi}>
           {label}
@@ -540,8 +540,9 @@ function Stat({ icon, color, label, value, suffix }: { icon: IconName; color: st
 }
 
 function Chip({ label, value }: { label: string; value: number }) {
+  const theme = useTheme();
   return (
-    <View style={[styles.chip, { backgroundColor: Accents.primarySoft }]}>
+    <View style={[styles.chip, { backgroundColor: theme.primarySoft }]}>
       <UIText className="text-sm text-foreground" style={Type.bodyBold}>
         {value}
       </UIText>

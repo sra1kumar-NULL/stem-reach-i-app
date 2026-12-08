@@ -16,7 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { type JSX, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   addDays,
@@ -231,11 +231,11 @@ export function MonthGrid({
               const tintBase = display?.intensityColor ?? Accents.success;
               const bg =
                 isSelected
-                  ? Accents.primary
+                  ? theme.primary
                   : display?.intensity != null
                     ? hexToRgba(tintBase, display.intensity)
                     : 'transparent';
-              const textColor = isSelected ? onAccent(Accents.primary) : theme.text;
+              const textColor = isSelected ? theme.onPrimary : theme.text;
               const label =
                 display?.accessibilityLabel ??
                 dayAccessibilityLabel(cell.date, display?.summary, [
@@ -271,7 +271,7 @@ export function MonthGrid({
                       styles.cell,
                       {
                         backgroundColor: bg,
-                        borderColor: isToday ? Accents.primary : 'transparent',
+                        borderColor: isToday ? theme.primary : 'transparent',
                         opacity: disabled ? 0.35 : loading ? 0.6 : pressed ? 0.75 : 1,
                       },
                     ]}
@@ -297,7 +297,7 @@ export function MonthGrid({
                               style={[
                                 styles.dot,
                                 { backgroundColor: c },
-                                isSelected && { borderWidth: 1, borderColor: onAccent(Accents.primary) },
+                                isSelected && { borderWidth: 1, borderColor: theme.onPrimary },
                               ]}
                             />
                           ))}

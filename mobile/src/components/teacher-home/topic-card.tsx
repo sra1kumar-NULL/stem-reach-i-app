@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Accents, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { liveQuestions, topicA11yLabel, topicTitle, type TopicRow } from '@/lib/teacher-home';
 import { CheckBox } from './checkbox';
@@ -27,7 +27,7 @@ function TopicCardBase({ topic, chapterName, selected, wasActive, onToggle }: Pr
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: theme.backgroundElement },
-        selected && styles.cardOn,
+        selected && { borderColor: theme.primary },
         pressed && { opacity: 0.8 },
       ]}
     >
@@ -58,7 +58,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
   },
-  cardOn: { borderColor: Accents.primary },
   body: { flex: 1, gap: 1 },
   no: { ...Type.bodyBold, fontSize: 12, letterSpacing: 0.4 },
   title: { ...Type.bodySemi, fontSize: 15, lineHeight: 20 },

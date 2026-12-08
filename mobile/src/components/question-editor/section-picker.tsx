@@ -146,7 +146,7 @@ function Row({ label, hint, selected, onPress }: { label: string; hint?: string;
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={hint ? `${label}, ${hint}` : label}
-      style={({ pressed }) => [styles.row, selected && { backgroundColor: Accents.primarySoft }, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [styles.row, selected && { backgroundColor: theme.primarySoft }, pressed && { opacity: 0.7 }]}
     >
       <View style={{ flex: 1 }}>
         <Text style={[Type.bodySemi, { color: theme.text }]}>{label}</Text>

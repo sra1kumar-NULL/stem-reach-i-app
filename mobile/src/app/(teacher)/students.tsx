@@ -13,7 +13,7 @@ import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { copyText } from '@/lib/copy-text';
 import { toFriendlyError } from '@/lib/friendly-error';
@@ -161,10 +161,10 @@ export default function StudentsScreen() {
                     accessibilityState={{ checked: active }}
                     style={[
                       styles.chip,
-                      { backgroundColor: active ? Accents.primary : theme.backgroundElement, borderColor: active ? Accents.primary : Accents.border },
+                      { backgroundColor: active ? theme.primary : theme.backgroundElement, borderColor: active ? theme.primary : Accents.border },
                     ]}
                   >
-                    <UIText style={[Type.bodyBold, { color: active ? onAccent(Accents.primary) : theme.text, fontSize: 14 }]}>{c ?? 'All'}</UIText>
+                    <UIText style={[Type.bodyBold, { color: active ? theme.onPrimary : theme.text, fontSize: 14 }]}>{c ?? 'All'}</UIText>
                   </Pressable>
                 );
               })}
