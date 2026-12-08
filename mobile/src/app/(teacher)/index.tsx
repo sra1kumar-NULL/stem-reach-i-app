@@ -224,7 +224,7 @@ export default function ActivateScreen() {
                   accessibilityState={{ checked: selectedCohorts.length === 0 }}
                   accessibilityLabel="All students"
                 >
-                  <Text style={[styles.cohortChipText, { color: selectedCohorts.length === 0 ? '#fff' : theme.text }]}>All students</Text>
+                  <Text style={[styles.cohortChipText, { color: selectedCohorts.length === 0 ? theme.onPrimary : theme.text }]}>All students</Text>
                 </Pressable>
                 {sections.map((s) => {
                   const active = selectedCohorts.includes(s);
@@ -237,7 +237,7 @@ export default function ActivateScreen() {
                       accessibilityState={{ checked: active }}
                       accessibilityLabel={`Target ${s}`}
                     >
-                      <Text style={[styles.cohortChipText, { color: active ? '#fff' : theme.text }]}>{s}</Text>
+                      <Text style={[styles.cohortChipText, { color: active ? theme.onPrimary : theme.text }]}>{s}</Text>
                     </Pressable>
                   );
                 })}

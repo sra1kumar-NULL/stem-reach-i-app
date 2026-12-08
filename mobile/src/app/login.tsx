@@ -164,7 +164,7 @@ export default function LoginScreen() {
 
             <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={submit} disabled={busy} accessibilityState={{ busy }}>
               {busy ? (
-                <ActivityIndicator color={Nord.nord6} />
+                <ActivityIndicator color={theme.onPrimary} />
               ) : (
                 <ButtonText style={Type.bodyBold}>Sign in</ButtonText>
               )}

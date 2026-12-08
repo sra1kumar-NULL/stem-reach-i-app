@@ -53,8 +53,9 @@ const light = {
   onPrimary: '#FFFFFF',
   /** `primary` at 15% alpha: selected rows, icon wells. */
   primarySoft: '#3E6A8426',
-  /** Solid destructive fill: a white label reaches 6.24:1. */
+  /** Solid destructive fill and its label (white reaches 6.24:1). */
   destructive: '#A33F4A',
+  onDestructive: '#FFFFFF',
   /** "Show answer". */
   reveal: Nord.nord13,
   onReveal: Nord.nord0,
@@ -105,6 +106,7 @@ const dark = {
   onPrimary: '#1E222A',
   primarySoft: '#88C0D026',
   destructive: '#A33F4A',
+  onDestructive: '#FFFFFF',
   reveal: Nord.nord13,
   onReveal: '#1E222A',
   progress: Nord.nord13,
@@ -181,6 +183,7 @@ export const CSS_VAR_TO_COLOR = {
   '--primary': 'primary',
   '--primary-foreground': 'onPrimary',
   '--destructive': 'destructive',
+  '--destructive-foreground': 'onDestructive',
   '--reveal': 'reveal',
   '--on-reveal': 'onReveal',
   '--progress': 'progress',

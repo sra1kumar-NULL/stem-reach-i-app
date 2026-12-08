@@ -22,6 +22,7 @@ import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
 import { Nord, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useTheme } from '@/hooks/use-theme';
 
 export interface ConfirmSheetProps {
   /** Toggles the sheet; returning it to `false` re-arms the confirm button. */
@@ -64,6 +65,7 @@ export function ConfirmSheet({
 }: ConfirmSheetProps): JSX.Element | null {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
+  const theme = useTheme();
 
   // `confirmReady` is the visible half of the lock (spinner + disabled button
   // from the first tap); the ref closes the same-frame gap before React
@@ -162,7 +164,7 @@ export function ConfirmSheet({
               accessibilityLabel={confirmLabel}
               accessibilityState={{ disabled: busy, busy }}
             >
-              {busy ? <ActivityIndicator color={Nord.nord6} /> : null}
+              {busy ? <ActivityIndicator color={destructive ? theme.onDestructive : theme.onPrimary} /> : null}
               <ButtonText style={Type.bodyBold}>{confirmLabel}</ButtonText>
             </Button>
           </View>

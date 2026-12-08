@@ -6,7 +6,7 @@ import { AuthField, AuthShell } from '@/components/auth-shell';
 import { useToast } from '@/components/toast';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { Nord, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { parseRecoveryError, validateNewPassword } from '@/lib/auth-links';
 import { initialUrlHash, useAuth } from '@/state/auth';
@@ -115,7 +115,7 @@ export default function ResetPasswordScreen() {
       )}
 
       <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={submit} disabled={busy} accessibilityState={{ disabled: busy, busy }}>
-        {busy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={Type.bodyBold}>Update password</ButtonText>}
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <ButtonText style={Type.bodyBold}>Update password</ButtonText>}
       </Button>
     </AuthShell>
   );

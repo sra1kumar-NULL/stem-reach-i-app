@@ -33,6 +33,7 @@
       --primary: 62 106 132;
       --primary-foreground: 255 255 255;
       --destructive: 163 63 74;
+      --destructive-foreground: 255 255 255;
       --reveal: 235 203 139;
       --on-reveal: 46 52 64;
       --progress: 166 124 30;
@@ -90,6 +91,7 @@
       --primary: 136 192 208;
       --primary-foreground: 30 34 42;
       --destructive: 163 63 74;
+      --destructive-foreground: 255 255 255;
       --reveal: 235 203 139;
       --on-reveal: 30 34 42;
       --progress: 235 203 139;
@@ -136,6 +138,7 @@
   --color-muted: rgb(var(--muted));
   --color-muted-foreground: rgb(var(--muted-foreground));
   --color-destructive: rgb(var(--destructive));
+  --color-destructive-foreground: rgb(var(--destructive-foreground));
   --color-foreground: rgb(var(--foreground));
   --color-border: rgb(var(--border));
   --color-input: rgb(var(--input));

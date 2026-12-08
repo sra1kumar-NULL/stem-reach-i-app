@@ -377,7 +377,7 @@ export default function ImportScreen() {
                       style={styles.checkRow}
                     >
                       <View style={[styles.checkbox, { borderColor: publish ? theme.primary : Accents.border, backgroundColor: publish ? theme.primary : 'transparent' }]}>
-                        {publish ? <Ionicons name="checkmark" size={14} color="#ECEFF4" /> : null}
+                        {publish ? <Ionicons name="checkmark" size={14} color={theme.onPrimary} /> : null}
                       </View>
                       <UIText className="flex-1 text-sm text-foreground" style={Type.body}>
                         Publish immediately. Otherwise they are saved as drafts for you to review.

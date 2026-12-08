@@ -6,10 +6,11 @@ import { AuthField, AuthShell } from '@/components/auth-shell';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { Nord, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { cooldownRemaining, isValidEmail } from '@/lib/auth-links';
 import { EMAIL_RESET_ENABLED } from '@/lib/features';
 import { useAuth } from '@/state/auth';
+import { useTheme } from '@/hooks/use-theme';
 
 const TEACHER_STEPS = [
   'Tell your teacher you forgot your password.',
@@ -68,6 +69,7 @@ export default function ForgotPasswordScreen() {
 
 /** Email-a-link form (only rendered when email reset is switched on). The success copy is identical for known and unknown addresses. */
 function EmailResetForm() {
+  const theme = useTheme();
   const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,7 +143,7 @@ function EmailResetForm() {
         accessibilityState={{ disabled: busy || wait > 0, busy }}
       >
         {busy ? (
-          <ActivityIndicator color={Nord.nord6} />
+          <ActivityIndicator color={theme.onPrimary} />
         ) : (
           <ButtonText style={Type.bodyBold}>
             {wait > 0 ? `Send again in ${wait}s` : sent ? 'Send again' : 'Send reset link'}

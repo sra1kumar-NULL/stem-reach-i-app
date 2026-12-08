@@ -10,7 +10,7 @@ import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { AuthField } from '@/components/auth-shell';
 import { useRouteGuard } from '@/hooks/use-route-guard';
 import { useTheme } from '@/hooks/use-theme';
@@ -101,7 +101,7 @@ export default function SignupScreen() {
                   accessibilityState={{ checked: role === 'student' }}
                   accessibilityLabel="Student"
                 >
-                  <Ionicons name="school-outline" size={18} color={role === 'student' ? Nord.nord6 : theme.textSecondary} />
+                  <Ionicons name="school-outline" size={18} color={role === 'student' ? theme.onPrimary : theme.textSecondary} />
                   <UIText className={`font-semibold ${role === 'student' ? 'text-primary-foreground' : 'text-muted-foreground'}`} style={Type.bodySemi}>
                     Student
                   </UIText>
@@ -113,7 +113,7 @@ export default function SignupScreen() {
                   accessibilityState={{ checked: role === 'teacher' }}
                   accessibilityLabel="Teacher"
                 >
-                  <Ionicons name="person-outline" size={18} color={role === 'teacher' ? Nord.nord6 : theme.textSecondary} />
+                  <Ionicons name="person-outline" size={18} color={role === 'teacher' ? theme.onPrimary : theme.textSecondary} />
                   <UIText className={`font-semibold ${role === 'teacher' ? 'text-primary-foreground' : 'text-muted-foreground'}`} style={Type.bodySemi}>
                     Teacher
                   </UIText>
@@ -187,7 +187,7 @@ export default function SignupScreen() {
               )}
 
               <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={submit} disabled={busy} accessibilityState={{ busy }}>
-                {busy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={Type.bodyBold}>Create account</ButtonText>}
+                {busy ? <ActivityIndicator color={theme.onPrimary} /> : <ButtonText style={Type.bodyBold}>Create account</ButtonText>}
               </Button>
             </Box>
           </ScrollView>

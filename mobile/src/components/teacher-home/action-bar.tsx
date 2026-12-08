@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Accents, Nord, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { actionLabel, barHint, canSubmit, liveQuestions, plural } from '@/lib/teacher-home';
 
@@ -37,7 +37,7 @@ export function ActionBar({ topics, questions, hasActivation, changed, busy, onP
         aria-busy={busy}
         style={({ pressed }) => [styles.btn, { backgroundColor: theme.primary }, disabled && { opacity: 0.55 }, pressed && { opacity: 0.85 }]}
       >
-        {busy ? <ActivityIndicator color={Nord.nord6} /> : <Text style={styles.btnText}>{label}</Text>}
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={[styles.btnText, { color: theme.onPrimary }]}>{label}</Text>}
       </Pressable>
     </View>
   );
@@ -49,5 +49,5 @@ const styles = StyleSheet.create({
   count: { ...Type.bodyBold, fontSize: 14 },
   sub: { ...Type.body, fontSize: 12 },
   btn: { minHeight: 48, minWidth: 120, maxWidth: '55%', paddingHorizontal: 16, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  btnText: { ...Type.bodyBold, fontSize: 15, color: Nord.nord6, textAlign: 'center' },
+  btnText: { ...Type.bodyBold, fontSize: 15, textAlign: 'center' },
 });

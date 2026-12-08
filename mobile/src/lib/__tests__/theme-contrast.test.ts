@@ -91,8 +91,8 @@ for (const mode of MODES) {
     assert.ok(ratio(c.onPrimary, c.primary) >= 4.5, `${ratio(c.onPrimary, c.primary).toFixed(2)}`);
   });
 
-  test(`${mode} destructive fill carries a 4.5:1 white label`, () => {
-    assert.ok(ratio('#FFFFFF', c.destructive) >= 4.5);
+  test(`${mode} destructive fill carries a 4.5:1 onDestructive label`, () => {
+    assert.ok(ratio(c.onDestructive, c.destructive) >= 4.5);
   });
 
   test(`${mode} error text is readable on the card and the page`, () => {

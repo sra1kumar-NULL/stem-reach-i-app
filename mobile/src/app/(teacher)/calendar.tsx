@@ -403,8 +403,8 @@ export default function CalendarScreen() {
                 pressed && { opacity: 0.7 },
               ]}
             >
-              <Ionicons name={planMode ? 'close' : 'calendar-outline'} size={16} color={planMode ? '#ECEFF4' : theme.primaryText} />
-              <Text style={[styles.pillText, { color: planMode ? '#ECEFF4' : theme.primaryText }]}>
+              <Ionicons name={planMode ? 'close' : 'calendar-outline'} size={16} color={planMode ? theme.onPrimary : theme.primaryText} />
+              <Text style={[styles.pillText, { color: planMode ? theme.onPrimary : theme.primaryText }]}>
                 {planMode ? 'Done' : 'Plan ahead'}
               </Text>
             </Pressable>
@@ -632,7 +632,7 @@ function Check({ state }: { state: 'on' | 'off' | 'mixed' }) {
         { borderColor: state === 'off' ? Accents.border : theme.primary, backgroundColor: state === 'off' ? 'transparent' : theme.primary },
       ]}
     >
-      {state !== 'off' ? <Ionicons name={state === 'on' ? 'checkmark' : 'remove'} size={14} color="#ECEFF4" /> : null}
+      {state !== 'off' ? <Ionicons name={state === 'on' ? 'checkmark' : 'remove'} size={14} color={theme.onPrimary} /> : null}
     </View>
   );
 }
