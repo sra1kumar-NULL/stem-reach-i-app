@@ -45,3 +45,22 @@ export function monthDays(days: readonly PracticeDayDto[], month: string): Reado
   }
   return out;
 }
+
+export const LATE_TOAST_EXPIRED = 'This day has closed. You can still practise its questions.';
+export const LATE_TOAST_GONE = 'That question no longer counts for this day. The day has been refreshed.';
+
+/** What the day view does when a late answer (a past day's pending question) is refused. */
+export type LateSubmitOutcome = { kind: 'reload'; toast: string } | { kind: 'retry' };
+
+/**
+ * Any 4xx on a late submit means the day changed under the student (ADR-0004: 409 `not_pending` /
+ * `day_expired`; a pre-ADR-0004 API answers a past set with a 409 "not today's"; 404 when the day
+ * is gone): reload the day and say so in a toast, never an error screen. Our own copy, never the
+ * server message (the old API's tells the student to refresh today's feed). 5xx, offline, timeout
+ * and anything unrecognised keep the card with its inline Retry. ApiError is recognised by shape.
+ */
+export function lateSubmitOutcome(error: unknown): LateSubmitOutcome {
+  const e = (typeof error === 'object' && error !== null ? error : {}) as { status?: unknown; code?: unknown };
+  if (typeof e.status !== 'number' || e.status < 400 || e.status > 499) return { kind: 'retry' };
+  return { kind: 'reload', toast: e.code === 'day_expired' ? LATE_TOAST_EXPIRED : LATE_TOAST_GONE };
+}

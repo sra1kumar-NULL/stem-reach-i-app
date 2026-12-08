@@ -2,7 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { PracticeDayDto } from '@stemreach/core';
-import { dayLabel, dayStatus, monthDays, practisable, type DayStatus } from '../practice.ts';
+import {
+  dayLabel,
+  dayStatus,
+  LATE_TOAST_EXPIRED,
+  LATE_TOAST_GONE,
+  lateSubmitOutcome,
+  monthDays,
+  practisable,
+  type DayStatus,
+} from '../practice.ts';
 
 const day = (id: string, o: Partial<PracticeDayDto> = {}): PracticeDayDto => ({
   daily_set_id: id,
@@ -89,4 +98,37 @@ test('monthDays: empty input and a month with no days', () => {
 test('DayStatus lists exactly the four states', () => {
   const all: Record<DayStatus, true> = { done: true, pending: true, missed: true, empty: true };
   assert.equal(Object.keys(all).length, 4);
+});
+
+/** Same shape as ApiError in api/client.ts (recognised by shape, so this file needs no React Native). */
+const apiError = (status: number, code: string, message = 'from the server') => Object.assign(new Error(message), { status, code });
+
+test('lateSubmitOutcome: day_expired reloads the day with its own toast', () => {
+  assert.deepEqual(lateSubmitOutcome(apiError(409, 'day_expired')), { kind: 'reload', toast: LATE_TOAST_EXPIRED });
+});
+
+test('lateSubmitOutcome: not_pending reloads the day', () => {
+  assert.deepEqual(lateSubmitOutcome(apiError(409, 'not_pending')), { kind: 'reload', toast: LATE_TOAST_GONE });
+});
+
+test("lateSubmitOutcome: the pre-ADR-0004 API's 409 \"not today's\" reloads the day (condition 8)", () => {
+  const r = lateSubmitOutcome(apiError(409, 'conflict', "this revision set is not today's — refresh to get today's questions"));
+  assert.deepEqual(r, { kind: 'reload', toast: LATE_TOAST_GONE }, 'the old server message is never shown');
+});
+
+test('lateSubmitOutcome: every other 4xx reloads the day too', () => {
+  const cases = [[400, 'bad_request'], [403, 'forbidden'], [404, 'not_found'], [422, 'invalid'], [429, 'rate_limited'], [499, 'x']] as const;
+  for (const [status, code] of cases) {
+    assert.equal(lateSubmitOutcome(apiError(status, code)).kind, 'reload', `${status} ${code}`);
+  }
+});
+
+test('lateSubmitOutcome: 5xx, offline, timeout and unknown errors keep the card for a retry', () => {
+  assert.deepEqual(lateSubmitOutcome(apiError(500, 'internal')), { kind: 'retry' });
+  assert.deepEqual(lateSubmitOutcome(apiError(503, 'unavailable')), { kind: 'retry' });
+  assert.deepEqual(lateSubmitOutcome(apiError(0, 'offline')), { kind: 'retry' });
+  assert.deepEqual(lateSubmitOutcome(apiError(0, 'timeout')), { kind: 'retry' });
+  assert.deepEqual(lateSubmitOutcome(new TypeError('Network request failed')), { kind: 'retry' });
+  assert.deepEqual(lateSubmitOutcome('boom'), { kind: 'retry' });
+  assert.deepEqual(lateSubmitOutcome(null), { kind: 'retry' });
 });
