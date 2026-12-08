@@ -72,7 +72,7 @@ export function pendingUntil(setDate: string): string {
   return addDaysIso(setDate, PENDING_DAYS);
 }
 
-type PoolQuestion = { id: string; sectionId: string };
+export type PoolQuestion = { id: string; sectionId: string };
 
 export interface WindowInput<Q extends PoolQuestion> {
   today: string;
@@ -82,7 +82,7 @@ export interface WindowInput<Q extends PoolQuestion> {
   onFeedToday: ReadonlySet<string>;
   /** Servable questions of the days' topics in the student's language, ordered by id. */
   pool: readonly Q[];
-  /** Questions the student ever answered (any set) or practised. */
+  /** Pool questions the student ever answered (any set) or practised; only pool ids are looked up. */
   seen: ReadonlySet<string>;
   /** Every answer per set, servable or not (an archived question still counts toward its topic). */
   answeredBySet: ReadonlyMap<string, readonly PoolQuestion[]>;

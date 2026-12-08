@@ -5,13 +5,13 @@
  * and late answers in POST /api/submissions all share one loader
  * (`loadWindow`) and one classifier (`classifyWindow`).
  */
-import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { dailySetSections, dailySets, practiceAttempts, questions, submissions, type Profile } from "@stemreach/core/db/schema";
 import { addDaysIso, PENDING_DAYS, todayInTz, type PracticeAnswerReview, type PracticeStatus } from "@stemreach/core";
 import { cohortVisibleSql } from "./cohort.js";
 import { isLateSql } from "./dates.js";
 import { notFound, type AppContext } from "./http.js";
-import { classifyWindow, dayMissed, practiceEligibility, practiceSections, type WindowDay, type WindowInput } from "./practice.js";
+import { classifyWindow, dayMissed, practiceEligibility, practiceSections, type PoolQuestion, type WindowDay, type WindowInput } from "./practice.js";
 import { servableWhere } from "./reviews.js";
 
 type QuestionRow = typeof questions.$inferSelect;
@@ -50,11 +50,11 @@ export async function loadDay(ctx: AppContext, profile: Profile, setId: string, 
   return { set, eligibility: practiceEligibility({ setDate: set.setDate, today, joinedOn: joinedOn(profile, ctx.timezone) }) };
 }
 
-export interface LoadedWindow {
-  input: WindowInput<QuestionRow>;
+export interface LoadedWindow<Q extends PoolQuestion = QuestionRow> {
+  input: WindowInput<Q>;
   /** classifyWindow(input): the window days plus `extra`, oldest first. */
-  days: WindowDay<QuestionRow>[];
-  byId: Map<string, WindowDay<QuestionRow>>;
+  days: WindowDay<Q>[];
+  byId: Map<string, WindowDay<Q>>;
 }
 
 /**
@@ -64,16 +64,37 @@ export interface LoadedWindow {
  * which are classified too (outside the window: nothing pending).
  * Reads, in order: window sets, set sections, today's sections; then, only
  * when some topic counts: the servable pool (student's language, by id), the
- * student's answers in those topics (any set: counts per set and "seen"),
- * their practice attempts in those topics ("seen").
+ * student's answers in those topics that are in a loaded set (counts per set)
+ * or on a pool question ("seen"), their practice attempts on pool questions
+ * ("seen"). History reads are bounded by the window and the pool, never the
+ * student's whole history.
+ * The pool holds only `{ id, sectionId }` unless `content` is set (the day
+ * view renders the questions; the day list and late answers only count).
  */
 export async function loadWindow(
   ctx: AppContext,
   profile: Profile,
   studentId: string,
   today: string,
+  extra?: readonly { id: string; date: string }[],
+  opts?: { content?: false },
+): Promise<LoadedWindow<PoolQuestion>>;
+export async function loadWindow(
+  ctx: AppContext,
+  profile: Profile,
+  studentId: string,
+  today: string,
+  extra: readonly { id: string; date: string }[],
+  opts: { content: true },
+): Promise<LoadedWindow<QuestionRow>>;
+export async function loadWindow(
+  ctx: AppContext,
+  profile: Profile,
+  studentId: string,
+  today: string,
   extra: readonly { id: string; date: string }[] = [],
-): Promise<LoadedWindow> {
+  opts: { content?: boolean } = {},
+): Promise<LoadedWindow<PoolQuestion>> {
   const joined = joinedOn(profile, ctx.timezone);
   const from = addDaysIso(today, -PENDING_DAYS);
   const windowSets = await ctx.db
@@ -89,8 +110,8 @@ export async function loadWindow(
   const sets = new Map<string, { id: string; date: string }>();
   for (const s of [...windowSets, ...extra]) sets.set(s.id, { id: s.id, date: s.date });
 
-  const empty = (onFeedToday: ReadonlySet<string>): LoadedWindow => {
-    const input: WindowInput<QuestionRow> = { today, days: [], onFeedToday, pool: [], seen: new Set(), answeredBySet: new Map() };
+  const empty = (onFeedToday: ReadonlySet<string>): LoadedWindow<PoolQuestion> => {
+    const input: WindowInput<PoolQuestion> = { today, days: [], onFeedToday, pool: [], seen: new Set(), answeredBySet: new Map() };
     return { input, days: [], byId: new Map() };
   };
   if (sets.size === 0) return empty(new Set());
@@ -113,26 +134,33 @@ export async function loadWindow(
   const days = [...sets.values()].map((s) => ({ id: s.id, date: s.date, sections: sectionsBySet.get(s.id) ?? [] }));
   const counted = [...new Set(days.flatMap((d) => practiceSections(d.sections, onFeedToday)))];
 
-  let pool: QuestionRow[] = [];
+  let pool: PoolQuestion[] = [];
   const seen = new Set<string>();
   const answeredBySet = new Map<string, { id: string; sectionId: string }[]>();
   if (counted.length > 0) {
-    pool = await ctx.db
-      .select()
-      .from(questions)
-      .where(and(inArray(questions.sectionId, counted), servableWhere(profile.questionLanguage)))
-      .orderBy(asc(questions.id));
-    // Every answer counts, servable or not (an archived question still counts toward its topic).
+    const servablePool = and(inArray(questions.sectionId, counted), servableWhere(profile.questionLanguage));
+    pool = opts.content
+      ? await ctx.db.select().from(questions).where(servablePool).orderBy(asc(questions.id))
+      : await ctx.db.select({ id: questions.id, sectionId: questions.sectionId }).from(questions).where(servablePool).orderBy(asc(questions.id));
+    const poolIds = pool.map((q) => q.id);
+    // Answers in a loaded set count toward that day, servable or not (an archived
+    // question still counts toward its topic); answers in any other set matter
+    // only when they make a pool question "seen".
     const answers = await ctx.db
       .select({ dailySetId: submissions.dailySetId, questionId: submissions.questionId, sectionId: questions.sectionId })
       .from(submissions)
       .innerJoin(questions, eq(questions.id, submissions.questionId))
-      .where(and(eq(submissions.studentId, studentId), inArray(questions.sectionId, counted)));
+      .where(
+        and(
+          eq(submissions.studentId, studentId),
+          inArray(questions.sectionId, counted),
+          or(inArray(submissions.dailySetId, setIds), inArray(submissions.questionId, poolIds)),
+        ),
+      );
     const attempts = await ctx.db
       .select({ questionId: practiceAttempts.questionId })
       .from(practiceAttempts)
-      .innerJoin(questions, eq(questions.id, practiceAttempts.questionId))
-      .where(and(eq(practiceAttempts.studentId, studentId), inArray(questions.sectionId, counted)))
+      .where(and(eq(practiceAttempts.studentId, studentId), inArray(practiceAttempts.questionId, poolIds)))
       .groupBy(practiceAttempts.questionId);
     for (const a of answers) {
       seen.add(a.questionId);
@@ -144,13 +172,13 @@ export async function loadWindow(
     for (const a of attempts) seen.add(a.questionId);
   }
 
-  const input: WindowInput<QuestionRow> = { today, days, onFeedToday, pool, seen, answeredBySet };
+  const input: WindowInput<PoolQuestion> = { today, days, onFeedToday, pool, seen, answeredBySet };
   const classified = classifyWindow(input);
   return { input, days: classified, byId: new Map(classified.map((d) => [d.id, d])) };
 }
 
 /** The window day a question is pending on, if any (a question is pending on at most one day). */
-export function pendingDayOf(window: LoadedWindow, questionId: string): WindowDay<QuestionRow> | undefined {
+export function pendingDayOf<Q extends PoolQuestion>(window: LoadedWindow<Q>, questionId: string): WindowDay<Q> | undefined {
   return window.days.find((d) => d.inWindow && d.pendingQuestions.some((q) => q.id === questionId));
 }
 
@@ -171,7 +199,7 @@ export async function dayQuestions(
   set: DaySet,
   today: string,
 ): Promise<{ items: DayItem[]; day: WindowDay<QuestionRow> | undefined; window: LoadedWindow }> {
-  const window = await loadWindow(ctx, profile, studentId, today, [{ id: set.id, date: set.setDate }]);
+  const window = await loadWindow(ctx, profile, studentId, today, [{ id: set.id, date: set.setDate }], { content: true });
   const day = window.byId.get(set.id);
 
   const answered = await ctx.db

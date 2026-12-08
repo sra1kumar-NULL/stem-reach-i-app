@@ -63,9 +63,9 @@ const answer = (setId: string, questionId: string) => ({ dailySetId: setId, ques
 
 /**
  * loadWindow reads, in order: window sets, set sections, today's sections, the
- * servable pool, the student's answers in those topics (any set), their
- * practice attempts in those topics. Pool, answers and attempts are skipped
- * when no topic counts.
+ * servable pool, the student's answers in those topics (in a loaded set or on
+ * a pool question), their practice attempts on pool questions. Pool, answers
+ * and attempts are skipped when no topic counts.
  */
 type Win = { windowSets?: unknown[]; links?: unknown[]; onFeed?: unknown[]; pool?: unknown[]; answers?: unknown[]; attempts?: unknown[] };
 const windowReads = (w: Win): unknown[][] => [w.windowSets ?? [], w.links ?? [], w.onFeed ?? [], w.pool ?? [], w.answers ?? [], w.attempts ?? []];
@@ -187,6 +187,36 @@ test("GET /days counts every answer of the day, servable or not (switching STEMR
   const answersWhere = spy.wheres.map(tryRender).find((s) => s.includes('"submissions"."student_id"'));
   assert.ok(answersWhere, "the answers read filters by the student");
   assert.ok(!answersWhere.includes("include_default"), answersWhere);
+});
+
+test("loadWindow's history reads are bounded: answers by the loaded sets or the pool, attempts by the pool; the day list reads a narrow pool", async () => {
+  const pool = [qrow(Q1), qrow(Q2)];
+  const { spy, http } = app([[{ id: SET, date: past }], ...windowReads({ links: [{ dailySetId: SET, sectionId: SEC }], pool }), []]);
+  assert.equal((await http.request("/days")).status, 200);
+  const shapes = spy.selects.map((f) => (f ? Object.keys(f).sort().join(",") : "*"));
+  assert.ok(shapes.includes("id,sectionId"), shapes.join(" | "));
+  assert.ok(!shapes.includes("*"), "the day list only counts: no question content");
+  const rendered = spy.wheres.map((w) => {
+    try {
+      return render(w as never);
+    } catch {
+      return { sql: "", params: [] as unknown[] };
+    }
+  });
+  const answers = rendered.find((r) => r.sql.includes('"submissions"."student_id"'));
+  assert.ok(answers);
+  assert.match(answers.sql, /"submissions"\."daily_set_id" in \(\$\d+\) or "submissions"\."question_id" in \(\$\d+, \$\d+\)/, answers.sql);
+  assert.ok([SET, Q1, Q2].every((id) => answers.params.includes(id)));
+  const attempts = rendered.find((r) => r.sql.includes('"practice_attempts"."student_id"') && !r.sql.includes("daily_set_id"));
+  assert.ok(attempts);
+  assert.match(attempts.sql, /"practice_attempts"\."question_id" in \(\$\d+, \$\d+\)/, attempts.sql);
+  assert.ok(!attempts.sql.includes("section_id"), "no longer every attempt in the topic");
+});
+
+test("the day view reads full pool rows (it renders the questions)", async () => {
+  const { spy, http } = app(dayResults());
+  assert.equal((await http.request(`/days/${SET}`)).status, 200);
+  assert.ok(spy.selects.includes(undefined), "the pool is read as select()");
 });
 
 test("GET /days/:id: today's set, an unknown set or a bad uuid", async () => {
