@@ -231,6 +231,41 @@ export function partialCopyMessage(copied: string[], failed: string[], fmt: (d: 
   return `Copied ${list(copied)}. Could not copy ${list(failed)} - try again for those days.`;
 }
 
+// ── Day states (student calendar, MonthGrid) ────────────────────────────────
+
+/** The states `dayStatus` (lib/practice.ts) returns; kept here so this file stays import-free. */
+export type DayState = 'done' | 'pending' | 'missed' | 'empty';
+
+export interface DayStateVisual {
+  state: DayState;
+  /** done = filled, pending = ring, missed = dashed outline, empty = nothing. */
+  shape: 'filled' | 'ring' | 'dashed' | 'none';
+  /** Ionicons badge: a clock on pending, a minus on missed (dashed borders can render solid on some Androids). */
+  badge: 'time' | 'remove' | null;
+  /** Legend text and part of the cell's spoken label. */
+  label: string;
+  /** Status token (palette `Status`); missed is neutral, never red. */
+  tone: 'ok' | 'pending' | 'missed' | null;
+}
+
+/** One table for the cells and the legend, so the two can never disagree. */
+export const DAY_STATE_VISUALS: Record<DayState, DayStateVisual> = {
+  done: { state: 'done', shape: 'filled', badge: null, label: 'Done', tone: 'ok' },
+  pending: { state: 'pending', shape: 'ring', badge: 'time', label: 'Pending', tone: 'pending' },
+  missed: { state: 'missed', shape: 'dashed', badge: 'remove', label: 'Missed', tone: 'missed' },
+  empty: { state: 'empty', shape: 'none', badge: null, label: 'Nothing to answer', tone: null },
+};
+
+/** Legend order. */
+export const DAY_STATE_LEGEND: readonly DayState[] = ['done', 'pending', 'missed'];
+
+/** Visual for a day state; an unknown state (a newer API) or junk renders as an empty day. */
+export function dayStateVisual(status: unknown): DayStateVisual {
+  return typeof status === 'string' && Object.hasOwn(DAY_STATE_VISUALS, status)
+    ? DAY_STATE_VISUALS[status as DayState]
+    : DAY_STATE_VISUALS.empty;
+}
+
 /** A cached value is fresh while younger than `ttlMs`. */
 export function isFresh(savedAt: number, now: number, ttlMs: number): boolean {
   return now - savedAt < ttlMs;
