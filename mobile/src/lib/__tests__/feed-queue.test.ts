@@ -13,7 +13,9 @@ import {
   nextTarget,
   remainingCount,
   stepIndex,
+  shouldPulseFlame,
   stripItems,
+  stripScrollX,
 } from '../feed-queue.ts';
 
 test('empty queue is complete, nothing to advance to', () => {
@@ -62,11 +64,63 @@ test('nextTarget: forward, wrap to first unanswered, finish, or nothing', () => 
 test('stripItems marks answered and current; lists a 30-card queue', () => {
   const q = markAnswered(createQueue(['a', 'b', 'c']), 'a');
   assert.deepEqual(stripItems(q, 1), [
-    { id: 'a', index: 0, answered: true, current: false },
-    { id: 'b', index: 1, answered: false, current: true },
-    { id: 'c', index: 2, answered: false, current: false },
+    { id: 'a', index: 0, answered: true, current: false, subject: 'primary' },
+    { id: 'b', index: 1, answered: false, current: true, subject: 'primary' },
+    { id: 'c', index: 2, answered: false, current: false, subject: 'primary' },
   ]);
   assert.equal(stripItems(createQueue(Array.from({ length: 30 }, (_, i) => `q${i}`)), 29).length, 30);
+});
+
+test('stripItems carries each card subject (default primary)', () => {
+  const q = createQueue(['a', 'b', 'c']);
+  const subjects: Record<string, 'physics' | 'biology'> = { a: 'physics', c: 'biology' };
+  assert.deepEqual(
+    stripItems(q, 0, (id) => subjects[id] ?? 'primary').map((i) => i.subject),
+    ['physics', 'primary', 'biology'],
+  );
+});
+
+const DOT = 44;
+const GAP = 6;
+const PAD = 4;
+
+test('stripScrollX: the first dot never scrolls past the left padding', () => {
+  for (const viewport of [0, 44, 100, 300, 1000]) {
+    assert.equal(stripScrollX(0, viewport, DOT, GAP, PAD), 0, `viewport ${viewport}`);
+  }
+  assert.equal(stripScrollX(1, 300, DOT, GAP, PAD), 0, 'near the start: clamped at 0, never negative');
+  assert.equal(stripScrollX(3, 20, DOT, GAP, PAD), 3 * (DOT + GAP), 'narrower than a dot: its left padding stays in view');
+});
+
+test('stripScrollX: centres a later dot in the viewport', () => {
+  // left edge of dot 5 = 4 + 5 * 50 = 254; centre 276; minus half of 300 = 126
+  assert.equal(stripScrollX(5, 300, DOT, GAP, PAD), 126);
+  const x = stripScrollX(12, 200, DOT, GAP, PAD);
+  assert.equal(PAD + 12 * (DOT + GAP) + DOT / 2 - x, 100, 'dot centre sits at the viewport centre');
+});
+
+test('stripScrollX: unmeasured viewport or a bad index → 0', () => {
+  assert.equal(stripScrollX(7, 0, DOT, GAP, PAD), 0);
+  assert.equal(stripScrollX(-1, 300, DOT, GAP, PAD), 0);
+  assert.equal(stripScrollX(Number.NaN, 300, DOT, GAP, PAD), 0);
+});
+
+test('shouldPulseFlame: the first answer of the day raised the server streak (0 → 1, 4 → 5)', () => {
+  assert.equal(shouldPulseFlame(0, 0, 1), true);
+  assert.equal(shouldPulseFlame(0, 4, 5), true);
+});
+
+test('shouldPulseFlame: never on reopen (the feed loaded with answers already in)', () => {
+  assert.equal(shouldPulseFlame(1, 0, 1), false);
+  assert.equal(shouldPulseFlame(3, 4, 5), false);
+});
+
+test('shouldPulseFlame: never when the server streak did not go up', () => {
+  // e.g. a late answer to a pending question already counted as today's activity (streak rule A).
+  assert.equal(shouldPulseFlame(0, 3, 3), false);
+  assert.equal(shouldPulseFlame(0, 5, 4), false);
+  assert.equal(shouldPulseFlame(0, 0, 0), false);
+  assert.equal(shouldPulseFlame(0, Number.NaN, 1), false);
 });
 
 test('markAnswered twice is a no-op (no double count)', () => {

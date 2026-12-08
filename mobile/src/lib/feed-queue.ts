@@ -6,6 +6,7 @@
  * changes and nothing is locked; a session is finished when every card is
  * answered.
  */
+import type { SubjectKey } from './subject.ts';
 
 export interface FeedQueue {
   /** Question ids in display order. */
@@ -91,11 +92,35 @@ export interface StripItem {
   index: number;
   answered: boolean;
   current: boolean;
+  /** Tints the answered dot (subject.ts decides; primary when unknown). */
+  subject: SubjectKey;
 }
 
 /** One entry per card for the numbered navigation strip. */
-export function stripItems(q: FeedQueue, current: number): StripItem[] {
-  return q.order.map((id, index) => ({ id, index, answered: isAnswered(q, id), current: index === current }));
+export function stripItems(q: FeedQueue, current: number, subjectOf: (id: string) => SubjectKey = () => 'primary'): StripItem[] {
+  return q.order.map((id, index) => ({ id, index, answered: isAnswered(q, id), current: index === current, subject: subjectOf(id) }));
+}
+
+/**
+ * Horizontal scroll offset that centres dot `index` in a strip `viewport` px wide, where dots are
+ * `dot` px with `gap` between and `pad` px of content padding on each side. Never scrolls the dot's
+ * own `pad` of room out of view (even in a viewport narrower than a dot), so the first dot and its
+ * ring are never clipped at the left edge; the ScrollView clamps the right end. Unmeasured viewport
+ * or a bad index → 0.
+ */
+export function stripScrollX(index: number, viewport: number, dot: number, gap: number, pad: number): number {
+  if (!(viewport > 0) || !(index >= 0)) return 0;
+  const left = index * (dot + gap); // scroll offset at which this dot's left padding starts the view
+  return Math.min(left, Math.max(0, left + pad + dot / 2 - viewport / 2));
+}
+
+/**
+ * Pulse the header flame once, after the first accepted answer of a feed that loaded with nothing
+ * answered, and only when the refetched server streak went up. Never on reopen, and never computed
+ * here: the API owns the streak rule (a late answer may already have counted today).
+ */
+export function shouldPulseFlame(loadedAnswered: number, prevShown: number, nextShown: number): boolean {
+  return loadedAnswered === 0 && nextShown > prevShown;
 }
 
 /** Card label for free navigation: its place in this session's queue (0-based index in). */
