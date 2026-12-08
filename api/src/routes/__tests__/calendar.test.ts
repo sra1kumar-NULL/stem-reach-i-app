@@ -218,11 +218,11 @@ test("day questions: nothing activated that day -> no sections", async () => {
 test("day questions: per topic, the servable questions (with subject) and what each language preference is served", async () => {
   const { spy, app } = mk([
     [topic], // the day's topics, with chapter and subject
-    [servedQ(1), servedQ(2, { language: "kn" })], // servable questions of the topic
     [
       { sectionId: S1, language: "en", count: 7 },
       { sectionId: S1, language: "kn", count: 2 },
-    ], // targetsByPref
+    ], // servable counts per (topic, language)
+    [servedQ(1), servedQ(2, { language: "kn" })], // servable questions, capped per topic
   ]);
   const res = await app.request("/day/questions?date=2026-10-04");
   assert.equal(res.status, 200);
@@ -241,7 +241,7 @@ test("day questions: per topic, the servable questions (with subject) and what e
     ],
   );
   // Only what students can be served: enabled, published, STEMRI switch (any language).
-  const questionsWhere = render(spy.wheres[1] as never).sql;
+  const questionsWhere = render(spy.wheres[2] as never).sql; // the list's where (the counts share servableBaseWhere)
   for (const part of ['"questions"."enabled"', '"questions"."status"', "include_default"]) assert.ok(questionsWhere.includes(part), `${part} in ${questionsWhere}`);
   assert.ok(!questionsWhere.includes('"questions"."language"'), "every language is listed");
 });
@@ -249,8 +249,44 @@ test("day questions: per topic, the servable questions (with subject) and what e
 test("day questions: a topic lists at most DAY_LIST_LIMIT (200) questions and says it was truncated", async () => {
   assert.equal(calendar.DAY_LIST_LIMIT, 200);
   const rows = Array.from({ length: 201 }, (_, i) => servedQ(i + 1));
-  const { app } = mk([[topic], rows, [{ sectionId: S1, language: "en", count: 201 }]]);
+  const { app } = mk([[topic], [{ sectionId: S1, language: "en", count: 201 }], rows]);
   const body = (await (await app.request("/day/questions?date=2026-10-04")).json()) as DayList;
   assert.equal(body.sections[0]!.questions.length, 200);
   assert.equal(body.sections[0]!.truncated, true);
+});
+
+test("day questions: the query count does not grow with the topic count (topics, one grouped count, one capped list)", async () => {
+  const S2 = "44444444-4444-4444-8444-444444444442";
+  const S3 = "44444444-4444-4444-8444-444444444443";
+  const t2 = { ...topic, id: S2, section_no: "12.2", name: "Force" };
+  const t3 = { ...topic, id: S3, section_no: "12.3", name: "Empty" };
+  const s2Rows = Array.from({ length: 201 }, (_, i) => servedQ(100 + i, { sectionId: S2, language: "kn" }));
+  const { spy, app } = mk([
+    [topic, t2, t3],
+    [
+      { sectionId: S1, language: "en", count: 7 },
+      { sectionId: S2, language: "kn", count: 3 },
+    ],
+    [servedQ(1), servedQ(2), ...s2Rows],
+  ]);
+  const body = (await (await app.request("/day/questions?date=2026-10-04")).json()) as DayList;
+  assert.equal(spy.calls.length, 3, "three topics, three queries");
+  assert.deepEqual(
+    body.sections.map((s) => [s.id, s.served_per_student, s.truncated, s.questions.length, s.questions[0]?.id]),
+    [
+      [S1, { en: 5, kn: 0, both: 5 }, false, 2, servedQ(1).id],
+      [S2, { en: 0, kn: 3, both: 3 }, true, 200, servedQ(100).id],
+      [S3, { en: 0, kn: 0, both: 0 }, false, 0, undefined],
+    ],
+  );
+  // Each topic's list is capped in SQL: row_number() <= DAY_LIST_LIMIT + 1 (the real SQL runs in the integration suite).
+  const capped = spy.wheres.some((w) => {
+    try {
+      const r = render(w as never);
+      return / <= \$\d+$/.test(r.sql) && r.params.includes(calendar.DAY_LIST_LIMIT + 1);
+    } catch {
+      return false;
+    }
+  });
+  assert.ok(capped, "the list is capped per topic in SQL");
 });

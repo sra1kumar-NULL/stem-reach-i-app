@@ -50,17 +50,26 @@ export function dailyTarget(perSection: Map<string, number>): number {
  * that cover students with different preferences.
  */
 export async function targetsByPref(db: Db, sectionIds: string[]): Promise<Record<QuestionLanguagePref, number>> {
-  const out: Record<QuestionLanguagePref, number> = { en: 0, kn: 0, both: 0 };
-  if (sectionIds.length === 0) return out;
-  const rows = await db
+  if (sectionIds.length === 0) return { en: 0, kn: 0, both: 0 };
+  return targetsFromCounts(await servableCounts(db, sectionIds));
+}
+
+/** Servable questions (any language) per (section, language): one grouped read. */
+export async function servableCounts(db: Db, sectionIds: string[]): Promise<{ sectionId: string; language: string; count: number }[]> {
+  return db
     .select({ sectionId: questions.sectionId, language: questions.language, count: sql<number>`count(*)::int` })
     .from(questions)
     .where(and(servableBaseWhere(), inArray(questions.sectionId, sectionIds)))
     .groupBy(questions.sectionId, questions.language);
+}
+
+/** The per-preference target from servable counts grouped by (section, language): targetsByPref without the read. */
+export function targetsFromCounts(rows: readonly { sectionId: string; language: string; count: number }[]): Record<QuestionLanguagePref, number> {
+  const out: Record<QuestionLanguagePref, number> = { en: 0, kn: 0, both: 0 };
   for (const pref of ["en", "kn", "both"] as const) {
     const langs = new Set<string>(pref === "both" ? ["en", "kn"] : [pref]);
     const perSection = new Map<string, number>();
-    for (const r of rows) if (langs.has(r.language)) perSection.set(r.sectionId, (perSection.get(r.sectionId) ?? 0) + r.count);
+    for (const r of rows) if (langs.has(r.language)) perSection.set(r.sectionId, (perSection.get(r.sectionId) ?? 0) + Number(r.count));
     out[pref] = [...perSection.values()].reduce((sum, n) => sum + sectionTarget(n), 0);
   }
   return out;

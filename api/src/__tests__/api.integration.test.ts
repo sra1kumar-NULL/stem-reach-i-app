@@ -2371,6 +2371,24 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
       const empty = await get(`/api/calendar/day/questions?date=${addDaysIso(today(), 3)}`);
       assert.deepEqual(empty.body, { date: addDaysIso(today(), 3), sections: [] });
     });
+
+    it("the cap is per topic, in SQL: a 201-question topic lists its first 200 by creation and is truncated; a small topic beside it is whole", async () => {
+      await env.reset();
+      const ch = await mkChapter(46);
+      const big = await mkSection(ch, "46.1", "Big", 1);
+      const small = await mkSection(ch, "46.2", "Small", 2);
+      const bigIds: string[] = [];
+      for (let i = 0; i < 201; i++) bigIds.push((await mkQ(big, { createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)) })).id);
+      const smallIds = [(await mkQ(small)).id, (await mkQ(small)).id];
+      await mkSet(today(), [big, small]);
+
+      const res = await get(`/api/calendar/day/questions?date=${today()}`);
+      expectStatus(res, 200);
+      const [b, s] = res.body.sections as { id: string; truncated: boolean; questions: { id: string }[] }[];
+      assert.deepEqual([b!.id, b!.truncated, b!.questions.length], [big, true, 200]);
+      assert.deepEqual(b!.questions.map((q) => q.id), bigIds.slice(0, 200), "first 200 by creation time");
+      assert.deepEqual([s!.id, s!.truncated, s!.questions.map((q) => q.id).sort()], [small, false, [...smallIds].sort()]);
+    });
   });
 
   // ── ADR-0004: pending questions and late answers ───────────────────────────

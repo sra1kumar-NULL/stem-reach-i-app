@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, count, countDistinct, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, getTableColumns, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import { chapters, dailySetSections, dailySets, profiles, questions, sections, submissions } from "@stemreach/core/db/schema";
 import {
   CalendarDayQuery,
@@ -15,11 +15,13 @@ import {
 import { requireRole } from "../lib/auth.js";
 import { isLateSql, localDayOf, localDayStart } from "../lib/dates.js";
 import { badRequest, type AppContext } from "../lib/http.js";
-import { targetsByPref } from "../lib/progress.js";
+import { servableCounts, targetsFromCounts } from "../lib/progress.js";
 import { toTeacherQuestionDto } from "../lib/question-dto.js";
 import { servableBaseWhere } from "../lib/reviews.js";
 import { parseOr400 } from "../lib/validate.js";
 import { activationRange } from "./activations.js";
+
+type QuestionRow = typeof questions.$inferSelect;
 
 /** First day, and the first day AFTER the month, as ISO dates. `2028-02` -> 2028-02-01 / 2028-03-01. */
 export function monthBounds(month: string): { first: string; nextFirst: string } {
@@ -138,7 +140,9 @@ export function routes(ctx: AppContext): Hono {
   // GET /api/calendar/day/questions?date=YYYY-MM-DD — read-only: per activated topic, the
   // questions students can be served from it now (every language, capped) and how many each
   // language preference is served per student.
-  // Reads: the day's topics, then per topic its servable questions (limit + 1) and targetsByPref.
+  // Reads: the day's topics; then, when there are any, one grouped servable count per
+  // (topic, language) and one list capped at DAY_LIST_LIMIT + 1 per topic (row_number).
+  // Three queries however many topics the day has.
   app.get("/day/questions", requireRole("teacher"), async (c) => {
     const { date } = parseOr400(DayQuestionsQuery, c.req.query());
 
@@ -151,22 +155,39 @@ export function routes(ctx: AppContext): Hono {
       .where(eq(dailySets.setDate, date))
       .orderBy(asc(chapters.ncertNo), asc(sections.sortOrder));
 
-    const out: DayQuestionsResponse["sections"] = [];
-    // One topic at a time: a day has a handful of topics (activation caps them at 50).
-    for (const topic of topics) {
-      const rows = await ctx.db
-        .select()
-        .from(questions)
-        .where(and(eq(questions.sectionId, topic.id), servableBaseWhere()))
-        .orderBy(asc(questions.createdAt), asc(questions.id))
-        .limit(DAY_LIST_LIMIT + 1);
-      out.push({
+    if (topics.length === 0) return c.json({ date, sections: [] } satisfies DayQuestionsResponse);
+    const ids = topics.map((t) => t.id);
+
+    const counts = await servableCounts(ctx.db, ids);
+    const ranked = ctx.db
+      .select({
+        ...getTableColumns(questions),
+        rn: sql<number>`row_number() over (partition by ${questions.sectionId} order by ${questions.createdAt}, ${questions.id})`.as("rn"),
+      })
+      .from(questions)
+      .where(and(inArray(questions.sectionId, ids), servableBaseWhere()))
+      .as("ranked");
+    const listed = await ctx.db
+      .select()
+      .from(ranked)
+      .where(lte(ranked.rn, DAY_LIST_LIMIT + 1))
+      .orderBy(asc(ranked.sectionId), asc(ranked.rn));
+
+    const bySection = new Map<string, QuestionRow[]>();
+    for (const { rn: _rn, ...q } of listed) {
+      const list = bySection.get(q.sectionId) ?? [];
+      list.push(q);
+      bySection.set(q.sectionId, list);
+    }
+    const out: DayQuestionsResponse["sections"] = topics.map((topic) => {
+      const rows = bySection.get(topic.id) ?? [];
+      return {
         ...topic,
-        served_per_student: await targetsByPref(ctx.db, [topic.id]),
+        served_per_student: targetsFromCounts(counts.filter((r) => r.sectionId === topic.id)),
         truncated: rows.length > DAY_LIST_LIMIT,
         questions: rows.slice(0, DAY_LIST_LIMIT).map((q) => toTeacherQuestionDto(q)),
-      });
-    }
+      };
+    });
 
     const body: DayQuestionsResponse = { date, sections: out };
     return c.json(body);
