@@ -188,6 +188,10 @@ for (const mode of MODES) {
       [`subject ${subject} bar/icon fill on card`, c[fill], card, UI],
       [`subject ${subject} check on its 16% tint over the page (answered strip dot)`, c[text], blend(c[fill], 0.16, page), UI],
       [`subject ${subject} answered-dot edge vs page`, c[fill], page, UI],
+      // Teacher home (D6): a selected topic card is the subject tint over the card, edged in the fill.
+      [`subject ${subject} selected topic: title on its 16% tint`, c.text, blend(c[fill], 0.16, card), TEXT],
+      [`subject ${subject} selected topic: meta on its 16% tint`, c.textSecondary, blend(c[fill], 0.16, card), TEXT],
+      [`subject ${subject} selected topic: number on its 16% tint`, c.primaryText, blend(c[fill], 0.16, card), TEXT],
     );
   }
 

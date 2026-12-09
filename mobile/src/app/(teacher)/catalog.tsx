@@ -139,7 +139,7 @@ export default function CatalogScreen() {
               <ButtonText style={Type.bodyBold}>Add chapter</ButtonText>
             </Button>
             <Link href={'/(teacher)/import' as Href} asChild>
-              <Button variant="outline" className="min-h-11 rounded-2xl" accessibilityRole="link">
+              <Button variant="ghost" className="min-h-11 rounded-2xl" accessibilityRole="link">
                 <ButtonText style={Type.bodyBold}>Import / export</ButtonText>
               </Button>
             </Link>
@@ -335,7 +335,8 @@ function SmallButton({
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.smallBtn,
-        { borderColor: danger ? Accents.danger : Accents.border, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },
+        { opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },
+        pressed && { backgroundColor: theme.backgroundSelected },
       ]}
     >
       <Ionicons name={icon} size={16} color={color} />
@@ -636,8 +637,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    borderWidth: 1,
+    paddingHorizontal: 10,
     borderRadius: 12,
   },
   smallBtnText: { ...Type.bodyBold, fontSize: 13 },
