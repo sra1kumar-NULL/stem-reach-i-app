@@ -219,6 +219,32 @@ export function tintFromPct(pct: number | null | undefined): number | undefined 
   return 0.18 + 0.62 * Math.min(1, Math.max(0, pct));
 }
 
+/** Teacher calendar participation as a stepped `ok` tint (D5a): under a third, under two thirds, the rest. */
+export type ParticipationStep = 1 | 2 | 3;
+
+export interface ParticipationTint {
+  /** Strength of the `ok` tint over the page (1 = the solid fill). */
+  alpha: number;
+  /** Solid `ok` fill: the day number switches to `onOk`. */
+  filled: boolean;
+  /** Legend text. */
+  label: string;
+}
+
+/** One table for the cells and the legend; theme-contrast.test.ts checks the day number on each step per mode. */
+export const PARTICIPATION_STEPS: Record<ParticipationStep, ParticipationTint> = {
+  1: { alpha: 0.16, filled: false, label: 'Under a third took part' },
+  2: { alpha: 0.36, filled: false, label: 'Up to two thirds' },
+  3: { alpha: 1, filled: true, label: 'Two thirds or more' },
+};
+
+/** Participation 0..1 → its step; no data, or nobody taking part, gets no tint. */
+export function participationStep(pct: number | null | undefined): ParticipationStep | undefined {
+  if (pct == null || !(pct > 0)) return undefined;
+  if (pct < 1 / 3) return 1;
+  return pct < 2 / 3 ? 2 : 3;
+}
+
 /** "27 Sep - 3 Oct" for the day range copy-last-week reads from. */
 export function formatRangeShort(from: string, to: string): string {
   const short = (d: string) => `${parseIso(d).d} ${MONTH_NAMES[parseIso(d).m - 1].slice(0, 3)}`;

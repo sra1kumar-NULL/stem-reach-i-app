@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { Colors, CSS_ONLY, CSS_VAR_TO_COLOR, JS_ONLY, Status, Subjects, type ColorKey } from '../../constants/palette.ts';
+import { PARTICIPATION_STEPS } from '../calendar.ts';
 
 // palette.ts is import-free, so the tokens that ship are tested directly. global.css is the
 // second channel (uniwind classes); the parity tests below hold the two equal.
@@ -165,6 +166,20 @@ for (const mode of MODES) {
     ['rating Average label on its fill', c.onRatingGood, c.ratingGood, TEXT],
     ['rating Easy label on its fill', c.onRatingEasy, c.ratingEasy, TEXT],
   ];
+  // Teacher calendar participation: stepped `ok` tints on the page; the top step is a solid fill.
+  for (const [step, { alpha, filled }] of Object.entries(PARTICIPATION_STEPS)) {
+    pairs.push(
+      filled
+        ? [`participation step ${step}: onOk day number on the ok fill`, c.onOk, c.ok, TEXT]
+        : [`participation step ${step}: day number on the ${alpha} ok tint`, c.text, blend(c.ok, alpha, page), TEXT],
+    );
+  }
+  // Student calendar state badges sit on a page-colour disc inside the cell.
+  pairs.push(
+    ['calendar pending badge icon on its page disc', c.pending, page, UI],
+    ['calendar missed badge icon on its page disc', c.missed, page, UI],
+    ['calendar done cell: onOk day number on the ok fill', c.onOk, c.ok, TEXT],
+  );
   for (const [subject, { fill, text }] of Object.entries(Subjects)) {
     pairs.push(
       [`subject ${subject} text on card`, c[text], card, TEXT],

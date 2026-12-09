@@ -13,6 +13,8 @@ import {
   isLeapYear,
   lastOfMonth,
   monthMatrix,
+  PARTICIPATION_STEPS,
+  participationStep,
   shiftMonth,
   tintFromPct,
   weekdayLabels,
@@ -138,6 +140,34 @@ test('tintFromPct', () => {
   assert.ok(tintFromPct(0)! > 0);
   assert.equal(tintFromPct(1), 0.8);
   assert.equal(tintFromPct(5), 0.8);
+});
+
+test('participationStep: no data and nobody taking part get no tint', () => {
+  assert.equal(participationStep(null), undefined);
+  assert.equal(participationStep(undefined), undefined);
+  assert.equal(participationStep(0), undefined);
+  assert.equal(participationStep(-0.2), undefined);
+  assert.equal(participationStep(Number.NaN), undefined);
+});
+
+test('participationStep: thirds, clamped above 1', () => {
+  assert.equal(participationStep(0.01), 1);
+  assert.equal(participationStep(0.33), 1);
+  assert.equal(participationStep(1 / 3), 2);
+  assert.equal(participationStep(0.66), 2);
+  assert.equal(participationStep(2 / 3), 3);
+  assert.equal(participationStep(1), 3);
+  assert.equal(participationStep(5), 3);
+});
+
+test('participation steps get stronger and each has a legend label', () => {
+  const steps = [1, 2, 3] as const;
+  for (let i = 1; i < steps.length; i++) {
+    assert.ok(PARTICIPATION_STEPS[steps[i]].alpha > PARTICIPATION_STEPS[steps[i - 1]].alpha);
+  }
+  for (const s of steps) assert.ok(PARTICIPATION_STEPS[s].label.trim().length > 0);
+  // Only the top step is a solid fill (it takes the onOk label); the others keep body text.
+  assert.deepEqual(steps.map((s) => PARTICIPATION_STEPS[s].filled), [false, false, true]);
 });
 
 test('formatRangeShort, partialCopyMessage, isFresh', async () => {
