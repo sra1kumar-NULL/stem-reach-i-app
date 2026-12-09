@@ -23,6 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
 import { cardLabel, FINISH_EARLY_COPY } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
+import { subjectForSection } from '@/lib/subject';
 import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
 
@@ -127,6 +128,7 @@ export default function FeedScreen() {
     (q: QuestionDto, index: number, count: number) => `${sectionLabel(q.section_id)} · ${cardLabel(index, count)}`,
     [sectionLabel],
   );
+  const subjectFor = useCallback((q: QuestionDto) => subjectForSection(feed?.sections, q.section_id), [feed]);
 
   const handleSubmit = useCallback(
     async (questionId: string, body: AnswerBody) => {
@@ -315,6 +317,7 @@ export default function FeedScreen() {
         key={feedVersion}
         questions={feed.questions}
         labelFor={labelFor}
+        subjectFor={subjectFor}
         onSubmit={handleSubmit}
         onAnswered={handleAnswered}
         onFinish={handleFinish}

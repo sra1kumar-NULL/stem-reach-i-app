@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { Colors } from '../../constants/palette.ts';
-import { feedBarSubject, subjectColors, subjectForSection, subjectKey, subjectTint, type SubjectKey } from '../subject.ts';
+import { feedBarSubject, subjectColors, subjectForSection, subjectKey, softTint, type SubjectKey } from '../subject.ts';
 
 const s = (id: string, subject?: unknown) => ({ id, section_no: '1.1', name: `Topic ${id}`, chapter: 'Ch', ...(subject === undefined ? {} : { subject }) });
 
@@ -66,7 +66,7 @@ test('subjectColors: every key names real tokens; primary uses the primary token
   assert.deepEqual(subjectColors('chemistry'), { fill: 'subjectChemistry', text: 'subjectChemistryText' });
 });
 
-test('subjectTint: the token at 16% alpha (the tint the contrast tests check)', () => {
-  assert.equal(subjectTint('#88C0D0'), '#88C0D029');
-  assert.equal(subjectTint('#abcdef'), '#abcdef29');
+test('softTint: a token at 16% alpha (the chip, dot and feedback tint the contrast tests check)', () => {
+  assert.equal(softTint('#88C0D0'), '#88C0D029');
+  assert.equal(softTint('#abcdef'), '#abcdef29');
 });

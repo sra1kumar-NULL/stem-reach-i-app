@@ -39,7 +39,10 @@ export function subjectColors(key: SubjectKey): { fill: ColorKey; text: ColorKey
   return key === 'primary' ? PRIMARY : SUBJECT_COLORS[key];
 }
 
-/** A subject fill at 16% alpha: the chip and answered-dot tint (theme-contrast checks text on it). */
-export function subjectTint(hex: string): string {
+/**
+ * A token at 16% alpha: the subject chip and answered-dot tint, and the answer-feedback tint
+ * (theme-contrast.test.ts checks text on each, per mode).
+ */
+export function softTint(hex: string): string {
   return `${hex}29`;
 }

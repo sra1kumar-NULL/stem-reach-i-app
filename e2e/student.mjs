@@ -34,7 +34,7 @@ check('ArrowDown moves past an unanswered card (no lock)', (await listTop()) > 0
 await p.getByRole('button', { name: 'Card 1', exact: true }).first().click(); await p.waitForTimeout(1500);
 check('tapping the Card 1 dot jumps back', (await listTop()) === 0, String(await listTop()));
 let n = p.reqs.length;
-await p.getByText('Show Answer').first().click(); await p.waitForTimeout(1200);
+await p.getByText('Show answer').first().click(); await p.waitForTimeout(1200);
 const labels = await p.getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')).filter((l) => /^(Again|Average|Easy)$/.test(l || '')));
 check('shows Again / Average / Easy', ['Again', 'Average', 'Easy'].every((l) => labels.includes(l)), JSON.stringify(labels));
 await p.getByRole('button', { name: 'Average', exact: true }).first().click(); await p.waitForTimeout(2500);
@@ -91,7 +91,7 @@ check('practice header + no-score note', await vis(p.getByText(/Practice doesn.t
 check('day opens with a missed card', await vis(p.getByText(/Missed · Card 1 of 2/)));
 const subsBefore = await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'");
 const pn = p.reqs.length;
-await p.getByText('Show Answer').first().click(); await p.waitForTimeout(1200);
+await p.getByText('Show answer').first().click(); await p.waitForTimeout(1200);
 await p.getByRole('button', { name: 'Average', exact: true }).first().click(); await p.waitForTimeout(2500);
 check('practice attempt posted (200)', calls(pn).some((r) => r.startsWith('POST /api/practice/attempts -> 200')), calls(pn).join(' | '));
 check('practice attempt stored apart from submissions',

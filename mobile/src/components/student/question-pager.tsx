@@ -25,6 +25,7 @@ import {
   stepIndex,
   stripItems,
 } from '@/lib/feed-queue';
+import type { SubjectKey } from '@/lib/subject';
 import type { QuestionDto } from '@stemreach/core';
 
 /** Visible strip of the next card under the current one (px at font scale 1). */
@@ -44,6 +45,8 @@ interface Props<Q extends QuestionDto> {
   questions: Q[];
   /** Meta line on each card, e.g. "Electricity · Card 2 of 12". */
   labelFor: (question: Q, index: number, count: number) => string;
+  /** Subject colour for a card's chip, answered dot and confetti (default primary; see lib/subject.ts). */
+  subjectFor?: (question: Q) => SubjectKey;
   onSubmit: (questionId: string, body: AnswerBody) => Promise<AnswerResult>;
   /** Called once per card, the first time it is answered this session. */
   onAnswered?: (questionId: string, isCorrect: boolean) => void;
@@ -74,6 +77,7 @@ interface Props<Q extends QuestionDto> {
 export function QuestionPager<Q extends QuestionDto>({
   questions,
   labelFor,
+  subjectFor,
   onSubmit,
   onAnswered,
   onFinish,
@@ -242,6 +246,7 @@ export function QuestionPager<Q extends QuestionDto>({
                 <QuestionCard
                   question={question}
                   label={labelFor(question, index, count)}
+                  subject={subjectFor?.(question) ?? 'primary'}
                   isLast={isComplete(queue)}
                   initialResult={remembered?.result}
                   initialSelected={remembered?.selected}

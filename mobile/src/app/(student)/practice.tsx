@@ -17,6 +17,7 @@ import { formatShortDate } from '@/lib/calendar';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { practisable } from '@/lib/practice';
+import { subjectForSection } from '@/lib/subject';
 import type { AnswerBody } from '@/components/question-card';
 import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus } from '@stemreach/core';
 
@@ -63,6 +64,9 @@ export default function PracticeScreen() {
     (q: PracticeQuestionDto, index: number, count: number) => `${STATUS_LABEL[q.status] ?? 'To do'} · ${cardLabel(index, count)}`,
     [],
   );
+
+  // Subject colour from the day's section labels when the API sends them (additive), else primary.
+  const subjectFor = useCallback((q: PracticeQuestionDto) => subjectForSection(day?.sections, q.section_id), [day]);
 
   const handleSubmit = useCallback(
     (questionId: string, body: AnswerBody) => {
@@ -130,7 +134,14 @@ export default function PracticeScreen() {
   return (
     <Box className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
       {header}
-      <QuestionPager key={day.daily_set_id} questions={day.questions} labelFor={labelFor} onSubmit={handleSubmit} onFinish={setDone} />
+      <QuestionPager
+        key={day.daily_set_id}
+        questions={day.questions}
+        labelFor={labelFor}
+        subjectFor={subjectFor}
+        onSubmit={handleSubmit}
+        onFinish={setDone}
+      />
     </Box>
   );
 }
