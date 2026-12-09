@@ -13,7 +13,6 @@ const STARTS = /Animated\.(timing|spring|decay|sequence|parallel|loop)\(/;
 /** Shrink-only: an entry with no matching hit fails. Remove an entry when its file reads the hook. */
 const ALLOW: Allow[] = [
   { rule: 'motion without useReducedMotion', file: 'app/signup.tsx', reason: 'sign-up decoration float: outside the Direction A steps (follow-up)' },
-  { rule: 'motion without useReducedMotion', file: 'components/ui/animated-bar.tsx', reason: 'teacher reports accuracy bars: D6 moves them to the native driver and the hook' },
 ];
 
 test('every file that starts an animation reads useReducedMotion()', () => {

@@ -12,7 +12,6 @@ const RULES = [{ name: 'JS-driven animation', re: /useNativeDriver\s*[:=]\s*\{?\
 
 /** Shrink-only: an entry with no matching hit fails. Remove an entry when its file moves to the native driver. */
 const ALLOW: Allow[] = [
-  { rule: 'JS-driven animation', file: 'components/ui/animated-bar.tsx', reason: 'teacher reports accuracy bars animate width: follow-up (same translate fill as the feed bar)' },
 ];
 
 test('every Animated animation uses the native driver', () => {

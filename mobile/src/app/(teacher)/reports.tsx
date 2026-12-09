@@ -165,7 +165,7 @@ export default function ReportsScreen() {
                 })}
                 {students.length === 0 && (
                   <UIText className="text-sm text-muted-foreground text-center p-4" style={Type.body}>
-                    No answers in this range yet — ask students to start their revision! 🚀
+                    No answers in this range yet — ask students to start their revision.
                   </UIText>
                 )}
               </Box>

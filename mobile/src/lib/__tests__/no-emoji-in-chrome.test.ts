@@ -14,7 +14,6 @@ const RULES = [{ name: 'emoji', re: /\p{Extended_Pictographic}/u }];
 const ALLOW: Allow[] = [
   { rule: 'emoji', file: 'app/(self-study)/index.tsx', reason: 'self-study empty state: outside the Direction A feed steps (follow-up)' },
   { rule: 'emoji', file: 'app/(self-study)/review.tsx', reason: 'deck review chip, done state and Show answer: outside the Direction A feed steps (follow-up)' },
-  { rule: 'emoji', file: 'app/(teacher)/reports.tsx', reason: 'teacher reports empty-state line: D6 teacher screens' },
   { rule: 'emoji', file: 'components/coach-overlay.tsx', reason: 'animated pointing finger in the first-run tour: needs an icon-based gesture cue (follow-up)' },
   { rule: 'emoji', file: 'components/error-boundary.tsx', reason: 'crash screen face: renders outside the theme and icon font; follow-up with a static icon' },
   { rule: 'emoji', file: 'components/zettel-text.tsx', reason: 'link marker inside self-study note text: follow-up with an inline Ionicon' },
