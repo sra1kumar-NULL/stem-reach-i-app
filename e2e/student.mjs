@@ -46,6 +46,87 @@ await p.getByRole('button', { name: 'Card 1, answered', exact: true }).first().c
 check('coming back, card 1 is still answered', await vis(p.getByText('Great recall!')));
 check('submission row in DB', (await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === '1');
 
+step('Finish for today');
+await p.getByRole('button', { name: 'Finish for today', exact: true }).first().click(); await p.waitForTimeout(1000);
+check('confirm sheet says the rest stay open in the Calendar', await vis(p.getByText(/The rest stay open in your Calendar/)));
+await p.getByRole('button', { name: 'Finish for today', exact: true }).last().click(); await p.waitForTimeout(3500);
+check('summary: Finished for today', await vis(p.getByText('Finished for today', { exact: true })));
+check('summary keeps the Calendar copy', await vis(p.getByText(/The rest stay open in your Calendar/)));
+
+// Fixture dates (e2e/stack.sh seed_fixtures, school timezone): -10 missed, -2 pending.
+const ANANYA = '2881f8ca-3197-4a65-be6b-8bf1cdd953d0';
+const [dMissed, dPending, dToday] = (await dbq("select to_char(d - 10, 'YYYY-MM-DD') || ',' || to_char(d - 2, 'YYYY-MM-DD') || ',' || to_char(d, 'YYYY-MM-DD') from (select (now() at time zone 'Asia/Kolkata')::date d) t")).split(',');
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayName = (iso) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+/** The grid cell of a date, paging back from today's month (cells outside the shown month carry no label). */
+async function cellFor(iso) {
+  const loc = p.locator(`[aria-label^="${dayName(iso)},"]`).first();
+  await p.getByRole('button', { name: 'Go to today', exact: true }).first().click().catch(() => {}); await p.waitForTimeout(800);
+  for (let i = 0; i < 2 && !(await vis(loc)); i++) { await p.getByRole('button', { name: /^Previous month/ }).first().click(); await p.waitForTimeout(2500); }
+  return loc;
+}
+const openCalendar = async () => { await p.goto(BASE + '/my-calendar', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(3000); };
+
+step('Calendar: today, a pending day and a missed day');
+await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(2500);
+await p.getByRole('button', { name: /^Calendar/ }).first().click(); await p.waitForTimeout(3000);
+check('Profile row opens the Calendar', new URL(p.url()).pathname === '/my-calendar', p.url());
+check('legend shows done, pending and missed', (await vis(p.getByText('Done', { exact: true }))) && (await vis(p.getByText('Pending', { exact: true }))) && (await vis(p.getByText('Missed', { exact: true }))));
+const todayLabel = await (await cellFor(dToday)).getAttribute('aria-label').catch(() => null);
+check('today cell is today and opens the feed', /today/.test(todayLabel || '') && /open today's questions/.test(todayLabel || ''), todayLabel || 'none');
+const pendingLabel = await (await cellFor(dPending)).getAttribute('aria-label').catch(() => null);
+check('-2 shows the pending state (3 still count)', /, Pending, 0 of 3 answered, 3 still count$/.test(pendingLabel || ''), pendingLabel || 'none');
+const missedLabel = await (await cellFor(dMissed)).getAttribute('aria-label').catch(() => null);
+check('-10 shows the missed state (outside the window)', /, Missed, 0 of 5 answered$/.test(missedLabel || ''), missedLabel || 'none');
+
+step('A missed day (-10) still opens for practice');
+await (await cellFor(dMissed)).click(); await p.waitForTimeout(3000);
+check('day view: nothing answered, nothing still counts', (await vis(p.getByText('No answers on this day'))) && !(await vis(p.getByText(/still count/))));
+await p.getByRole('button', { name: /Practise this day/ }).first().click(); await p.waitForTimeout(3000);
+check('practice header + no-score note', await vis(p.getByText(/Practice doesn.t change your streak or scores$/)));
+check('day opens with a missed card', await vis(p.getByText(/Missed · Card 1 of 5/)));
+const subsBefore = await dbq(`select count(*) from submissions where student_id='${ANANYA}'`);
+let pn = p.reqs.length;
+await p.getByText('Show answer').first().click(); await p.waitForTimeout(1200);
+await p.getByRole('button', { name: 'Average', exact: true }).first().click(); await p.waitForTimeout(2500);
+check('practice attempt posted (200)', calls(pn).some((r) => r.startsWith('POST /api/practice/attempts -> 200')), calls(pn).join(' | '));
+check('practice attempt stored apart from submissions',
+  (await dbq(`select count(*) from practice_attempts where student_id='${ANANYA}'`)) === '1' &&
+  (await dbq(`select count(*) from submissions where student_id='${ANANYA}'`)) === subsBefore);
+
+step('A pending day (-2): answer what still counts, then review it');
+await openCalendar();
+await (await cellFor(dPending)).click(); await p.waitForTimeout(3000);
+check('day view: 3 questions still count', await vis(p.getByText('3 questions still count', { exact: true })));
+check('copy: counts for that day, marked late, open until the server date', await vis(p.getByText(/^Counts for \w{3} \d{1,2} \w{3}, marked late\. Open until \w{3} \d{1,2} \w{3}\.$/)));
+await p.getByRole('button', { name: 'Answer 3 pending', exact: true }).first().click(); await p.waitForTimeout(2500);
+check('pager opens on a pending card', await vis(p.getByText(/Counts late · Card 1 of 3/)));
+pn = p.reqs.length;
+await p.getByRole('radio', { name: /^C\. Blue/ }).first().click(); await p.waitForTimeout(2500);
+check('late answer posted to the existing submissions API (200)', calls(pn).some((r) => r.startsWith('POST /api/submissions -> 200')), calls(pn).join(' | '));
+const pendingSet = await dbq(`select id from daily_sets where set_date = '${dPending}'`);
+check('submission row for the past set', (await dbq(`select count(*) from submissions where student_id='${ANANYA}' and daily_set_id='${pendingSet}'`)) === '1');
+await p.getByRole('button', { name: 'Back to the day', exact: true }).first().click(); await p.waitForTimeout(3000);
+check('review lists the answer, marked late', (await vis(p.getByText('Your answers', { exact: true }))) && (await vis(p.getByText('Late', { exact: true }))) && (await vis(p.getByText('Your answer: C. Blue', { exact: true }))));
+check('two questions still count', await vis(p.getByText('2 questions still count', { exact: true })));
+
+step('Practice refuses a question that still counts on another day');
+await openCalendar();
+await (await cellFor(dMissed)).click(); await p.waitForTimeout(3000);
+await p.getByRole('button', { name: /Practise this day/ }).first().click(); await p.waitForTimeout(3000);
+// The -10 list puts questions pending on any day last (lib/practice.ts dayMissed), so card 5 is one still open on -2.
+await p.getByRole('button', { name: 'Card 5', exact: true }).first().click(); await p.waitForTimeout(1800);
+const attemptsBefore = await dbq(`select count(*) from practice_attempts where student_id='${ANANYA}'`);
+pn = p.reqs.length;
+// Inactive cards stay in the DOM: pick the option inside the card that shows "Card 5 of 5".
+const card5 = p.locator('div').filter({ has: p.getByText(/Card 5 of 5/) }).filter({ has: p.getByRole('radio') }).last();
+check('card 5 is from the -2 topic (questions pending anywhere are listed last)', await vis(card5.getByText(/^Pending question/)));
+await card5.getByRole('radio', { name: /^A\. Red/ }).first().click(); await p.waitForTimeout(3000);
+check('practice attempt refused (409)', calls(pn).some((r) => r.startsWith('POST /api/practice/attempts -> 409')), calls(pn).join(' | '));
+check('toast: answer it from the Calendar first', await vis(p.getByText('That question still counts on another day. Answer it from your Calendar first.')));
+check('no error screen: the day reloads at card 1', !(await vis(p.getByText(/Could not load/))) && (await vis(p.getByText(/Missed · Card 1 of 5/))));
+check('nothing stored for the refused attempt', (await dbq(`select count(*) from practice_attempts where student_id='${ANANYA}'`)) === attemptsBefore);
+
 step('Profile');
 await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
 check('shows name "Ananya"', await vis(p.getByText('Ananya', { exact: true })));
@@ -79,24 +160,6 @@ check('Kannada-only student sees no English questions', !(await vis(p.getByText(
 await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
 await p.getByRole('radio', { name: /^English/ }).first().click(); await p.waitForTimeout(2000);
 check('back to English in DB', (await dbq("select question_language from profiles where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === 'en');
-
-step('Past questions: a missed day opens for practice');
-await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(2000);
-await p.getByRole('button', { name: /Past questions/ }).first().click(); await p.waitForTimeout(2500);
-check('Missed days heading', await vis(p.getByText('Missed days', { exact: true })));
-const missedRow = p.getByRole('button', { name: /Missed 2 of 2/ }).first();
-check('one missed-day row', await vis(missedRow));
-await missedRow.click(); await p.waitForTimeout(2500);
-check('practice header + no-score note', await vis(p.getByText(/Practice doesn.t change your streak or scores$/)));
-check('day opens with a missed card', await vis(p.getByText(/Missed · Card 1 of 2/)));
-const subsBefore = await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'");
-const pn = p.reqs.length;
-await p.getByText('Show answer').first().click(); await p.waitForTimeout(1200);
-await p.getByRole('button', { name: 'Average', exact: true }).first().click(); await p.waitForTimeout(2500);
-check('practice attempt posted (200)', calls(pn).some((r) => r.startsWith('POST /api/practice/attempts -> 200')), calls(pn).join(' | '));
-check('practice attempt stored apart from submissions',
-  (await dbq("select count(*) from practice_attempts where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === '1' &&
-  (await dbq("select count(*) from submissions where student_id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'")) === subsBefore);
 
 step('Change password, then sign in with it');
 await p.goto(BASE + '/profile', { waitUntil: 'networkidle' }); await p.waitForTimeout(2000);
