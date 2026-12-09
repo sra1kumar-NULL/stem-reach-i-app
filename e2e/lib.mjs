@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core';
 const TEST_PASS = process.env.E2E_PASSWORD ?? 'Stemri@2026'; // gitguardian:ignore
-export const BASE = 'http://localhost:8301';
+/** E2E_BASE points a suite at another web server (e.g. a worktree's own Expo on 8304); the API stays shared. */
+export const BASE = process.env.E2E_BASE || 'http://localhost:8301';
 export const API = 'http://localhost:3100';
 export const GOTRUE = 'http://localhost:9999';
 let browser;

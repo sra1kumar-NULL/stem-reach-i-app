@@ -104,6 +104,39 @@ await attempt('activate', async () => {
   check('reload restores the active selection', (await checked('12.1')) && (await checked('12.2')) && (await checked('12.3')));
 });
 
+// Calendar plan Task 12/13: the read-only day question list, from home after activating and from Calendar today.
+const listShowsDay = async (how) => {
+  check(`${how}: topic heading`, await vis(p.getByRole('heading', { name: '12.1 Magnetic Field and Field Lines', exact: true })));
+  check(`${how}: a correct answer is marked`, await vis(p.getByLabel('B. Magnetic field, correct answer', { exact: true })));
+  check(`${how}: an explanation is shown`, await vis(p.getByText('The space around a magnet where its influence can be detected is its magnetic field.', { exact: true })));
+  check(`${how}: served per student by language`, await vis(p.getByLabel(/^Each student is served 5 questions in English/)));
+};
+step('Day question list');
+await attempt('day list', async () => {
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
+  let n = p.reqs.length;
+  await p.getByRole('link', { name: "See today's questions", exact: true }).click(); await p.waitForTimeout(3000);
+  check('home link opens /day-questions with the school date', /\/day-questions\?date=\d{4}-\d{2}-\d{2}$/.test(p.url()), p.url());
+  check('GET /api/calendar/day/questions -> 200', since(n).some((r) => /^GET \/api\/calendar\/day\/questions\?date=.* -> 200$/.test(r)), since(n).join(' | '));
+  check("title says Today's questions", await vis(p.getByRole('heading', { name: "Today's questions", exact: true })));
+  await listShowsDay('from home');
+
+  await p.goto(BASE + '/calendar', { waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  await p.locator(`[aria-label^="${now.getDate()} ${now.toLocaleString('en-GB', { month: 'long' })}"]`).first().click(); await p.waitForTimeout(2500);
+  await p.getByRole('link', { name: 'See the questions students get', exact: true }).first().click(); await p.waitForTimeout(3000);
+  check('Calendar today opens the same list', /\/day-questions\?date=\d{4}-\d{2}-\d{2}$/.test(p.url()), p.url());
+  await listShowsDay('from Calendar today');
+
+  await p.route('**/api/calendar/day/questions*', (r) => r.abort());
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(3000);
+  check('list error state has Retry', await vis(p.getByRole('button', { name: 'Retry' })));
+  await p.unroute('**/api/calendar/day/questions*');
+  await p.getByRole('button', { name: 'Retry' }).click(); await p.waitForTimeout(3000);
+  check('Retry loads the list', await vis(p.getByRole('heading', { name: '12.1 Magnetic Field and Field Lines', exact: true })));
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
+});
+
 step('Class overview and collapse');
 await attempt('overview', async () => {
   await p.getByRole('link', { name: /^Students\./ }).click(); await p.waitForTimeout(1500);
