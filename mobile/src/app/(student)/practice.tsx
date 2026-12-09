@@ -1,6 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getPracticeDay, submitPracticeAttempt } from '@/api/practice';
@@ -13,6 +14,7 @@ import { Heading } from '@/components/ui/heading';
 import { LoadingScreen } from '@/components/ui/loading-screen';
 import { Text as UIText } from '@/components/ui/text';
 import { Type } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { formatShortDate } from '@/lib/calendar';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
@@ -32,6 +34,7 @@ const PAST: Href = '/(student)/past' as Href;
 
 export default function PracticeScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const { set } = useLocalSearchParams<{ set?: string }>();
   const [day, setDay] = useState<PracticeDayResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,9 +108,12 @@ export default function PracticeScreen() {
       <Box className="flex-1 bg-background">
         {header}
         <Box className="flex-1 items-center justify-center p-8 gap-4">
-          <Text style={{ fontSize: 56 }} accessible={false}>
-            {empty ? '🗂️' : '✅'}
-          </Text>
+          <Ionicons
+            name={empty ? 'albums-outline' : 'checkmark-done-circle-outline'}
+            size={64}
+            color={empty ? theme.textSecondary : theme.primaryText}
+            accessible={false}
+          />
           <Heading accessibilityRole="header" className="text-center text-2xl" style={Type.heading}>
             {empty ? 'Nothing to practise here' : 'Day done'}
           </Heading>

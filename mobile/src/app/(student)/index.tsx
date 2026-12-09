@@ -23,7 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
 import { cardLabel, FINISH_EARLY_COPY } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
-import { subjectForSection } from '@/lib/subject';
+import { feedBarSubject, subjectColors, subjectForSection } from '@/lib/subject';
 import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
 
@@ -212,18 +212,14 @@ export default function FeedScreen() {
   if (feed?.progress.completed) {
     return (
       <Box className="flex-1 items-center justify-center p-8 gap-4 bg-background">
-        <Text style={{ fontSize: 56 }} accessible={false}>
-          🎊
-        </Text>
+        <Ionicons name="checkmark-done-circle-outline" size={64} color={theme.primaryText} accessible={false} />
         <Heading accessibilityRole="header" className="text-center text-2xl" style={Type.heading}>
           {"You're done for today!"}
         </Heading>
         <UIText className="text-muted-foreground text-center" style={Type.body}>
           You finished today&apos;s revision. Come back tomorrow for a fresh set, or review your own decks now.
         </UIText>
-        <UIText className="text-muted-foreground" style={Type.bodySemi}>
-          {streak >= 1 ? `Current streak: ${streak} 🔥` : '0 day streak — come back tomorrow!'}
-        </UIText>
+        <StreakLine streak={streak} zero="0 day streak — come back tomorrow!" />
         <Button variant="default" className="min-h-11 rounded-xl" onPress={openStudy} accessibilityRole="button" accessibilityLabel="Review my decks">
           <ButtonText style={Type.bodyBold}>Review my decks</ButtonText>
         </Button>
@@ -236,18 +232,14 @@ export default function FeedScreen() {
   if (!feed || feed.empty) {
     return (
       <Box className="flex-1 items-center justify-center p-8 gap-4 bg-background">
-        <Text style={{ fontSize: 56 }} accessible={false}>
-          📭
-        </Text>
+        <Ionicons name="file-tray-outline" size={64} color={theme.textSecondary} accessible={false} />
         <Heading accessibilityRole="header" className="text-center text-2xl" style={Type.heading}>
           No revision yet today
         </Heading>
         <UIText className="text-muted-foreground text-center" style={Type.body}>
           Your teacher hasn&apos;t activated today&apos;s topics yet. Check back later!
         </UIText>
-        <UIText className="text-muted-foreground" style={Type.bodySemi}>
-          {streak >= 1 ? `Current streak: ${streak} 🔥` : '0 day streak — start your streak today!'}
-        </UIText>
+        <StreakLine streak={streak} zero="0 day streak — start your streak today!" />
         {escapeHatches}
         {refreshLink}
       </Box>
@@ -261,14 +253,14 @@ export default function FeedScreen() {
   return (
     <Box className="flex-1 bg-background" style={{ paddingTop: listTop, paddingBottom: insets.bottom }}>
       <View style={[styles.header, styles.headerNoPointer, { top: headerTop }]}>
-        <Box className="flex-1 bg-card rounded-2xl px-3.5 py-2.5 gap-2" style={styles.progressCard}>
+        <Box className="flex-1 bg-card border border-hairline rounded-2xl px-3.5 py-2.5 gap-2 shadow-sm dark:shadow-none" style={styles.progressCard}>
           <View style={styles.progressRow}>
             <View
               style={styles.progressLabel}
               accessible
               accessibilityLabel={`Progress: ${shownCount} of ${feed.progress.total} questions answered`}
             >
-              <Ionicons name="flash" size={14} color={theme.primary} />
+              <Ionicons name="flash" size={14} color={theme.progress} />
               <UIText className="text-sm font-bold text-foreground" style={Type.bodyBold} numberOfLines={1}>
                 {shownCount}/{feed.progress.total}
               </UIText>
@@ -278,14 +270,14 @@ export default function FeedScreen() {
               accessible
               accessibilityLabel={streak >= 1 ? `Streak: ${streak} ${streak === 1 ? 'day' : 'days'} in a row` : '0 day streak'}
             >
-              <Ionicons name="flame" size={14} color={streak >= 1 ? Accents.warn : Accents.border} />
-              <UIText className="text-sm font-bold text-foreground" style={Type.bodyBold} numberOfLines={1}>
+              <Ionicons name="flame" size={14} color={streak >= 1 ? theme.streak : theme.missed} />
+              <UIText className="text-sm font-bold" style={[Type.bodyBold, { color: streak >= 1 ? theme.streakText : theme.textSecondary }]} numberOfLines={1}>
                 {streak}
               </UIText>
             </View>
           </View>
           <View style={[styles.barTrack, { backgroundColor: theme.track }]} accessible={false} importantForAccessibility="no-hide-descendants">
-            <Animated.View style={[styles.barFill, { backgroundColor: theme.primary, width: barWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
+            <Animated.View style={[styles.barFill, { backgroundColor: theme[subjectColors(feedBarSubject(feed.sections)).fill], width: barWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
           </View>
         </Box>
         <Pressable
@@ -342,6 +334,24 @@ export default function FeedScreen() {
   );
 }
 
+/** Streak line on the done / empty states: coral flame and number (the API's streak, never computed here). */
+function StreakLine({ streak, zero }: { streak: number; zero: string }) {
+  const theme = useTheme();
+  if (streak < 1) {
+    return (
+      <UIText className="text-muted-foreground" style={Type.bodySemi}>
+        {zero}
+      </UIText>
+    );
+  }
+  return (
+    <View style={styles.streakLine} accessible accessibilityLabel={`Current streak: ${streak} ${streak === 1 ? 'day' : 'days'}`}>
+      <Ionicons name="flame" size={16} color={theme.streak} />
+      <UIText style={[Type.bodySemi, { color: theme.streakText }]}>{`Current streak: ${streak}`}</UIText>
+    </View>
+  );
+}
+
 /** Outlined 44pt pill used for the feed's escape hatches. */
 function NavPill({ icon, label, onPress, iconSize = 14 }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; iconSize?: number }) {
   const theme = useTheme();
@@ -390,6 +400,7 @@ const styles = StyleSheet.create({
   },
   textLink: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   textLinkLabel: { textDecorationLine: 'underline' },
+  streakLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   emptyActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 10 },
   pill: {
     minHeight: 44,

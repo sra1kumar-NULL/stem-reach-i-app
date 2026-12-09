@@ -12,8 +12,6 @@ const RULES = [{ name: 'emoji', re: /\p{Extended_Pictographic}/u }];
 
 /** Shrink-only: an entry with no matching hit fails. Remove an entry when its file is cleaned. */
 const ALLOW: Allow[] = [
-  { rule: 'emoji', file: 'app/(student)/index.tsx', reason: 'feed done / empty states and streak line: D2 replaces them with Ionicons' },
-  { rule: 'emoji', file: 'app/(student)/practice.tsx', reason: 'practice empty / done state: D2 replaces them with Ionicons' },
   { rule: 'emoji', file: 'app/(student)/summary.tsx', reason: 'summary hero, streak and footer lines: D5b rebuilds the summary' },
   { rule: 'emoji', file: 'app/(self-study)/index.tsx', reason: 'self-study empty state: outside the Direction A feed steps (follow-up)' },
   { rule: 'emoji', file: 'app/(self-study)/review.tsx', reason: 'deck review chip, done state and Show answer: outside the Direction A feed steps (follow-up)' },
