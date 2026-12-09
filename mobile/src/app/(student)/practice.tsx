@@ -8,6 +8,7 @@ import { getPracticeDay, submitPracticeAttempt } from '@/api/practice';
 import { BackButton } from '@/components/back-button';
 import { ErrorState } from '@/components/error-state';
 import { type PagerStats, QuestionPager } from '@/components/student/question-pager';
+import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
@@ -18,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatShortDate } from '@/lib/calendar';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
-import { practisable } from '@/lib/practice';
+import { lateSubmitOutcome, practisable } from '@/lib/practice';
 import { subjectForSection } from '@/lib/subject';
 import type { AnswerBody } from '@/components/question-card';
 import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus } from '@stemreach/core';
@@ -35,6 +36,7 @@ const CALENDAR: Href = '/(student)/my-calendar' as Href;
 export default function PracticeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const { showToast } = useToast();
   const { set } = useLocalSearchParams<{ set?: string }>();
   const [day, setDay] = useState<PracticeDayResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,12 +73,24 @@ export default function PracticeScreen() {
   // Subject colour from the day's section labels when the API sends them (additive), else primary.
   const subjectFor = useCallback((q: PracticeQuestionDto) => subjectForSection(day?.sections, q.section_id), [day]);
 
+  // A 409 means the day changed under the student: `answer_pending_first` (the question still counts
+  // on a day in the window and must be answered there) or a stale list. Reload the day with a toast,
+  // never an error screen. Anything else keeps the card's inline Retry.
   const handleSubmit = useCallback(
-    (questionId: string, body: AnswerBody) => {
-      if (!day) return Promise.reject(new Error('day not loaded'));
-      return submitPracticeAttempt({ question_id: questionId, daily_set_id: day.daily_set_id, ...body });
+    async (questionId: string, body: AnswerBody) => {
+      if (!day) throw new Error('day not loaded');
+      try {
+        return await submitPracticeAttempt({ question_id: questionId, daily_set_id: day.daily_set_id, ...body });
+      } catch (e) {
+        const outcome = (e as { status?: unknown }).status === 409 ? lateSubmitOutcome(e) : null;
+        if (outcome?.kind === 'reload') {
+          showToast(outcome.toast, 'info');
+          void load();
+        }
+        throw e;
+      }
     },
-    [day],
+    [day, load, showToast],
   );
 
   if (error) {
