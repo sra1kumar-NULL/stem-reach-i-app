@@ -39,6 +39,25 @@ export function subjectColors(key: SubjectKey): { fill: ColorKey; text: ColorKey
   return key === 'primary' ? PRIMARY : SUBJECT_COLORS[key];
 }
 
+/** Ionicons glyph per subject (summary topic rows, teacher chapter heads); a neutral book for primary. */
+export type SubjectIcon = 'planet-outline' | 'flask-outline' | 'leaf-outline' | 'bulb-outline' | 'book-outline';
+
+const SUBJECT_META: Record<Subject, { icon: SubjectIcon; label: string }> = {
+  physics: { icon: 'planet-outline', label: 'Physics' },
+  chemistry: { icon: 'flask-outline', label: 'Chemistry' },
+  biology: { icon: 'leaf-outline', label: 'Biology' },
+  general: { icon: 'bulb-outline', label: 'General' },
+};
+
+export function subjectIcon(key: SubjectKey): SubjectIcon {
+  return key === 'primary' ? 'book-outline' : SUBJECT_META[key].icon;
+}
+
+/** The subject's name; null for primary (unknown or missing: say nothing rather than guess). */
+export function subjectLabel(key: SubjectKey): string | null {
+  return key === 'primary' ? null : SUBJECT_META[key].label;
+}
+
 /**
  * A token at 16% alpha: the subject chip and answered-dot tint, and the answer-feedback tint
  * (theme-contrast.test.ts checks text on each, per mode).

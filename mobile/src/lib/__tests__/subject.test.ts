@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { Colors } from '../../constants/palette.ts';
-import { feedBarSubject, subjectColors, subjectForSection, subjectKey, softTint, type SubjectKey } from '../subject.ts';
+import { feedBarSubject, subjectColors, subjectForSection, subjectIcon, subjectKey, subjectLabel, softTint, type SubjectKey } from '../subject.ts';
+import { isIonicon } from './ionicons.ts';
 
 const s = (id: string, subject?: unknown) => ({ id, section_no: '1.1', name: `Topic ${id}`, chapter: 'Ch', ...(subject === undefined ? {} : { subject }) });
 
@@ -69,4 +70,23 @@ test('subjectColors: every key names real tokens; primary uses the primary token
 test('softTint: a token at 16% alpha (the chip, dot and feedback tint the contrast tests check)', () => {
   assert.equal(softTint('#88C0D0'), '#88C0D029');
   assert.equal(softTint('#abcdef'), '#abcdef29');
+});
+
+test('subjectIcon: one Ionicon per subject, a neutral book for primary (unknown or missing)', () => {
+  const keys: SubjectKey[] = ['physics', 'chemistry', 'biology', 'general', 'primary'];
+  for (const k of keys) assert.ok(isIonicon(subjectIcon(k)), `${k} → ${subjectIcon(k)}`);
+  assert.equal(subjectIcon('physics'), 'planet-outline');
+  assert.equal(subjectIcon('chemistry'), 'flask-outline');
+  assert.equal(subjectIcon('biology'), 'leaf-outline');
+  assert.equal(subjectIcon('general'), 'bulb-outline');
+  assert.equal(subjectIcon('primary'), 'book-outline');
+  assert.equal(new Set(keys.map(subjectIcon)).size, keys.length, 'icons are distinct');
+});
+
+test('subjectLabel: the subject name, or null for primary (nothing to say)', () => {
+  assert.equal(subjectLabel('physics'), 'Physics');
+  assert.equal(subjectLabel('chemistry'), 'Chemistry');
+  assert.equal(subjectLabel('biology'), 'Biology');
+  assert.equal(subjectLabel('general'), 'General');
+  assert.equal(subjectLabel('primary'), null);
 });
