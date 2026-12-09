@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { stripScrollX, type StripItem } from '@/lib/feed-queue';
+import { stripFit, stripScrollX, type StripItem } from '@/lib/feed-queue';
 import { softTint, subjectColors } from '@/lib/subject';
 
 /** Every dot is a full 44 px touch target; the visible circle is smaller so the current dot's offset ring fits inside. */
@@ -43,6 +43,9 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind, onFinis
   const currentIndex = items.findIndex((i) => i.current);
   const currentRef = useRef(currentIndex);
   currentRef.current = currentIndex;
+  /** Room between the arrows; the strip takes only the whole dots that fit (stripFit), centred. */
+  const [available, setAvailable] = useState(0);
+  const stripWidth = stripFit(available, items.length, DOT, GAP, PAD);
 
   // Keep the current dot in view (centred once the strip scrolls; never past the left padding).
   useEffect(() => {
@@ -80,50 +83,52 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind, onFinis
           <Ionicons name="chevron-up" size={22} color={theme.text} />
         </Pressable>
 
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.strip}
-          contentContainerStyle={styles.stripContent}
-          onLayout={(e) => {
-            widthRef.current = e.nativeEvent.layout.width;
-            if (currentRef.current > 0) {
-              scrollRef.current?.scrollTo({ x: stripScrollX(currentRef.current, widthRef.current, DOT, GAP, PAD), animated: false });
-            }
-          }}
-        >
-          {items.map((item) => {
-            const s = subjectColors(item.subject);
-            // Current: inverted (text fill, page-colour mark). Answered: subject tint, subject edge, check.
-            const circle = item.current
-              ? { backgroundColor: theme.text, borderColor: theme.text }
-              : item.answered
-                ? { backgroundColor: softTint(theme[s.fill]), borderColor: theme[s.fill] }
-                : { borderColor: Accents.border };
-            const mark = item.current ? theme.background : item.answered ? theme[s.text] : theme.text;
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => onJump(item.index)}
-                style={({ pressed }) => [styles.dot, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel={`Card ${item.index + 1}${item.answered ? ', answered' : ''}`}
-                accessibilityState={{ selected: item.current }}
-              >
-                <View style={[styles.ring, item.current && { borderColor: theme.text }]}>
-                  <View style={[styles.circle, circle]}>
-                    {item.answered ? (
-                      <Ionicons name="checkmark" size={18} color={mark} accessible={false} />
-                    ) : (
-                      <Text style={[Type.bodyBold, styles.dotText, { color: mark }]}>{item.index + 1}</Text>
-                    )}
+        <View style={styles.stripSlot} onLayout={(e) => setAvailable(Math.floor(e.nativeEvent.layout.width))}>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={stripWidth > 0 ? { width: stripWidth, flexGrow: 0 } : styles.strip}
+            contentContainerStyle={styles.stripContent}
+            onLayout={(e) => {
+              widthRef.current = e.nativeEvent.layout.width;
+              if (currentRef.current > 0) {
+                scrollRef.current?.scrollTo({ x: stripScrollX(currentRef.current, widthRef.current, DOT, GAP, PAD), animated: false });
+              }
+            }}
+          >
+            {items.map((item) => {
+              const s = subjectColors(item.subject);
+              // Current: inverted (text fill, page-colour mark). Answered: subject tint, subject edge, check.
+              const circle = item.current
+                ? { backgroundColor: theme.text, borderColor: theme.text }
+                : item.answered
+                  ? { backgroundColor: softTint(theme[s.fill]), borderColor: theme[s.fill] }
+                  : { borderColor: Accents.border };
+              const mark = item.current ? theme.background : item.answered ? theme[s.text] : theme.text;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => onJump(item.index)}
+                  style={({ pressed }) => [styles.dot, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Card ${item.index + 1}${item.answered ? ', answered' : ''}`}
+                  accessibilityState={{ selected: item.current }}
+                >
+                  <View style={[styles.ring, item.current && { borderColor: theme.text }]}>
+                    <View style={[styles.circle, circle]}>
+                      {item.answered ? (
+                        <Ionicons name="checkmark" size={18} color={mark} accessible={false} />
+                      ) : (
+                        <Text style={[Type.bodyBold, styles.dotText, { color: mark }]}>{item.index + 1}</Text>
+                      )}
+                    </View>
                   </View>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
 
         <Pressable
           onPress={onNext}
@@ -166,7 +171,8 @@ const styles = StyleSheet.create({
   earlyText: { fontSize: 14 },
   arrow: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   finish: { minWidth: 72, height: 44, borderRadius: 22, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  strip: { flex: 1 },
+  stripSlot: { flex: 1, minWidth: 0, alignItems: 'center' },
+  strip: { alignSelf: 'stretch' },
   stripContent: { gap: GAP, alignItems: 'center', paddingHorizontal: PAD },
   dot: { width: DOT, height: DOT, alignItems: 'center', justifyContent: 'center' },
   ring: { width: RING, height: RING, borderRadius: RING / 2, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },

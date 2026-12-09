@@ -116,17 +116,33 @@ export function stripItems(q: FeedQueue, current: number, subjectOf: (id: string
   return q.order.map((id, index) => ({ id, index, answered: isAnswered(q, id), current: index === current, subject: subjectOf(id) }));
 }
 
+/** Whole dot slots that fit in `viewport` px (at least one). */
+function stripSlots(viewport: number, dot: number, gap: number, pad: number): number {
+  return Math.max(1, Math.floor((viewport - 2 * pad + gap) / (dot + gap)));
+}
+
 /**
- * Horizontal scroll offset that centres dot `index` in a strip `viewport` px wide, where dots are
- * `dot` px with `gap` between and `pad` px of content padding on each side. Never scrolls the dot's
- * own `pad` of room out of view (even in a viewport narrower than a dot), so the first dot and its
- * ring are never clipped at the left edge; the ScrollView clamps the right end. Unmeasured viewport
- * or a bad index → 0.
+ * Width for a strip of `count` dots in `available` px: the whole dots that fit (or all of them, if
+ * fewer), so no dot is ever cut in half against the arrow buttons. 0 = no fixed width (unmeasured
+ * or empty).
+ */
+export function stripFit(available: number, count: number, dot: number, gap: number, pad: number): number {
+  if (!(available > 0) || !(count > 0)) return 0;
+  const slots = Math.min(count, stripSlots(available, dot, gap, pad));
+  return 2 * pad + slots * dot + (slots - 1) * gap;
+}
+
+/**
+ * Horizontal scroll offset for a strip `viewport` px wide (dots `dot` px, `gap` between, `pad` of
+ * content padding each side) that puts dot `index` in the middle whole slot. The offset is always a
+ * whole number of slots, so with a `stripFit` viewport only whole dots show; the first dot and its
+ * left padding never scroll out (even narrower than a dot), and the ScrollView clamps the right
+ * end. Unmeasured viewport or a bad index → 0.
  */
 export function stripScrollX(index: number, viewport: number, dot: number, gap: number, pad: number): number {
   if (!(viewport > 0) || !(index >= 0)) return 0;
-  const left = index * (dot + gap); // scroll offset at which this dot's left padding starts the view
-  return Math.min(left, Math.max(0, left + pad + dot / 2 - viewport / 2));
+  const slots = stripSlots(viewport, dot, gap, pad);
+  return Math.max(0, index - Math.floor((slots - 1) / 2)) * (dot + gap);
 }
 
 /**

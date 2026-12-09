@@ -17,6 +17,7 @@ import {
   stepIndex,
   shouldPulseFlame,
   stripItems,
+  stripFit,
   stripScrollX,
 } from '../feed-queue.ts';
 
@@ -94,11 +95,30 @@ test('stripScrollX: the first dot never scrolls past the left padding', () => {
   assert.equal(stripScrollX(3, 20, DOT, GAP, PAD), 3 * (DOT + GAP), 'narrower than a dot: its left padding stays in view');
 });
 
-test('stripScrollX: centres a later dot in the viewport', () => {
-  // left edge of dot 5 = 4 + 5 * 50 = 254; centre 276; minus half of 300 = 126
-  assert.equal(stripScrollX(5, 300, DOT, GAP, PAD), 126);
-  const x = stripScrollX(12, 200, DOT, GAP, PAD);
-  assert.equal(PAD + 12 * (DOT + GAP) + DOT / 2 - x, 100, 'dot centre sits at the viewport centre');
+test('stripScrollX: keeps the current dot in the middle slot, at a whole-dot offset', () => {
+  // 300 px holds 5 slots (4 + 5 * 44 + 4 * 6 + 4 = 252 <= 300): dot 5 sits in the third slot.
+  assert.equal(stripScrollX(5, 300, DOT, GAP, PAD), 3 * (DOT + GAP));
+  assert.equal(stripScrollX(12, 200, DOT, GAP, PAD), 11 * (DOT + GAP), '3 slots: one dot either side');
+  for (let i = 0; i < 20; i++) assert.equal(stripScrollX(i, 276, DOT, GAP, PAD) % (DOT + GAP), 0, `index ${i}`);
+});
+
+test('stripFit: the strip is as wide as the whole dots that fit, so no dot is cut at the arrow (412 px phone)', () => {
+  // 412 px: 16 + 44 + 8 | strip 276 | 8 + 44 + 16. 276 px holds 5 whole slots = 252 px.
+  assert.equal(stripFit(276, 15, DOT, GAP, PAD), 2 * PAD + 5 * DOT + 4 * GAP);
+  assert.equal(stripFit(276, 6, DOT, GAP, PAD), 252, 'six cards: five whole dots, never five and a half');
+  for (const available of [120, 276, 301, 333, 500]) {
+    const w = stripFit(available, 40, DOT, GAP, PAD);
+    assert.ok(w <= available, `${available}`);
+    assert.equal((w - 2 * PAD + GAP) % (DOT + GAP), 0, `${available}: whole slots only`);
+    assert.ok(available - w < DOT + GAP, `${available}: no room for one more dot`);
+  }
+});
+
+test('stripFit: fewer cards than slots → just the content; unmeasured or tiny → no fixed width', () => {
+  assert.equal(stripFit(276, 3, DOT, GAP, PAD), 2 * PAD + 3 * DOT + 2 * GAP);
+  assert.equal(stripFit(0, 10, DOT, GAP, PAD), 0);
+  assert.equal(stripFit(276, 0, DOT, GAP, PAD), 0);
+  assert.equal(stripFit(30, 10, DOT, GAP, PAD), 2 * PAD + DOT, 'narrower than one dot: still one whole dot');
 });
 
 test('stripScrollX: unmeasured viewport or a bad index → 0', () => {
