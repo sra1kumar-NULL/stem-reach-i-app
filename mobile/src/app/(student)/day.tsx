@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { submitAnswer } from '@/api/client';
@@ -82,7 +82,12 @@ export default function DayScreen() {
       } catch (e) {
         const outcome = lateSubmitOutcome(e);
         if (outcome.toast) showToast(outcome.toast, 'info');
-        if (outcome.kind === 'reload') void load();
+        if (outcome.kind === 'reload') {
+          // Unmount the pager now, as practice does: the refused card never shows the server's text
+          // or takes more taps while the day reloads.
+          setDay(null);
+          void load();
+        }
         throw e;
       }
     },
@@ -93,6 +98,18 @@ export default function DayScreen() {
     setAnswering(false);
     void load();
   }, [load]);
+
+  // Android hardware back while answering returns to the day's review, not out of the screen.
+  useFocusEffect(
+    useCallback(() => {
+      if (!answering) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        finishAnswering();
+        return true;
+      });
+      return () => sub.remove();
+    }, [answering, finishAnswering]),
+  );
 
   const date = day?.date ?? dateParam ?? null;
 
