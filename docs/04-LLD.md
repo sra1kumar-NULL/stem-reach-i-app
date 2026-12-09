@@ -127,7 +127,8 @@ builds show the message; due reviews are accepted for today's set only). Same tr
 (submission + SRS + streak for **today**, never back-filled). `progress` is that day's
 (`completed` = nothing pending, so a replay after the day closed says `completed: true`); `late` = answered
 on a school day after `set_date` (`isLateSql`). Past-set answers (replays and refusals included) are capped
-at 300 per student per hour, checked before any read: 429 `too_many_attempts` with `Retry-After`; today's
+at 300 per student per hour, checked before the window is loaded (after the set, question and
+stored-answer lookups): 429 `too_many_attempts` with `Retry-After`; today's
 set is never limited by it.
 
 **`GET /api/me`** → `{profile, streak: {current, best, last_active_date}, totals: {questions_answered, accuracy}}`

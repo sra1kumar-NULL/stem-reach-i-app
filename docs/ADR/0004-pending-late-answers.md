@@ -31,11 +31,12 @@ pilot (one school, small pools of 10–15 questions per topic).
 - **Late-answer check.** A new answer for a past set is accepted only if the set is visible to the
   student's class, on or after they joined, inside the window, and the question is pending on it now.
   Otherwise 404 (not found / before join / future / other class, one identical body: "daily set not
-  found", so the API never confirms a set exists), 409 `day_expired`, or 409 `not_pending`. The
+  found", so the past-set eligibility checks never tell these cases apart), 409 `day_expired`, or 409 `not_pending`. The
   due-review branch stays today-only. Today's submit path is unchanged.
 - **Abuse limits.** Each late answer and each day list / day view read loads the whole window, so
   they are capped per student, per API instance (in memory, like ADR-0003's practice cap): 300
-  past-set answers an hour (every attempt counts, checked before any read; today's path is never
+  past-set answers an hour (every attempt counts; checked before the window is loaded, after the set, question
+  and stored-answer lookups; today's path is never
   limited by it) and 600 day list / day view reads an hour; then 429 `too_many_attempts` with
   `Retry-After`.
 - **No practising what is pending.** `POST /api/practice/attempts` refuses a question pending on any
@@ -67,6 +68,10 @@ pilot (one school, small pools of 10–15 questions per topic).
   of this change; the API ships first in the same release window.
 
 ## Accepted risks
+
+- A known set id can still be confirmed through two older paths: an unknown question id on an
+  existing set answers "question not found", and today's set of another class answers 400 (both
+  predate this ADR). Set ids are random v4 UUIDs and no student data is revealed.
 
 - The pending list is a fair stand-in for, not a copy of, the cards the feed showed that day, and it
   can shift between fetches (a question seen elsewhere, a catalog or language change, a topic
