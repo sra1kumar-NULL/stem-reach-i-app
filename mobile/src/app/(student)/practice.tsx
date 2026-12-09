@@ -30,7 +30,7 @@ const STATUS_LABEL: Record<PracticeStatus, string> = {
   pending: 'Pending',
 };
 
-const PAST: Href = '/(student)/past' as Href;
+const CALENDAR: Href = '/(student)/my-calendar' as Href;
 
 export default function PracticeScreen() {
   const insets = useSafeAreaInsets();
@@ -82,7 +82,7 @@ export default function PracticeScreen() {
   if (error) {
     return (
       <ErrorState fill message={error} onRetry={load}>
-        <BackButton fallback={PAST} label="Back to past questions" />
+        <BackButton fallback={CALENDAR} />
       </ErrorState>
     );
   }
@@ -90,7 +90,7 @@ export default function PracticeScreen() {
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-      <BackButton fallback={PAST} iconOnly label="Back to past questions" />
+      <BackButton fallback={CALENDAR} iconOnly label="Back to the day" />
       <View style={styles.headerText}>
         <Heading accessibilityRole="header" className="text-xl" style={Type.heading} numberOfLines={1}>
           {`Practice · ${formatShortDate(day.date)}`}
@@ -127,10 +127,10 @@ export default function PracticeScreen() {
           <Button
             variant="default"
             className="min-h-11 rounded-xl"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace(PAST))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(CALENDAR))}
             accessibilityRole="button"
           >
-            <ButtonText style={Type.bodyBold}>Back to past questions</ButtonText>
+            <ButtonText style={Type.bodyBold}>Back to the day</ButtonText>
           </Button>
         </Box>
       </Box>

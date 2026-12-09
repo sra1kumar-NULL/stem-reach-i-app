@@ -207,14 +207,14 @@ export default function FeedScreen() {
 
   const openProfile = () => router.push('/profile' as Href);
   const openStudy = () => router.push('/(self-study)');
-  const openPast = () => router.push('/(student)/past' as Href);
+  const openCalendar = () => router.push('/(student)/my-calendar' as Href);
 
   // Offline self-study / profile (theme and sign out live there): shared by the
   // empty and error states so a student is never stuck on a screen with only Retry.
   const escapeHatches = (
     <View style={styles.emptyActions}>
       <NavPill icon="library-outline" label="My decks" onPress={openStudy} />
-      <NavPill icon="time-outline" label="Past questions" onPress={openPast} />
+      <NavPill icon="calendar-outline" label="Calendar" onPress={openCalendar} />
       <NavPill icon="person-circle-outline" iconSize={16} label="Profile" onPress={openProfile} />
     </View>
   );

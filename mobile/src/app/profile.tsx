@@ -302,10 +302,10 @@ export default function ProfileScreen() {
                   <>
                     <Divider />
                     <Row
-                      icon="time-outline"
-                      label="Past questions"
-                      hint="Retake old questions and catch up on missed days"
-                      onPress={() => router.push('/(student)/past' as Href)}
+                      icon="calendar-outline"
+                      label="Calendar"
+                      hint="Review past days, answer what still counts and practise"
+                      onPress={() => router.push('/(student)/my-calendar' as Href)}
                     />
                   </>
                 ) : null}

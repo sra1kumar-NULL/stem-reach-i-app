@@ -3,13 +3,6 @@ import type { PracticeDayDto, PracticeDayResponse, PracticeDaysResponse, Practic
 
 import { DAY_STATE_VISUALS, firstOfMonth, formatDayMonth, formatShortDate, monthOf, shiftMonth, type DayState } from './calendar.ts';
 
-/** Row label: "Missed 3 of 8" or "8 of 8 done", plus " · practised N" once the student has practised that day. */
-export function dayLabel(d: PracticeDayDto): string {
-  // total 0: every topic is on today's feed, or none has servable questions any more.
-  const base = d.total === 0 ? 'Nothing to practise' : d.missed > 0 ? `Missed ${d.missed} of ${d.total}` : `${d.answered} of ${d.total} done`;
-  return d.practiced > 0 ? `${base} · practised ${d.practiced}` : base;
-}
-
 /**
  * Statuses this build can practise. Listing every PracticeStatus makes a new
  * status a compile error here, so whoever adds one decides. A status from a
