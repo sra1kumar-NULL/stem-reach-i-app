@@ -220,7 +220,8 @@ export function QuestionPager<Q extends QuestionDto>({
   }, [itemHeight]);
 
   const count = queue.order.length;
-  const items = useMemo(() => stripItems(queue, current), [queue, current]);
+  const subjectById = useMemo(() => new Map(cards.map((q) => [q.id, subjectFor?.(q) ?? 'primary'] as const)), [cards, subjectFor]);
+  const items = useMemo(() => stripItems(queue, current, (id) => subjectById.get(id) ?? 'primary'), [queue, current, subjectById]);
   const earlyOk = onFinishEarly != null && canFinishEarly(queue);
 
   return (

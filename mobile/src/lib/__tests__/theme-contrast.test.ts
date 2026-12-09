@@ -158,6 +158,8 @@ for (const mode of MODES) {
     ['success text on card', c.successText, card, TEXT],
     ['danger text on page', c.dangerText, page, TEXT],
     ['purple text on card', c.purpleText, card, TEXT],
+    ['current strip dot: page-colour number on the text fill', page, c.text, TEXT],
+    ['current strip dot ring vs page', c.text, page, UI],
     ['rating Again label on its fill', c.onRatingAgain, c.ratingAgain, TEXT],
     ['rating Hard label on its fill', c.onRatingHard, c.ratingHard, TEXT],
     ['rating Average label on its fill', c.onRatingGood, c.ratingGood, TEXT],
@@ -169,6 +171,8 @@ for (const mode of MODES) {
       [`subject ${subject} chip text on its 16% tint`, c[text], blend(c[fill], 0.16, card), TEXT],
       [`subject ${subject} text on raised (key term in answer box)`, c[text], raised, TEXT],
       [`subject ${subject} bar/icon fill on card`, c[fill], card, UI],
+      [`subject ${subject} check on its 16% tint over the page (answered strip dot)`, c[text], blend(c[fill], 0.16, page), UI],
+      [`subject ${subject} answered-dot edge vs page`, c[fill], page, UI],
     );
   }
 
