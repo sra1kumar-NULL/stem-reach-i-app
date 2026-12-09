@@ -7,7 +7,7 @@
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { chapters, dailySetCohorts, dailySets, dailySetSections, passwordResets, profiles, questionRevisions, questions, reviewStates, sections, streaks, submissions } from "@stemreach/core/db/schema";
+import { chapters, dailySetCohorts, dailySets, dailySetSections, passwordResets, practiceAttempts, profiles, questionRevisions, questions, reviewStates, sections, streaks, submissions } from "@stemreach/core/db/schema";
 import { SeedContent } from "@stemreach/core/content";
 import { addDaysIso, todayInTz } from "@stemreach/core";
 import {
@@ -2392,10 +2392,22 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
   });
 
   // ── ADR-0004: pending questions and late answers ───────────────────────────
+  type Day = { daily_set_id: string; date: string; answered: number; total: number; missed: number; pending: number; practiced: number };
+  type Item = { id: string; status: string; review?: Record<string, unknown> };
+  const d = (n: number) => addDaysIso(today(), n);
+  const dayView = async (setId: string, token: string = T.student1) => {
+    const res = await get(`/api/practice/days/${setId}`, token);
+    expectStatus(res, 200);
+    return res.body as { pending_until: string | null; sections: { id: string; subject?: string }[]; questions: Item[] };
+  };
+  const pendingOf = async (setId: string, token: string = T.student1) =>
+    (await dayView(setId, token)).questions.filter((q) => q.status === "pending").map((q) => q.id);
+  const listDays = async (token: string = T.student1, limit = 60) => (await get(`/api/practice/days?limit=${limit}`, token)).body.days as Day[];
+  const listDay = async (setId: string, token: string = T.student1) => (await listDays(token)).find((x) => x.daily_set_id === setId)!;
+  const lateSubmit = (setId: string, questionId: string, token: string = T.student1) =>
+    post("/api/submissions", { daily_set_id: setId, question_id: questionId, self_eval: "good" }, token);
+
   describe("pending questions and late answers", () => {
-    type Day = { daily_set_id: string; date: string; answered: number; total: number; missed: number; pending: number; practiced: number };
-    type Item = { id: string; status: string; review?: Record<string, unknown> };
-    const d = (n: number) => addDaysIso(today(), n);
     let secA: string;
     let secB: string;
     let secC: string;
@@ -2410,16 +2422,6 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
     let tenBDay: string; // −3: 10B only
     let futureDay: string;
     let preJoinDay: string;
-
-    const dayView = async (setId: string, token: string = T.student1) => {
-      const res = await get(`/api/practice/days/${setId}`, token);
-      expectStatus(res, 200);
-      return res.body as { pending_until: string | null; sections: { id: string; subject?: string }[]; questions: Item[] };
-    };
-    const pendingOf = async (setId: string) => (await dayView(setId)).questions.filter((q) => q.status === "pending").map((q) => q.id);
-    const listDay = async (setId: string) => ((await get("/api/practice/days?limit=60", T.student1)).body.days as Day[]).find((x) => x.daily_set_id === setId)!;
-    const lateSubmit = (setId: string, questionId: string, token: string = T.student1) =>
-      post("/api/submissions", { daily_set_id: setId, question_id: questionId, self_eval: "good" }, token);
 
     before(async () => {
       await env.reset();
@@ -2615,6 +2617,182 @@ describe("db integration (real Postgres, real routes)", { skip: INTEGRATION_ENAB
         partD.filter((x) => x.id === STUDENT_1).map((x) => [x.answered, x.late, x.completed]),
         [[5, 4, true]],
       );
+    });
+  });
+
+  // Each case builds its own small world: pending lists depend on every day in the window.
+  describe("pending questions: isolation, boundaries and clocks", () => {
+    /** Fresh DB; STUDENT_1 and STUDENT_2 (both 10A, English) joined 20 days ago; `n` flashcards in a new topic, sorted by id. */
+    const world = async (n: number, joined = d(-20)) => {
+      await env.reset();
+      for (const id of [STUDENT_1, STUDENT_2]) {
+        await env.db.update(profiles).set({ createdAt: new Date(`${joined}T06:00:00Z`), questionLanguage: "en" }).where(eq(profiles.id, id));
+      }
+      const sec = await mkSection(await mkChapter(47), "47.1");
+      const qs: string[] = [];
+      for (let i = 0; i < n; i++) qs.push((await mkQ(sec)).id);
+      return { sec, qs: qs.sort() };
+    };
+    const itemsOf = async (setId: string, token: string = T.student1) => (await dayView(setId, token)).questions;
+    const answeredIds = async (setId: string, token: string = T.student1) =>
+      (await itemsOf(setId, token)).filter((q) => q.status !== "pending" && q.status !== "missed").map((q) => q.id);
+
+    it("T1: the day view and day list count only the caller's answers", async () => {
+      const { sec, qs } = await world(5);
+      const day = await mkSet(d(-2), [sec]);
+      await mkSub(STUDENT_1, qs[2]!, day, `${d(-2)}T06:00:00Z`);
+      await mkSub(STUDENT_2, qs[0]!, day, `${d(-2)}T06:00:00Z`);
+      await mkSub(STUDENT_2, qs[1]!, day, `${d(-2)}T06:00:00Z`);
+
+      assert.deepEqual(await answeredIds(day), [qs[2]], "only my answer is reviewed");
+      assert.deepEqual(await pendingOf(day), [qs[0], qs[1], qs[3], qs[4]], "another student's answers never take my pending questions");
+      const mine = await listDay(day);
+      assert.deepEqual([mine.answered, mine.pending, mine.missed, mine.total], [1, 4, 0, 5]);
+      assert.deepEqual((await answeredIds(day, T.student2)).sort(), [qs[0], qs[1]].sort());
+      assert.deepEqual(await pendingOf(day, T.student2), [qs[2], qs[3], qs[4]]);
+    });
+
+    it("T2: another student's practice and answers never change my pending list", async () => {
+      const { sec, qs } = await world(7);
+      const old = await mkSet(d(-9), [sec]);
+      const day = await mkSet(d(-2), [sec]);
+      const before = [await pendingOf(day), await listDay(day)];
+      assert.deepEqual(before[0], qs.slice(0, 5));
+      // STUDENT_2 practised qs[0] (fixture: the API would refuse it while it is pending for them) and answers qs[1] late.
+      await env.db.insert(practiceAttempts).values({ studentId: STUDENT_2, questionId: qs[0]!, dailySetId: old, selfEval: "good", isCorrect: true });
+      expectStatus(await lateSubmit(day, qs[1]!, T.student2), 200);
+      assert.deepEqual([await pendingOf(day), await listDay(day)], before);
+    });
+
+    it("T3: a window day before the student joined takes no pending questions", async () => {
+      const { sec, qs } = await world(7, d(-3));
+      const preJoin = await mkSet(d(-5), [sec]);
+      const day = await mkSet(d(-2), [sec]);
+      assert.deepEqual(await pendingOf(day), qs.slice(0, 5), "the pre-join day would otherwise take the first five");
+      const row = await listDay(day);
+      assert.deepEqual([row.pending, row.missed], [5, 0]);
+      assert.equal(await listDay(preJoin), undefined);
+      expectStatus(await lateSubmit(preJoin, qs[0]!), 404);
+    });
+
+    it("T4: a replay of a late answer leaves the SRS row and the streak untouched; a replay on a closed day returns the stored grade", async () => {
+      const { sec, qs } = await world(5);
+      const day = await mkSet(d(-2), [sec]);
+      const first = await lateSubmit(day, qs[0]!);
+      expectStatus(first, 200);
+      assert.equal(first.body.late, true);
+      const snapshot = async () => {
+        const [srs] = await env.db
+          .select({ repetitions: reviewStates.repetitions, intervalDays: reviewStates.intervalDays, dueDate: reviewStates.dueDate, lastReviewedAt: reviewStates.lastReviewedAt })
+          .from(reviewStates)
+          .where(and(eq(reviewStates.studentId, STUDENT_1), eq(reviewStates.questionId, qs[0]!)));
+        const [streak] = await env.db.select({ current: streaks.current, updatedAt: streaks.updatedAt }).from(streaks).where(eq(streaks.studentId, STUDENT_1));
+        return { srs, streak };
+      };
+      const before = await snapshot();
+      assert.ok(before.srs && before.streak);
+      const again = await post("/api/submissions", { daily_set_id: day, question_id: qs[0]!, self_eval: "again" }, T.student1);
+      expectStatus(again, 200);
+      assert.deepEqual([again.body.is_correct, again.body.late], [first.body.is_correct, true]);
+      assert.deepEqual(await snapshot(), before);
+
+      // Answered late while day −8 was still open (two days ago); the day has closed since. A replay is the stored answer, not 409.
+      const closed = await mkSet(d(-8), [sec]);
+      await mkSub(STUDENT_1, qs[1]!, closed, `${d(-2)}T06:00:00Z`);
+      const replay = await post("/api/submissions", { daily_set_id: closed, question_id: qs[1]!, self_eval: "again" }, T.student1);
+      expectStatus(replay, 200);
+      assert.deepEqual([replay.body.is_correct, replay.body.late], [true, true]);
+      const fresh = await lateSubmit(closed, qs[2]!);
+      expectStatus(fresh, 409);
+      assert.equal(fresh.body.error.code, "day_expired");
+    });
+
+    it("T5: the 7th day back is pending and the 8th is not, and every view agrees (paging included)", async () => {
+      const { sec, qs } = await world(7);
+      const other = await mkSection(await mkChapter(48), "48.1");
+      const otherQs: string[] = [];
+      for (let i = 0; i < 3; i++) otherQs.push((await mkQ(other)).id);
+      const day8 = await mkSet(d(-8), [other]);
+      const day7 = await mkSet(d(-7), [sec]);
+      const day2 = await mkSet(d(-2), [sec]);
+
+      const view7 = await dayView(day7);
+      assert.equal(view7.pending_until, today());
+      assert.deepEqual(await pendingOf(day7), qs.slice(0, 5));
+      assert.deepEqual(await pendingOf(day2), qs.slice(5), "day −7 took the first five");
+      const view8 = await dayView(day8);
+      assert.equal(view8.pending_until, null);
+      assert.deepEqual(await pendingOf(day8), []);
+
+      const full = await listDays();
+      const byId = (rows: Day[], id: string) => rows.find((r) => r.daily_set_id === id)!;
+      assert.deepEqual([byId(full, day7).pending, byId(full, day8).pending, byId(full, day8).missed, byId(full, day2).pending], [5, 0, 3, 2]);
+      const page1 = await listDays(T.student1, 1);
+      assert.deepEqual(page1.map((r) => r.daily_set_id), [day2]);
+      assert.deepEqual(page1[0], byId(full, day2), "a page holding only day −2 still sees day −7's claim");
+
+      const late7 = await lateSubmit(day7, qs[0]!);
+      expectStatus(late7, 200);
+      assert.equal(late7.body.late, true);
+      const late8 = await lateSubmit(day8, otherQs[0]!);
+      expectStatus(late8, 409);
+      assert.equal(late8.body.error.code, "day_expired");
+    });
+
+    it("T7: the calendar's late_answers counts only answers after the day", async () => {
+      const { sec, qs } = await world(5);
+      const day = await mkSet(d(-2), [sec]);
+      await mkSub(STUDENT_1, qs[0]!, day, `${d(-2)}T06:00:00Z`);
+      await mkSub(STUDENT_1, qs[1]!, day);
+      const res = await get(`/api/calendar/day?date=${d(-2)}`);
+      expectStatus(res, 200);
+      assert.equal(res.body.late_answers, 1);
+    });
+
+    it("T8: a question answered on today's set, or practised, is pending nowhere", async () => {
+      const { sec, qs } = await world(7);
+      const other = await mkSection(await mkChapter(48), "48.1");
+      await mkQ(other);
+      const old = await mkSet(d(-9), [sec]);
+      const dayA = await mkSet(d(-4), [sec]);
+      const dayB = await mkSet(d(-2), [sec]);
+      const todays = await mkSet(today(), [other]);
+      // qs[0] answered on today's set (a due review there); qs[1] practised.
+      await mkSub(STUDENT_1, qs[0]!, todays);
+      await env.db.insert(practiceAttempts).values({ studentId: STUDENT_1, questionId: qs[1]!, dailySetId: old, selfEval: "good", isCorrect: true });
+
+      const pending = [...(await pendingOf(dayA)), ...(await pendingOf(dayB))];
+      assert.deepEqual(pending, qs.slice(2), "the five unseen questions, all on the older day");
+      for (const [setId, q] of [
+        [dayA, qs[0]!],
+        [dayB, qs[1]!],
+      ] as const) {
+        const res = await lateSubmit(setId, q);
+        expectStatus(res, 409);
+        assert.equal(res.body.error.code, "not_pending");
+      }
+    });
+
+    it("T9: a day with a shortfall completes once nothing is pending, even with questions missed", async () => {
+      const { sec, qs } = await world(7);
+      await mkSet(d(-4), [sec]);
+      const day = await mkSet(d(-2), [sec]);
+      assert.deepEqual(await pendingOf(day), qs.slice(5));
+      assert.equal((await listDay(day)).missed, 3);
+      const first = await lateSubmit(day, qs[5]!);
+      assert.deepEqual(first.body.progress, { answered: 1, total: 5, completed: false });
+      const last = await lateSubmit(day, qs[6]!);
+      assert.deepEqual(last.body.progress, { answered: 2, total: 5, completed: true });
+    });
+
+    it("T10: late is decided by the school-timezone day (Asia/Kolkata), not UTC", async () => {
+      const { sec, qs } = await world(5);
+      const day = await mkSet(d(-2), [sec]);
+      await mkSub(STUDENT_1, qs[0]!, day, `${d(-2)}T19:00:00Z`); // 00:30 the next day in Kolkata
+      await mkSub(STUDENT_1, qs[1]!, day, `${d(-2)}T18:00:00Z`); // 23:30 the same day in Kolkata
+      const late = new Map((await itemsOf(day)).map((q) => [q.id, q.review?.late]));
+      assert.deepEqual([late.get(qs[0]!), late.get(qs[1]!)], [true, false]);
+      assert.equal((await get(`/api/calendar/day?date=${d(-2)}`)).body.late_answers, 1);
     });
   });
 });

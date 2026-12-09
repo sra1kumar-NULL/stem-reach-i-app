@@ -241,6 +241,9 @@ async function answerPastSet(
   }
 
   const day = classifyWindow(input).find((d) => d.id === set.id);
+  // completed = nothing left to answer on that day (pending === 0), the feed's "queue is
+  // empty" rule; missed questions never block it. So a replay on a day that has closed since
+  // (outside the window nothing is pending) reports completed: true even with answered < total.
   return {
     is_correct: graded.isCorrect,
     correct_option: question.correctOption,
