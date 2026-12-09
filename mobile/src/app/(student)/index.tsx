@@ -25,6 +25,7 @@ import { cardLabel, FINISH_EARLY_COPY, shouldPulseFlame } from '@/lib/feed-queue
 import { toFriendlyError } from '@/lib/friendly-error';
 import { barOffset, MOTION } from '@/lib/motion';
 import { feedBarSubject, subjectColors, subjectForSection } from '@/lib/subject';
+import { encodeTopicCounts } from '@/lib/summary';
 import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
 
@@ -195,7 +196,7 @@ export default function FeedScreen() {
   const handleFinish = useCallback((stats: PagerStats) => {
     router.replace({
       pathname: '/(student)/summary',
-      params: { correct: String(stats.correct), attempted: String(stats.attempted) },
+      params: { correct: String(stats.correct), attempted: String(stats.attempted), topics: encodeTopicCounts(stats.bySection) },
     });
   }, []);
 
@@ -208,7 +209,7 @@ export default function FeedScreen() {
     setEarlyStats(null);
     router.replace({
       pathname: '/(student)/summary',
-      params: { correct: String(earlyStats.correct), attempted: String(earlyStats.attempted), early: '1' },
+      params: { correct: String(earlyStats.correct), attempted: String(earlyStats.attempted), topics: encodeTopicCounts(earlyStats.bySection), early: '1' },
     });
   }, [earlyStats]);
 

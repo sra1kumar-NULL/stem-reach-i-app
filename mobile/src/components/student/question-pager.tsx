@@ -26,6 +26,7 @@ import {
   stripItems,
 } from '@/lib/feed-queue';
 import type { SubjectKey } from '@/lib/subject';
+import { topicCounts, type TopicCounts } from '@/lib/summary';
 import type { QuestionDto } from '@stemreach/core';
 
 /** Visible strip of the next card under the current one (px at font scale 1). */
@@ -34,6 +35,8 @@ const PEEK_BASE = 28;
 export interface PagerStats {
   correct: number;
   attempted: number;
+  /** The same answers per section (display only: the summary's topic rows). */
+  bySection: TopicCounts;
 }
 
 interface Remembered {
@@ -111,9 +114,19 @@ export function QuestionPager<Q extends QuestionDto>({
     onIndexChange?.(current);
   }, [current, onIndexChange]);
 
+  const sectionOf = useMemo(() => new Map(cards.map((q) => [q.id, q.section_id] as const)), [cards]);
+  const sectionOfRef = useRef(sectionOf);
+  sectionOfRef.current = sectionOf;
+
   const sessionStats = useCallback((): PagerStats => {
-    const answered = Object.values(resultsRef.current);
-    return { correct: answered.filter((r) => r.result.is_correct).length, attempted: answered.length };
+    const answered = Object.entries(resultsRef.current);
+    const bySection = topicCounts(
+      answered.flatMap(([id, r]) => {
+        const sectionId = sectionOfRef.current.get(id);
+        return sectionId ? [{ sectionId, correct: r.result.is_correct }] : [];
+      }),
+    );
+    return { correct: answered.filter(([, r]) => r.result.is_correct).length, attempted: answered.length, bySection };
   }, []);
 
   const finish = useCallback(() => {

@@ -378,33 +378,47 @@ export function DayStateLegend({ extra }: { extra?: ReactNode }): JSX.Element {
   const theme = useTheme();
   return (
     <View style={styles.legend} accessibilityLabel="Legend">
-      {DAY_STATE_LEGEND.map((state) => {
-        const v = dayStateVisual(state);
-        const sc = stateColors(v, theme);
-        return (
-          <View key={state} style={styles.legendItem}>
-            <View
-              accessible={false}
-              style={[
-                styles.legendSwatch,
-                {
-                  backgroundColor: sc?.bg ?? 'transparent',
-                  borderColor: sc?.edge ?? 'transparent',
-                  borderStyle: v.shape === 'dashed' ? 'dashed' : 'solid',
-                },
-              ]}
-            >
-              {v.badge && sc ? <Ionicons name={v.badge} size={11} color={sc.mark} /> : null}
-            </View>
-            <Text style={[styles.legendText, { color: theme.textSecondary }]}>{v.label}</Text>
-          </View>
-        );
-      })}
+      {DAY_STATE_LEGEND.map((state) => (
+        <View key={state} style={styles.legendItem}>
+          <DayStateSwatch state={state} />
+          <Text style={[styles.legendText, { color: theme.textSecondary }]}>{dayStateVisual(state).label}</Text>
+        </View>
+      ))}
       <View style={styles.legendItem}>
         <View accessible={false} style={[styles.legendSwatch, { borderColor: theme.today }]} />
         <Text style={[styles.legendText, { color: theme.textSecondary }]}>Today</Text>
       </View>
       {extra}
+    </View>
+  );
+}
+
+/**
+ * One day state as a small swatch (the legend, the summary's week strip): fill, ring or dashed
+ * outline plus its badge, from the same table as the cells. `doneMark` puts a check on the done
+ * fill; no state draws an empty hairline circle. Decorative: the caller speaks the label.
+ */
+export function DayStateSwatch({ state, size = 20, doneMark = false, emptyEdge }: { state: unknown; size?: number; doneMark?: boolean; emptyEdge?: string }): JSX.Element {
+  const theme = useTheme();
+  const v = dayStateVisual(state);
+  const sc = stateColors(v, theme);
+  const icon = v.badge ?? (doneMark && v.shape === 'filled' ? 'checkmark' : null);
+  return (
+    <View
+      accessible={false}
+      style={[
+        styles.legendSwatch,
+        {
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.3),
+          backgroundColor: sc?.bg ?? 'transparent',
+          borderColor: sc?.edge ?? emptyEdge ?? 'transparent',
+          borderStyle: v.shape === 'dashed' ? 'dashed' : 'solid',
+        },
+      ]}
+    >
+      {icon && sc ? <Ionicons name={icon} size={Math.max(11, Math.round(size * 0.5))} color={v.shape === 'filled' ? sc.text : sc.mark} /> : null}
     </View>
   );
 }
