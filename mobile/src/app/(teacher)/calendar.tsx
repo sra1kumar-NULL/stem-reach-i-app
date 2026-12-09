@@ -16,11 +16,11 @@ import { getSyllabus } from '@/api/client';
 import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorState } from '@/components/error-state';
 import { FormSheet } from '@/components/form-sheet';
+import { TabHeader } from '@/components/headers';
 import { MonthGrid, withAlpha, type DayDisplay } from '@/components/month-grid';
 import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
-import { Heading } from '@/components/ui/heading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
@@ -394,27 +394,27 @@ export default function CalendarScreen() {
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.headerRow}>
-            <Heading style={[Type.heading, styles.headerTitle]} accessibilityRole="header">
-              Calendar
-            </Heading>
-            <Pressable
-              onPress={togglePlanMode}
-              accessibilityRole="button"
-              accessibilityState={{ selected: planMode }}
-              accessibilityLabel={planMode ? 'Leave plan mode' : 'Plan ahead'}
-              style={({ pressed }) => [
-                styles.pill,
-                { borderColor: theme.primary, backgroundColor: planMode ? theme.primary : 'transparent' },
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Ionicons name={planMode ? 'close' : 'calendar-outline'} size={16} color={planMode ? theme.onPrimary : theme.primaryText} />
-              <Text style={[styles.pillText, { color: planMode ? theme.onPrimary : theme.primaryText }]}>
-                {planMode ? 'Done' : 'Plan ahead'}
-              </Text>
-            </Pressable>
-          </View>
+          <TabHeader
+            title="Calendar"
+            right={
+              <Pressable
+                onPress={togglePlanMode}
+                accessibilityRole="button"
+                accessibilityState={{ selected: planMode }}
+                accessibilityLabel={planMode ? 'Leave plan mode' : 'Plan ahead'}
+                style={({ pressed }) => [
+                  styles.pill,
+                  { borderColor: theme.primary, backgroundColor: planMode ? theme.primary : 'transparent' },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Ionicons name={planMode ? 'close' : 'calendar-outline'} size={16} color={planMode ? theme.onPrimary : theme.primaryText} />
+                <Text style={[styles.pillText, { color: planMode ? theme.onPrimary : theme.primaryText }]}>
+                  {planMode ? 'Done' : 'Plan ahead'}
+                </Text>
+              </Pressable>
+            }
+          />
 
           <UIText className="text-sm text-muted-foreground" style={Type.body} accessibilityLiveRegion="polite">
             {planMode
@@ -787,8 +787,6 @@ function DayPanel({
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 12, gap: 12, paddingBottom: 24 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  headerTitle: { flexShrink: 1, fontSize: 28, lineHeight: 34 },
   pill: {
     minHeight: 44,
     flexDirection: 'row',

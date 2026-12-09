@@ -4,13 +4,12 @@ import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listStudents, resetStudentPassword } from '@/api/students';
-import { BackButton } from '@/components/back-button';
+import { PushedHeader } from '@/components/headers';
 import { ErrorState } from '@/components/error-state';
 import { ResetConfirmSheet, ResetResultSheet } from '@/components/students/reset-sheets';
 import { GroupHeader, StudentListSkeleton, StudentRow } from '@/components/students/student-row';
 import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
-import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
@@ -112,19 +111,19 @@ export default function StudentsScreen() {
   return (
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
-        <View style={styles.headerRow}>
-          <BackButton fallback="/(teacher)" />
-          <Heading className="text-2xl flex-1" style={Type.heading} accessibilityRole="header">
-            Students
-          </Heading>
-          {!loading && !error ? (
-            <View style={[styles.countPill, { backgroundColor: theme.backgroundElement }]}>
-              <UIText className="text-xs text-muted-foreground" style={Type.bodyBold} accessibilityLiveRegion="polite">
-                {studentCountLabel(students.length)}
-              </UIText>
-            </View>
-          ) : null}
-        </View>
+        <PushedHeader
+          title="Students"
+          fallback="/(teacher)"
+          right={
+            !loading && !error ? (
+              <View style={[styles.countPill, { backgroundColor: theme.backgroundElement }]}>
+                <UIText className="text-xs text-muted-foreground" style={Type.bodyBold} accessibilityLiveRegion="polite">
+                  {studentCountLabel(students.length)}
+                </UIText>
+              </View>
+            ) : null
+          }
+        />
 
         <View style={styles.filters}>
           <Input className="border border-border rounded-xl bg-card min-h-11 items-center pl-3">
@@ -223,7 +222,6 @@ export default function StudentsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, paddingHorizontal: 16, paddingTop: 16, gap: 12 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   countPill: { paddingHorizontal: 12, minHeight: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   filters: { gap: 10 },
   clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

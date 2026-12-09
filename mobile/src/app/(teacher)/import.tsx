@@ -8,13 +8,12 @@ import type { ImportQuestionsResponse, SyllabusResponse } from '@stemreach/core'
 
 import { exportChapter, importQuestions } from '@/api/catalog';
 import { getSyllabus } from '@/api/client';
-import { BackButton } from '@/components/back-button';
+import { PushedHeader } from '@/components/headers';
 import { ErrorState } from '@/components/error-state';
 import { FormSheet } from '@/components/form-sheet';
 import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
-import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, Fonts, Type } from '@/constants/theme';
@@ -234,10 +233,7 @@ export default function ImportScreen() {
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <BackButton fallback={'/(teacher)' as Href} />
-          <Heading className="text-2xl" style={Type.heading} accessibilityRole="header">
-            Import and export
-          </Heading>
+          <PushedHeader title="Import and export" fallback={'/(teacher)' as Href} />
 
           {/* ── Import ── */}
           <Box className="gap-3 rounded-2xl border border-border bg-card p-3">

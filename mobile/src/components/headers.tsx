@@ -7,16 +7,18 @@ import { Type } from '@/constants/theme';
 import type { Href } from 'expo-router';
 
 /**
- * Shared screen headers (UX#13) so every screen has the same rhythm.
+ * Shared screen headers (UX#13, Direction A D6) so every screen has the same rhythm and one title
+ * size.
  *
- * - `TabHeader`: top-level tab screens - 28 px Fredoka title, optional right action.
- * - `PushedHeader`: pushed/detail screens - 44 pt BackButton, 18 px title (centered
- *   between the back control and the action), optional right action.
+ * - `TabHeader`: top-level tab screens - large Fredoka title, optional right action.
+ * - `PushedHeader`: pushed/detail screens - a back row (44 pt BackButton, optional right action)
+ *   with the same large title on its own row below, so a long title wraps instead of being cut
+ *   off next to the back control (320 px screens, Kannada, large font scales).
  *
- * `right` should itself be a >= 44 pt target (e.g. `<Button size="icon">`).
+ * `right` should itself be a >= 44 pt target (e.g. `<Button size="icon">`) or a passive pill.
  */
 export const TAB_TITLE_SIZE = 28;
-export const PUSHED_TITLE_SIZE = 18;
+const TITLE_LINE = 34;
 
 interface TabHeaderProps {
   title: string;
@@ -26,7 +28,7 @@ interface TabHeaderProps {
 export function TabHeader({ title, right }: TabHeaderProps) {
   return (
     <View style={styles.row}>
-      <Heading accessibilityRole="header" numberOfLines={2} style={[Type.heading, styles.tabTitle]}>
+      <Heading accessibilityRole="header" style={[Type.heading, styles.title, styles.flex]}>
         {title}
       </Heading>
       {right ? <View style={styles.right}>{right}</View> : null}
@@ -38,30 +40,37 @@ interface PushedHeaderProps {
   title: string;
   /** Where Back goes when there is no history (cold deep link / web refresh). */
   fallback: Href;
-  /** Back label for screen readers, default "Back". */
+  /** Back label (shown and spoken), default "Back". */
   backLabel?: string;
+  /** On the back row, at the end. */
   right?: ReactNode;
+  /** One muted line under the title (e.g. the date). */
+  subtitle?: ReactNode;
 }
 
-export function PushedHeader({ title, fallback, backLabel, right }: PushedHeaderProps) {
+export function PushedHeader({ title, fallback, backLabel, right, subtitle }: PushedHeaderProps) {
   return (
-    <View style={styles.row}>
-      <View style={styles.side}>
-        <BackButton fallback={fallback} label={backLabel} iconOnly />
+    <View style={styles.pushed}>
+      <View style={styles.row}>
+        <View style={styles.backWrap}>
+          <BackButton fallback={fallback} label={backLabel} />
+        </View>
+        {right ? <View style={styles.right}>{right}</View> : null}
       </View>
-      <Heading accessibilityRole="header" numberOfLines={1} style={[Type.heading, styles.pushedTitle]}>
+      <Heading accessibilityRole="header" style={[Type.heading, styles.title]}>
         {title}
       </Heading>
-      <View style={[styles.side, styles.sideEnd]}>{right}</View>
+      {subtitle}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  pushed: { gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  tabTitle: { flex: 1, fontSize: TAB_TITLE_SIZE, lineHeight: 36 },
+  flex: { flex: 1, minWidth: 0 },
+  backWrap: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
+  // Heading is an h1 on web: drop its default vertical margin so both rows sit together.
+  title: { fontSize: TAB_TITLE_SIZE, lineHeight: TITLE_LINE, marginVertical: 0 },
   right: { flexShrink: 0 },
-  side: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
-  sideEnd: { alignItems: 'flex-end' },
-  pushedTitle: { flex: 1, fontSize: PUSHED_TITLE_SIZE, lineHeight: 24, textAlign: 'center' },
 });

@@ -6,11 +6,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, getActivations } from '@/api/client';
 import { getParticipation } from '@/api/reports';
-import { BackButton } from '@/components/back-button';
+import { PushedHeader } from '@/components/headers';
 import { ErrorState } from '@/components/error-state';
 import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { Box } from '@/components/ui/box';
-import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -73,17 +72,17 @@ export default function ParticipationScreen() {
   return (
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
-        <View style={styles.headerRow}>
-          <BackButton fallback="/(teacher)" />
-          <Heading className="text-2xl" style={Type.heading} accessibilityRole="header">
-            Participation
-          </Heading>
-        </View>
-        {date ? (
-          <UIText className="text-sm text-muted-foreground" style={Type.body}>
-            {formatLongDate(date)}
-          </UIText>
-        ) : null}
+        <PushedHeader
+          title="Participation"
+          fallback="/(teacher)"
+          subtitle={
+            date ? (
+              <UIText className="text-sm text-muted-foreground" style={Type.body}>
+                {formatLongDate(date)}
+              </UIText>
+            ) : null
+          }
+        />
 
         {loading ? (
           <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
@@ -162,7 +161,6 @@ export default function ParticipationScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16, gap: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statsRow: { flexDirection: 'row', gap: 10, marginVertical: 12 },
   statValue: { ...Type.headingBold, fontSize: 22 },
   avatar: {},

@@ -9,7 +9,7 @@ import { FilterChip } from '@/components/teacher-home/filter-chip';
 import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { AnimatedBar } from '@/components/ui/animated-bar';
 import { Box } from '@/components/ui/box';
-import { Heading } from '@/components/ui/heading';
+import { TabHeader } from '@/components/headers';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -77,11 +77,7 @@ export default function ReportsScreen() {
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
         {/* Tab root: no Back link. */}
-        <View style={styles.headerRow}>
-          <Heading style={[Type.heading, styles.title]} accessibilityRole="header">
-            Performance
-          </Heading>
-        </View>
+        <TabHeader title="Performance" />
 
         <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="Time range">
           {RANGES.map(({ key, label }) => (
@@ -189,8 +185,6 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16, gap: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 28, lineHeight: 34 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   statsRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   statValue: { ...Type.headingBold, fontSize: 22 },

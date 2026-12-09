@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getSyllabus } from '@/api/client';
 import { listQuestions, questionsVersion, type QuestionFilters } from '@/api/questions';
 import { ErrorState } from '@/components/error-state';
+import { TAB_TITLE_SIZE } from '@/components/headers';
 import { ChipRow } from '@/components/question-editor/chip';
 import { MenuItem, PopoverMenu } from '@/components/question-editor/popover-menu';
 import { QuestionRow } from '@/components/question-editor/question-row';
@@ -408,7 +409,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 },
   header: { gap: 12, marginBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 26, flex: 1 },
+  title: { fontSize: TAB_TITLE_SIZE, lineHeight: 34, flex: 1 },
   primaryBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, borderRadius: 999 },
   linkBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderWidth: 1, borderRadius: 999 },
   topicBtn: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center' },
