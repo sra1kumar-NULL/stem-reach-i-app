@@ -7,6 +7,7 @@ import {
   dayStatus,
   dayView,
   earliestMonth,
+  keepPages,
   LATE_TOAST_EXPIRED,
   LATE_TOAST_GONE,
   LATE_TOAST_PENDING_FIRST,
@@ -19,6 +20,7 @@ import {
   pendingCopy,
   practisable,
   reviewAnswer,
+  stillOpenDays,
   type DayStatus,
 } from '../practice.ts';
 
@@ -295,4 +297,32 @@ test('calendarCell: past days take their state and open the day; empty and unkno
   assert.deepEqual(c(day('x', { date: '2026-12-07', answered: 0, total: 0, missed: 0 })), { target: 'day', state: undefined, label: '7 December, nothing to answer' });
   assert.deepEqual(c(undefined), { target: null, state: undefined, label: '7 December, no questions' });
   assert.deepEqual(calendarCell('2026-12-10', '2026-12-09', undefined, false), { target: null, state: undefined, label: '10 December' });
+});
+
+test('calendarCell: one question still pending is spoken in the singular', () => {
+  const c = calendarCell('2026-12-07', '2026-12-09', day('x', { date: '2026-12-07', answered: 2, total: 3, missed: 0, pending: 1 }), false);
+  assert.equal(c.label, '7 December, Pending, 2 of 3 answered, 1 still counts');
+});
+
+test('keepPages: a focus keeps only the visible month and today\'s month (both are reloaded)', () => {
+  const pages = { '2026-10': [], '2026-11': [day('n')], '2026-12': [day('d')] };
+  assert.deepEqual(Object.keys(keepPages(pages, ['2026-11', '2026-12'])).sort(), ['2026-11', '2026-12']);
+  assert.deepEqual(Object.keys(keepPages(pages, ['2026-12', '2026-12'])), ['2026-12']);
+  assert.deepEqual(keepPages(pages, ['2027-01']), {}, 'a month not loaded yet is simply absent');
+});
+
+test("stillOpenDays: from today's month page only, newest first, and a day's own month page wins", () => {
+  // Dec's page (newest 31 sets) still lists Nov 28 as pending; Nov was reloaded after a late answer and shows it done.
+  const nov28Pending = day('n28', { date: '2026-11-28', answered: 2, total: 5, missed: 0, pending: 3 });
+  const nov28Done = day('n28', { date: '2026-11-28', answered: 5, total: 5, missed: 0, pending: 0 });
+  const dec7 = day('d7', { date: '2026-12-07', answered: 1, total: 3, missed: 0, pending: 2 });
+  const dec1 = day('d1', { date: '2026-12-01', answered: 0, total: 3, missed: 0, pending: 3 });
+  const pages = { '2026-12': [dec7, dec1, nov28Pending], '2026-11': [nov28Done] };
+  assert.deepEqual(stillOpenDays(pages, '2026-12').map((d) => d.date), ['2026-12-07', '2026-12-01']);
+  // The cell for Nov 28 reads the Nov page: the list and the cells agree.
+  assert.equal(dayStatus(monthDays(pages['2026-11'], '2026-11').get('2026-11-28')!), 'done');
+  // Without the Nov page, Dec's copy is all there is: Nov 28 is listed.
+  assert.deepEqual(stillOpenDays({ '2026-12': [dec7, nov28Pending] }, '2026-12').map((d) => d.date), ['2026-12-07', '2026-11-28']);
+  // Other months' pages never add rows; no page for today's month → nothing.
+  assert.deepEqual(stillOpenDays({ '2026-11': [nov28Pending] }, '2026-12'), []);
 });

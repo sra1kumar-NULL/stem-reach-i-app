@@ -202,6 +202,42 @@ export function calendarCell(date: string, today: string, day: PracticeDayDto | 
   const status = dayStatus(day);
   if (status === 'empty') return { target: 'day', state: undefined, label: `${name}, nothing to answer` };
   const parts = [name, DAY_STATE_VISUALS[status].label, `${day.answered} of ${day.total} answered`];
-  if (status === 'pending') parts.push(`${day.pending ?? 0} still count`);
+  if (status === 'pending') parts.push(stillCount(day.pending ?? 0));
   return { target: 'day', state: status, label: parts.join(', ') };
+}
+
+/** "1 still counts" / "3 still count". */
+export function stillCount(n: number): string {
+  return `${n} still ${n === 1 ? 'counts' : 'count'}`;
+}
+
+type Pages = Readonly<Record<string, readonly PracticeDayDto[]>>;
+
+/**
+ * The pages a calendar focus keeps (and reloads): the visible month and today's month. Every other
+ * cached page is dropped, so a late answer elsewhere can never leave a stale month behind.
+ */
+export function keepPages<T>(pages: Readonly<Record<string, T>>, months: readonly string[]): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const m of months) if (Object.hasOwn(pages, m)) out[m] = pages[m] as T;
+  return out;
+}
+
+/**
+ * The "Still counts" list: pending days from today's month page only (the newest 31 sets, which
+ * always cover the 7-day window, even across a month boundary), newest first. A date whose own
+ * month page is loaded is read from that page, the same one its grid cell reads, so the list and
+ * the cells never disagree.
+ */
+export function stillOpenDays(pages: Pages, todayMonth: string): PracticeDayDto[] {
+  const out: PracticeDayDto[] = [];
+  const seen = new Set<string>();
+  for (const d of pages[todayMonth] ?? []) {
+    if (seen.has(d.date)) continue;
+    seen.add(d.date);
+    const own = monthOf(d.date);
+    const resolved = own !== todayMonth && pages[own] ? monthDays(pages[own], own).get(d.date) : d;
+    if (resolved && dayStatus(resolved) === 'pending') out.push(resolved);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }

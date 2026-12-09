@@ -16,7 +16,7 @@ import { Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatShortDate, monthOf } from '@/lib/calendar';
 import { toFriendlyError } from '@/lib/friendly-error';
-import { calendarCell, dayStatus, earliestMonth, monthDays, monthQuery } from '@/lib/practice';
+import { calendarCell, earliestMonth, keepPages, monthDays, monthQuery, stillCount, stillOpenDays } from '@/lib/practice';
 import { localDateString } from '@/lib/sm2';
 import type { PracticeDayDto } from '@stemreach/core';
 
@@ -33,7 +33,8 @@ const FEED: Href = '/(student)' as Href;
  */
 export default function CalendarScreen() {
   const theme = useTheme();
-  // The feed's set date is the school's today; the device date only until the feed answers.
+  // Today is the device date until the feed answers with its set date (the school's today). A wrong
+  // device date cannot invent past days: the server caps /practice/days at its own today.
   const [today, setToday] = useState(() => localDateString());
   const [todayDone, setTodayDone] = useState(false);
   const [month, setMonth] = useState(() => monthOf(localDateString()));
@@ -77,11 +78,15 @@ export default function CalendarScreen() {
     }
   }, []);
 
-  // Every focus re-reads the visible month and today: a late answer on the day view changes both.
+  // Every focus drops every cached page except the visible month and today's month and reloads both:
+  // a late answer on the day view changes a day that any page may hold.
   useFocusEffect(
     useCallback(() => {
       void loadToday();
-      void loadMonth(monthRef.current, todayRef.current);
+      const at = todayRef.current;
+      const months = [...new Set([monthRef.current, monthOf(at)])];
+      setPages((p) => keepPages(p, months));
+      for (const m of months) void loadMonth(m, at);
     }, [loadMonth, loadToday]),
   );
 
@@ -105,24 +110,23 @@ export default function CalendarScreen() {
     [byDate, today, todayDone],
   );
 
+  const openDay = useCallback((day: PracticeDayDto) => {
+    router.push({ pathname: '/(student)/day', params: { set: day.daily_set_id, date: day.date } } as unknown as Href);
+  }, []);
+
   const open = useCallback(
     (date: string) => {
       const day = byDate.get(date);
       const cell = calendarCell(date, today, day, todayDone);
       if (cell.target === 'feed') router.navigate(FEED);
-      else if (cell.target === 'day' && day) {
-        router.push({ pathname: '/(student)/day', params: { set: day.daily_set_id, date: day.date } } as unknown as Href);
-      }
+      else if (cell.target === 'day' && day) openDay(day);
     },
-    [byDate, today, todayDone],
+    [byDate, today, todayDone, openDay],
   );
 
-  // Days that still count, newest first, from every month loaded so far: the student's to-do list.
-  const stillOpen = useMemo(() => {
-    const seen = new Map<string, PracticeDayDto>();
-    for (const days of Object.values(pages)) for (const d of days) if (!seen.has(d.date)) seen.set(d.date, d);
-    return [...seen.values()].filter((d) => dayStatus(d) === 'pending').sort((a, b) => b.date.localeCompare(a.date));
-  }, [pages]);
+  // Days that still count, newest first: today's month page only, each read from its own month's
+  // page when that is loaded, so the list always agrees with the cells (stillOpenDays).
+  const stillOpen = useMemo(() => stillOpenDays(pages, monthOf(today)), [pages, today]);
 
   const loaded = pages[month] !== undefined;
 
@@ -163,10 +167,10 @@ export default function CalendarScreen() {
                 {stillOpen.map((d, i) => (
                   <Pressable
                     key={d.daily_set_id}
-                    onPress={() => open(d.date)}
+                    onPress={() => openDay(d)}
                     style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.hairline }, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`${formatShortDate(d.date)}, ${d.pending ?? 0} still count`}
+                    accessibilityLabel={`${formatShortDate(d.date)}, ${stillCount(d.pending ?? 0)}`}
                     accessibilityHint="Opens that day"
                   >
                     <Ionicons name="time" size={18} color={theme.pending} accessible={false} />
@@ -175,7 +179,7 @@ export default function CalendarScreen() {
                         {formatShortDate(d.date)}
                       </UIText>
                       <UIText className="text-sm text-muted-foreground" style={Type.body}>
-                        {`${d.pending ?? 0} still ${d.pending === 1 ? 'counts' : 'count'} · ${d.answered} of ${d.total} answered`}
+                        {`${stillCount(d.pending ?? 0)} · ${d.answered} of ${d.total} answered`}
                       </UIText>
                     </View>
                     <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} accessible={false} />
