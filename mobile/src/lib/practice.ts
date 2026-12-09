@@ -44,24 +44,46 @@ export function monthDays(days: readonly PracticeDayDto[], month: string): Reado
 export const LATE_TOAST_EXPIRED = 'This day has closed. You can still practise its questions.';
 export const LATE_TOAST_GONE = 'That question no longer counts for this day. The day has been refreshed.';
 export const LATE_TOAST_PENDING_FIRST = 'That question still counts on another day. Answer it from your Calendar first.';
+export const LATE_TOAST_RATE = 'Too many answers in a short time — try again in a bit.';
+/** Neutral: the day changed for a reason this build does not name (auth, a gone day, a newer API). */
+export const TOAST_DAY_CHANGED = 'Something changed. The day has been refreshed.';
 
-/** What the day view does when a late answer (a past day's pending question) is refused. */
-export type LateSubmitOutcome = { kind: 'reload'; toast: string } | { kind: 'retry' };
+/** What a screen does when an answer is refused: reload the day with a toast, or keep the card (inline Retry, optional toast). */
+export type LateSubmitOutcome = { kind: 'reload'; toast: string } | { kind: 'retry'; toast?: string };
+
+/** `{ status, code }` of an ApiError, recognised by shape (this file needs no React Native). */
+function errorShape(error: unknown): { status: number | null; code: unknown } {
+  const e = (typeof error === 'object' && error !== null ? error : {}) as { status?: unknown; code?: unknown };
+  return { status: typeof e.status === 'number' ? e.status : null, code: e.code };
+}
 
 /**
- * Any 4xx on a late submit means the day changed under the student (ADR-0004: 409 `not_pending` /
- * `day_expired`; a pre-ADR-0004 API answers a past set with a 409 "not today's"; 404 when the day
- * is gone): reload the day and say so in a toast, never an error screen. Our own copy, never the
- * server message (the old API's tells the student to refresh today's feed). Practice uses it too:
- * a 409 `answer_pending_first` (the question still counts on a day in the window) reloads the
- * practice day. 5xx, offline, timeout and anything unrecognised keep the card with its inline
- * Retry. ApiError is recognised by shape.
+ * A refused late answer (a past day's pending question, posted to /api/submissions). A 4xx means
+ * the day changed under the student, so the day reloads with a toast, never an error screen:
+ * 409 `day_expired` → "closed"; any other 409 (`not_pending`, or a pre-ADR-0004 API's "not today's")
+ * → "no longer counts"; other 4xx (401/403, 404 when the day is gone, a newer API's 400/422) →
+ * neutral copy. Our own copy, never the server message. Exception: 429 keeps the card (reloading
+ * would just ask again) with a slow-down toast. 5xx, offline, timeout and anything unrecognised
+ * keep the card with its inline Retry.
  */
 export function lateSubmitOutcome(error: unknown): LateSubmitOutcome {
-  const e = (typeof error === 'object' && error !== null ? error : {}) as { status?: unknown; code?: unknown };
-  if (typeof e.status !== 'number' || e.status < 400 || e.status > 499) return { kind: 'retry' };
-  const toast = e.code === 'day_expired' ? LATE_TOAST_EXPIRED : e.code === 'answer_pending_first' ? LATE_TOAST_PENDING_FIRST : LATE_TOAST_GONE;
-  return { kind: 'reload', toast };
+  const { status, code } = errorShape(error);
+  if (status === null || status < 400 || status > 499) return { kind: 'retry' };
+  if (status === 429) return { kind: 'retry', toast: LATE_TOAST_RATE };
+  if (status === 409) return { kind: 'reload', toast: code === 'day_expired' ? LATE_TOAST_EXPIRED : LATE_TOAST_GONE };
+  return { kind: 'reload', toast: TOAST_DAY_CHANGED };
+}
+
+/**
+ * A refused practice attempt. 409 `answer_pending_first` (the question still counts on a day in the
+ * window) and any other 409 (a stale list) reload the practice day with a toast; 429 keeps the card
+ * with the slow-down toast; everything else keeps the card's inline Retry.
+ */
+export function practiceSubmitOutcome(error: unknown): LateSubmitOutcome {
+  const { status, code } = errorShape(error);
+  if (status === 409) return { kind: 'reload', toast: code === 'answer_pending_first' ? LATE_TOAST_PENDING_FIRST : TOAST_DAY_CHANGED };
+  if (status === 429) return { kind: 'retry', toast: LATE_TOAST_RATE };
+  return { kind: 'retry' };
 }
 
 // ── Day view ────────────────────────────────────────────────────────────────

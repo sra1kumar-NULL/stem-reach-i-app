@@ -19,7 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatShortDate } from '@/lib/calendar';
 import { cardLabel } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
-import { lateSubmitOutcome, practisable } from '@/lib/practice';
+import { practiceSubmitOutcome, practisable } from '@/lib/practice';
 import { subjectForSection } from '@/lib/subject';
 import type { AnswerBody } from '@/components/question-card';
 import type { PracticeDayResponse, PracticeQuestionDto, PracticeStatus } from '@stemreach/core';
@@ -75,18 +75,16 @@ export default function PracticeScreen() {
 
   // A 409 means the day changed under the student: `answer_pending_first` (the question still counts
   // on a day in the window and must be answered there) or a stale list. Reload the day with a toast,
-  // never an error screen. Anything else keeps the card's inline Retry.
+  // never an error screen. 429 keeps the card with a slow-down toast; anything else keeps its Retry.
   const handleSubmit = useCallback(
     async (questionId: string, body: AnswerBody) => {
       if (!day) throw new Error('day not loaded');
       try {
         return await submitPracticeAttempt({ question_id: questionId, daily_set_id: day.daily_set_id, ...body });
       } catch (e) {
-        const outcome = (e as { status?: unknown }).status === 409 ? lateSubmitOutcome(e) : null;
-        if (outcome?.kind === 'reload') {
-          showToast(outcome.toast, 'info');
-          void load();
-        }
+        const outcome = practiceSubmitOutcome(e);
+        if (outcome.toast) showToast(outcome.toast, 'info');
+        if (outcome.kind === 'reload') void load();
         throw e;
       }
     },

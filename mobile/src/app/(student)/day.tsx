@@ -81,10 +81,8 @@ export default function DayScreen() {
         return await submitAnswer({ question_id: questionId, daily_set_id: day.daily_set_id, ...body });
       } catch (e) {
         const outcome = lateSubmitOutcome(e);
-        if (outcome.kind === 'reload') {
-          showToast(outcome.toast, 'info');
-          void load();
-        }
+        if (outcome.toast) showToast(outcome.toast, 'info');
+        if (outcome.kind === 'reload') void load();
         throw e;
       }
     },

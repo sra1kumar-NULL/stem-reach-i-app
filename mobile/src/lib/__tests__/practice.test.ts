@@ -10,7 +10,10 @@ import {
   LATE_TOAST_EXPIRED,
   LATE_TOAST_GONE,
   LATE_TOAST_PENDING_FIRST,
+  LATE_TOAST_RATE,
   lateSubmitOutcome,
+  practiceSubmitOutcome,
+  TOAST_DAY_CHANGED,
   monthDays,
   monthQuery,
   pendingCopy,
@@ -111,10 +114,22 @@ test("lateSubmitOutcome: the pre-ADR-0004 API's 409 \"not today's\" reloads the 
   assert.deepEqual(r, { kind: 'reload', toast: LATE_TOAST_GONE }, 'the old server message is never shown');
 });
 
-test('lateSubmitOutcome: every other 4xx reloads the day too', () => {
-  const cases = [[400, 'bad_request'], [403, 'forbidden'], [404, 'not_found'], [422, 'invalid'], [429, 'rate_limited'], [499, 'x']] as const;
+test('lateSubmitOutcome: 429 keeps the card with a slow-down toast, never a reload loop', () => {
+  assert.deepEqual(lateSubmitOutcome(apiError(429, 'rate_limited')), { kind: 'retry', toast: LATE_TOAST_RATE });
+  assert.equal(LATE_TOAST_RATE, 'Too many answers in a short time — try again in a bit.');
+});
+
+test('lateSubmitOutcome: 401 and 403 reload the day with neutral copy', () => {
+  for (const [status, code] of [[401, 'unauthorized'], [403, 'forbidden']] as const) {
+    assert.deepEqual(lateSubmitOutcome(apiError(status, code)), { kind: 'reload', toast: TOAST_DAY_CHANGED }, `${status}`);
+  }
+  assert.equal(TOAST_DAY_CHANGED, 'Something changed. The day has been refreshed.');
+});
+
+test('lateSubmitOutcome: every other 4xx reloads the day with neutral copy ("no longer counts" is only for 409)', () => {
+  const cases = [[400, 'bad_request'], [404, 'not_found'], [422, 'invalid'], [499, 'x']] as const;
   for (const [status, code] of cases) {
-    assert.equal(lateSubmitOutcome(apiError(status, code)).kind, 'reload', `${status} ${code}`);
+    assert.deepEqual(lateSubmitOutcome(apiError(status, code)), { kind: 'reload', toast: TOAST_DAY_CHANGED }, `${status} ${code}`);
   }
 });
 
@@ -128,12 +143,25 @@ test('lateSubmitOutcome: 5xx, offline, timeout and unknown errors keep the card 
   assert.deepEqual(lateSubmitOutcome(null), { kind: 'retry' });
 });
 
-test('lateSubmitOutcome: practice refused for a question still pending elsewhere reloads with its own toast', () => {
-  assert.deepEqual(lateSubmitOutcome(apiError(409, 'answer_pending_first', 'This question still counts for 2026-12-07: answer it there first')), {
+test('practiceSubmitOutcome: a question still pending elsewhere reloads with its own toast', () => {
+  assert.deepEqual(practiceSubmitOutcome(apiError(409, 'answer_pending_first', 'This question still counts for 2026-12-07: answer it there first')), {
     kind: 'reload',
     toast: LATE_TOAST_PENDING_FIRST,
   });
   assert.ok(!LATE_TOAST_PENDING_FIRST.includes('2026'), 'our own copy, never the server date or message');
+});
+
+test('practiceSubmitOutcome: any other 409 reloads with practice copy, never the late-answer copy', () => {
+  for (const code of ['practice_today', 'conflict', 'not_pending']) {
+    assert.deepEqual(practiceSubmitOutcome(apiError(409, code)), { kind: 'reload', toast: TOAST_DAY_CHANGED }, code);
+  }
+});
+
+test('practiceSubmitOutcome: 429 keeps the card with the slow-down toast; everything else keeps the inline Retry', () => {
+  assert.deepEqual(practiceSubmitOutcome(apiError(429, 'rate_limited')), { kind: 'retry', toast: LATE_TOAST_RATE });
+  for (const e of [apiError(400, 'bad_request'), apiError(404, 'not_found'), apiError(500, 'internal'), apiError(0, 'timeout'), new TypeError('x'), null]) {
+    assert.deepEqual(practiceSubmitOutcome(e), { kind: 'retry' });
+  }
 });
 
 // ── Day view (Task 11) ───────────────────────────────────────────────────────
