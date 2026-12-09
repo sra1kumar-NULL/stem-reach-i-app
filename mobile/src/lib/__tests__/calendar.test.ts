@@ -16,7 +16,6 @@ import {
   PARTICIPATION_STEPS,
   participationStep,
   shiftMonth,
-  tintFromPct,
   weekdayLabels,
   weekdayOf,
 } from '../calendar.ts';
@@ -133,13 +132,6 @@ test('groupBySections merges identical section sets regardless of order', () => 
   ]);
   assert.equal(g.length, 2);
   assert.deepEqual(g[0].dates, ['d1', 'd2']);
-});
-
-test('tintFromPct', () => {
-  assert.equal(tintFromPct(null), undefined);
-  assert.ok(tintFromPct(0)! > 0);
-  assert.equal(tintFromPct(1), 0.8);
-  assert.equal(tintFromPct(5), 0.8);
 });
 
 test('participationStep: no data and nobody taking part get no tint', () => {

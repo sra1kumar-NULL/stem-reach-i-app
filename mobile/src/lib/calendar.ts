@@ -213,12 +213,6 @@ export function groupBySections(proposals: CopyProposal[]): { section_ids: strin
   return [...groups.values()];
 }
 
-/** Participation 0..1 → 0.18..0.8 tint strength (floor keeps low values visible). */
-export function tintFromPct(pct: number | null | undefined): number | undefined {
-  if (pct == null) return undefined;
-  return 0.18 + 0.62 * Math.min(1, Math.max(0, pct));
-}
-
 /** Teacher calendar participation as a stepped `ok` tint (D5a): under a third, under two thirds, the rest. */
 export type ParticipationStep = 1 | 2 | 3;
 

@@ -106,7 +106,7 @@ function stateColors(v: DayStateVisual, theme: Theme): { bg: string; edge: strin
 }
 
 /** `#RRGGBB` token + alpha (0..1) → `#RRGGBBAA`. */
-function withAlpha(hex: string, alpha: number): string {
+export function withAlpha(hex: string, alpha: number): string {
   const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255);
   return `${hex.slice(0, 7)}${a.toString(16).padStart(2, '0')}`;
 }
@@ -341,7 +341,11 @@ export function MonthGrid({
                                 style={[
                                   styles.dot,
                                   { backgroundColor: c },
-                                  isSelected && { borderWidth: 1, borderColor: theme.onPrimary },
+                                  isSelected
+                                    ? { borderWidth: 1, borderColor: theme.onPrimary }
+                                    : !sc && display?.intensityText
+                                      ? { borderWidth: 1, borderColor: display.intensityText }
+                                      : null,
                                 ]}
                               />
                             ))}

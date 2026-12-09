@@ -16,7 +16,7 @@ import { getSyllabus } from '@/api/client';
 import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorState } from '@/components/error-state';
 import { FormSheet } from '@/components/form-sheet';
-import { MonthGrid, type DayDisplay } from '@/components/month-grid';
+import { MonthGrid, withAlpha, type DayDisplay } from '@/components/month-grid';
 import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
@@ -36,7 +36,8 @@ import {
   monthOf,
   partialCopyMessage,
   shiftMonth,
-  tintFromPct,
+  PARTICIPATION_STEPS,
+  participationStep,
   type CopyProposal,
 } from '@/lib/calendar';
 import { toFriendlyError } from '@/lib/friendly-error';
@@ -135,13 +136,18 @@ export default function CalendarScreen() {
         if (d.created_count > 0) dots.push(theme.primary);
         if (d.activated_section_count > 0) dots.push(DOT_TOPICS);
         display.dots = dots;
-        display.intensity = tintFromPct(d.participation_pct);
-        display.intensityColor = Accents.success;
+        const step = participationStep(d.participation_pct);
+        if (step) {
+          const tint = PARTICIPATION_STEPS[step];
+          display.intensity = tint.alpha;
+          display.intensityColor = theme.ok;
+          if (tint.filled) display.intensityText = theme.onOk;
+        }
         display.summary = d;
       }
       return display;
     },
-    [byDate, planMode, today, theme.primary],
+    [byDate, planMode, today, theme.primary, theme.ok, theme.onOk],
   );
 
   // ── Day panel ──
@@ -431,7 +437,18 @@ export default function CalendarScreen() {
           <View style={styles.legend} accessibilityLabel="Legend">
             <LegendItem color={theme.primary} label="Questions added" textColor={theme.textSecondary} />
             <LegendItem color={DOT_TOPICS} label="Topics activated" textColor={theme.textSecondary} />
-            <LegendItem color={Accents.successSoft} label="Green day = students took part" textColor={theme.textSecondary} square />
+          </View>
+          <View style={styles.legend} accessibilityLabel="Participation legend">
+            {([1, 2, 3] as const).map((step) => (
+              <LegendItem
+                key={step}
+                color={withAlpha(theme.ok, PARTICIPATION_STEPS[step].alpha)}
+                edge={theme.ok}
+                label={PARTICIPATION_STEPS[step].label}
+                textColor={theme.textSecondary}
+                square
+              />
+            ))}
           </View>
 
           {fetching && !current ? (
@@ -607,16 +624,12 @@ export default function CalendarScreen() {
   );
 }
 
-function LegendItem({ color, label, textColor, square }: { color: string; label: string; textColor: string; square?: boolean }) {
+function LegendItem({ color, edge, label, textColor, square }: { color: string; edge?: string; label: string; textColor: string; square?: boolean }) {
   return (
     <View style={styles.legendItem}>
       <View
         accessible={false}
-        style={[
-          square ? styles.legendSquare : styles.legendDot,
-          { backgroundColor: color },
-          square && { borderWidth: 1, borderColor: Accents.success },
-        ]}
+        style={[square ? styles.legendSquare : styles.legendDot, { backgroundColor: color }, edge != null && { borderWidth: 1, borderColor: edge }]}
       />
       <Text style={[styles.legendText, { color: textColor }]}>{label}</Text>
     </View>
