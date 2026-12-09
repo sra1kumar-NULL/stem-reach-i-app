@@ -61,7 +61,8 @@ const dayName = (iso) => `${Number(iso.slice(8))} ${MONTHS[Number(iso.slice(5, 7
 /** The grid cell of a date, paging back from today's month (cells outside the shown month carry no label). */
 async function cellFor(iso) {
   const loc = p.locator(`[aria-label^="${dayName(iso)},"]`).first();
-  await p.getByRole('button', { name: 'Go to today', exact: true }).first().click().catch(() => {}); await p.waitForTimeout(800);
+  const goToday = p.getByRole('button', { name: 'Go to today', exact: true }).first();
+  if ((await goToday.getAttribute('aria-disabled').catch(() => 'true')) !== 'true') { await goToday.click(); await p.waitForTimeout(800); }
   for (let i = 0; i < 2 && !(await vis(loc)); i++) { await p.getByRole('button', { name: /^Previous month/ }).first().click(); await p.waitForTimeout(2500); }
   return loc;
 }
@@ -101,14 +102,26 @@ check('day view: 3 questions still count', await vis(p.getByText('3 questions st
 check('copy: counts for that day, marked late, open until the server date', await vis(p.getByText(/^Counts for \w{3} \d{1,2} \w{3}, marked late\. Open until \w{3} \d{1,2} \w{3}\.$/)));
 await p.getByRole('button', { name: 'Answer 3 pending', exact: true }).first().click(); await p.waitForTimeout(2500);
 check('pager opens on a pending card', await vis(p.getByText(/Counts late · Card 1 of 3/)));
+// Card 1 stops counting before it is answered: a practice attempt on another day makes it seen
+// (ADR-0004), so the day no longer lists it and the open card is refused.
+const staleText = await p.getByText(/^Pending question \d$/).first().innerText();
+const staleId = await dbq(`select q.id from questions q join sections s on s.id = q.section_id where s.section_no = '98.1' and q.question_text = '${staleText}'`);
+const pendingSet = await dbq(`select id from daily_sets where set_date = '${dPending}'`);
+const missedSet = await dbq(`select id from daily_sets where set_date = '${dMissed}'`);
+await dbq(`insert into practice_attempts (student_id, question_id, daily_set_id, selected_option, is_correct) values ('${ANANYA}', '${staleId}', '${missedSet}', 0, false)`);
+pn = p.reqs.length;
+await p.getByRole('radio', { name: /^C\. Blue/ }).first().click(); await p.waitForTimeout(3500);
+check('a card that stopped counting is refused (409)', calls(pn).some((r) => r.startsWith('POST /api/submissions -> 409')), calls(pn).join(' | '));
+check('toast: no longer counts, the day was refreshed', await vis(p.getByText('That question no longer counts for this day. The day has been refreshed.')));
+check('no error screen: the pager reloads with the 2 that still count', !(await vis(p.getByText(/Could not load/))) && (await vis(p.getByText(/Counts late · Card 1 of 2/))));
+check('nothing stored for the refused late answer', (await dbq(`select count(*) from submissions where student_id='${ANANYA}' and daily_set_id='${pendingSet}'`)) === '0');
 pn = p.reqs.length;
 await p.getByRole('radio', { name: /^C\. Blue/ }).first().click(); await p.waitForTimeout(2500);
 check('late answer posted to the existing submissions API (200)', calls(pn).some((r) => r.startsWith('POST /api/submissions -> 200')), calls(pn).join(' | '));
-const pendingSet = await dbq(`select id from daily_sets where set_date = '${dPending}'`);
 check('submission row for the past set', (await dbq(`select count(*) from submissions where student_id='${ANANYA}' and daily_set_id='${pendingSet}'`)) === '1');
 await p.getByRole('button', { name: 'Back to the day', exact: true }).first().click(); await p.waitForTimeout(3000);
 check('review lists the answer, marked late', (await vis(p.getByText('Your answers', { exact: true }))) && (await vis(p.getByText('Late', { exact: true }))) && (await vis(p.getByText('Your answer: C. Blue', { exact: true }))));
-check('two questions still count', await vis(p.getByText('2 questions still count', { exact: true })));
+check('one question still counts', await vis(p.getByText('1 question still counts', { exact: true })));
 
 step('Practice refuses a question that still counts on another day');
 await openCalendar();
