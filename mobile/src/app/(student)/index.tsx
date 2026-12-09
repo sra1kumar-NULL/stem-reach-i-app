@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -171,6 +171,22 @@ export default function FeedScreen() {
       })
       .catch(() => undefined); // keep the shown streak; the next load corrects it
   }, [feed, flameScale]);
+
+  // Coming back to the feed (from the Calendar, after late answers): refetch the streak so the shown
+  // value, and so the flame-pulse baseline, is current before the next answer. A late answer counts
+  // as activity today (rule A, API-side), so its increase is absorbed here and never pulses the flame.
+  const focusedOnceRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnceRef.current) {
+        focusedOnceRef.current = true; // the first focus is the initial load, which reads getMe itself
+        return;
+      }
+      getMe()
+        .then((me) => setStreak(me.streak.current))
+        .catch(() => undefined);
+    }, []),
+  );
 
   // Only the in-session finish routes to the summary. A feed that is already
   // complete on load renders the "Done for today" state below instead —
