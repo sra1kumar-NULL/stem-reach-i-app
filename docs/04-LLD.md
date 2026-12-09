@@ -119,11 +119,16 @@ req  {"question_id": "…", "daily_set_id": "…", "self_eval": "got_it"}       
 ```
 Idempotent: same (student, question, set) → returns stored result, never duplicates.
 Past day's set (ADR-0004): a new answer counts only for a question **pending** on that day — the set is
-visible to the student's class, on or after they joined, not in the future (else 404), inside the
-window `0 < today - set_date <= 7` (else 409 `day_expired`), and the question is pending on it now
-(else 409 `not_pending`; due reviews are accepted for today's set only). Same transaction as today
+visible to the student's class, on or after they joined, not in the future (else 404 "daily set not found",
+the same body as an unknown set), inside the window `0 < today - set_date <= 7` (else 409 `day_expired`,
+"That day has closed. Refresh to get today's questions."), and the question is pending on it now (else 409
+`not_pending`, "This question doesn't count any more. Refresh to get today's questions."; installed feed
+builds show the message; due reviews are accepted for today's set only). Same transaction as today
 (submission + SRS + streak for **today**, never back-filled). `progress` is that day's
-(`completed` = nothing pending); `late` = answered on a school day after `set_date` (`isLateSql`).
+(`completed` = nothing pending, so a replay after the day closed says `completed: true`); `late` = answered
+on a school day after `set_date` (`isLateSql`). Past-set answers (replays and refusals included) are capped
+at 300 per student per hour, checked before any read: 429 `too_many_attempts` with `Retry-After`; today's
+set is never limited by it.
 
 **`GET /api/me`** → `{profile, streak: {current, best, last_active_date}, totals: {questions_answered, accuracy}}`
 
@@ -134,7 +139,11 @@ loaded once (`loadWindow`, `api/src/lib/past-days.ts`), decides answered / pendi
 endpoint below and for late submissions. Per past day and counted topic (topics on today's feed are
 left out): `target = min(5, servable)`; inside the window the days take, **oldest first**, the next
 unanswered questions the student has never answered (any set) or practised, so no question is pending
-on two days; the shortfall is missed. Outside the window nothing is pending.
+on two days; the shortfall is missed. Outside the window nothing is pending. A day's missed list takes
+questions not pending on any window day first (pool order), then the rest. `loadWindow` reads only the
+student's answers in the loaded sets or on pool questions and their practice attempts on pool questions;
+the day list and late answers read the pool as `{id, sectionId}` only. The day list and day view share a
+cap of 600 reads per student per hour (429 `too_many_attempts`).
 - `GET /api/practice/days?before=&limit=` → `{days: [{daily_set_id, date, answered, total, missed, pending, practiced}], next_before}`
   (newest first; days before the student joined or for other classes are not listed; `limit` 1-60, default 30;
   `answered + pending + missed = total`; `pending` is a count, which questions it means can change between fetches).
@@ -169,9 +178,12 @@ req {"date": "2026-08-02"?, "section_ids": ["…","…"]}   // date defaults to 
 200 {"total_students": 40, "done": [{"id","name","answered","completed","late"}], "pending": [{"id","name"}]}
 ```
 `late` (additive, ADR-0004): how many of `answered` came on a later school day; they still count toward the day.
+It counts distinct questions in the day's activated topics, as `answered` does.
 
 **`GET /api/calendar/day?date=`** also returns `late_answers` (additive): answers to that day's set given on a later
-school day (0 when nothing was activated).
+school day (0 when nothing was activated). It counts every late row in the set (due reviews included), so it can
+differ from the sum of participation's `done[].late`. The month grid's `participation_pct` rises with late answers
+and carries no late flag; the flag is at day level only.
 
 **`GET /api/calendar/day/questions?date=`** (teacher only, read-only)
 ```json
@@ -180,7 +192,9 @@ school day (0 when nothing was activated).
 ```
 Per activated topic: the questions students can be served now (enabled, published, STEMRI switch; every language),
 at most 200 per topic (`truncated` when there are more), and `min(5, servable)` per language preference.
-`sections: []` when nothing was activated.
+`sections: []` when nothing was activated. Three reads however many topics: the day's topics, one grouped count
+per (topic, language), one list capped per topic with `row_number()`. Gated by the teacher role only, not
+org-scoped, like the other teacher calendar routes (org milestone; ADR-0004 accepted risks).
 
 **`GET /api/reports/performance?section_id=&from=&to=`**
 ```json

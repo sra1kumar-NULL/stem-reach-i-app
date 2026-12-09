@@ -77,6 +77,8 @@ API         → MCQ:    look up question → is_correct = (selected_option == co
              → upserts into submissions (unique student+question+set → no double count)
              → updates streaks row (see §4)
            → 200 {is_correct, correct_option, explanation, progress}
+Past set    → inside PENDING_DAYS (7): only that day's pending questions are accepted, counted late
+              (ADR-0004); otherwise answers are practice only (ADR-0003, /api/practice/attempts)
 ```
 
 ### Flow 4 — Reporting (teacher read path)
