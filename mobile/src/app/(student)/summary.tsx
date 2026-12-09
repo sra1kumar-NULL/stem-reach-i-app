@@ -9,16 +9,18 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
 import { Type } from '@/constants/theme';
+import { FINISH_EARLY_COPY } from '@/lib/feed-queue';
 import type { MeResponse } from '@stemreach/core';
 
 const AnimatedUIText = Animated.createAnimatedComponent(UIText);
 
 export default function SummaryScreen() {
-  const { correct = '0', attempted = '0' } = useLocalSearchParams<{ correct: string; attempted: string }>();
+  const { correct = '0', attempted = '0', early } = useLocalSearchParams<{ correct: string; attempted: string; early?: string }>();
   const [me, setMe] = useState<MeResponse | null>(null);
-  // Only show a win the server agrees with: today's feed must report `completed`.
-  // 'checking' → spinner, 'ok' → summary, 'leave' → back to the feed.
-  const [gate, setGate] = useState<'checking' | 'ok' | 'leave'>('checking');
+  // Only show a win the server agrees with: today's feed must report `completed`, or the student
+  // chose "Finish for today" after answering at least one card this session.
+  // 'checking' → spinner, 'ok' → summary, 'early' → summary with the finish-early copy, 'leave' → back to the feed.
+  const [gate, setGate] = useState<'checking' | 'ok' | 'early' | 'leave'>('checking');
   const pop = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -33,12 +35,14 @@ export default function SummaryScreen() {
   const pct = hasSession ? Math.round((c / a) * 100) : 0;
   const hero = hasSession ? (pct >= 80 ? '🏆' : pct >= 50 ? '🎉' : '💪') : '🎊';
 
+  const finishedEarly = early === '1' && hasSession;
+
   useEffect(() => {
     let alive = true;
     getFeedToday()
-      .then((feed) => alive && setGate(feed.progress.completed ? 'ok' : 'leave'))
+      .then((feed) => alive && setGate(feed.progress.completed ? 'ok' : finishedEarly ? 'early' : 'leave'))
       // Feed unreachable (offline right after finishing): trust the in-session score, never a hand-typed URL.
-      .catch(() => alive && setGate(hasSession ? 'ok' : 'leave'));
+      .catch(() => alive && setGate(finishedEarly ? 'early' : hasSession ? 'ok' : 'leave'));
     return () => {
       alive = false;
     };
@@ -46,7 +50,7 @@ export default function SummaryScreen() {
   }, []);
 
   useEffect(() => {
-    if (gate !== 'ok') return;
+    if (gate !== 'ok' && gate !== 'early') return;
     Animated.sequence([
       Animated.delay(150),
       Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 5, tension: 70 }),
@@ -69,8 +73,8 @@ export default function SummaryScreen() {
           {hero}
         </AnimatedUIText>
 
-        <Heading className="text-center text-3xl" style={Type.heading}>
-          You&apos;re done for today!
+        <Heading accessibilityRole="header" className="text-center text-3xl" style={Type.heading}>
+          {gate === 'early' ? 'Finished for today' : "You're done for today!"}
         </Heading>
 
         <Box className="bg-card items-center p-8 rounded-3xl gap-2 self-stretch">
@@ -114,9 +118,15 @@ export default function SummaryScreen() {
           </Animated.View>
         </Box>
 
-        <UIText className="text-sm text-muted-foreground text-center" style={Type.body}>
-          Come back tomorrow for a fresh set! 🌟
-        </UIText>
+        {gate === 'early' ? (
+          <UIText className="text-base text-foreground text-center" style={Type.body}>
+            {FINISH_EARLY_COPY}
+          </UIText>
+        ) : (
+          <UIText className="text-sm text-muted-foreground text-center" style={Type.body}>
+            Come back tomorrow for a fresh set! 🌟
+          </UIText>
+        )}
 
         <Button variant="default" size="lg" className="min-h-11 rounded-2xl self-stretch" onPress={() => router.replace('/')}>
           <ButtonText style={Type.bodyBold}>Back to home</ButtonText>

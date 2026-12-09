@@ -13,6 +13,7 @@ import {
 import { type AnswerBody, type AnswerResult, QuestionCard } from '@/components/question-card';
 import { FeedNav, type NextKind } from '@/components/student/feed-nav';
 import {
+  canFinishEarly,
   createQueue,
   uniqueById,
   type FeedQueue,
@@ -48,6 +49,11 @@ interface Props<Q extends QuestionDto> {
   onAnswered?: (questionId: string, isCorrect: boolean) => void;
   /** Every card answered and the student moved on (card Next/Finish, or the bar's Finish). */
   onFinish: (stats: PagerStats) => void;
+  /**
+   * Offers "Finish for today" in the bar once at least one card is answered and some are left;
+   * called with this session's stats when it is pressed (the parent confirms and navigates).
+   */
+  onFinishEarly?: (stats: PagerStats) => void;
   /** A real forward swipe by the student (not a button or keyboard move). */
   onSwipe?: () => void;
   /** Current card index, for parents that show cues. */
@@ -71,6 +77,7 @@ export function QuestionPager<Q extends QuestionDto>({
   onSubmit,
   onAnswered,
   onFinish,
+  onFinishEarly,
   onSwipe,
   onIndexChange,
   paused,
@@ -100,12 +107,18 @@ export function QuestionPager<Q extends QuestionDto>({
     onIndexChange?.(current);
   }, [current, onIndexChange]);
 
+  const sessionStats = useCallback((): PagerStats => {
+    const answered = Object.values(resultsRef.current);
+    return { correct: answered.filter((r) => r.result.is_correct).length, attempted: answered.length };
+  }, []);
+
   const finish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    const answered = Object.values(resultsRef.current);
-    onFinish({ correct: answered.filter((r) => r.result.is_correct).length, attempted: answered.length });
-  }, [onFinish]);
+    onFinish(sessionStats());
+  }, [onFinish, sessionStats]);
+
+  const finishEarly = useCallback(() => onFinishEarly?.(sessionStats()), [onFinishEarly, sessionStats]);
 
   /** Button, strip, keyboard and auto-advance moves: not counted as a swipe. */
   const goTo = useCallback((index: number) => {
@@ -187,8 +200,24 @@ export function QuestionPager<Q extends QuestionDto>({
     [itemHeight, onSwipe],
   );
 
+  // The bar grows when "Finish for today" appears, so every card gets shorter: keep the current
+  // card aligned to the top instead of leaving the list part-way between two cards.
+  const shownHeightRef = useRef(itemHeight);
+  useEffect(() => {
+    if (shownHeightRef.current === itemHeight) return;
+    shownHeightRef.current = itemHeight;
+    if (currentRef.current === 0) return;
+    programmaticRef.current = true;
+    const t = setTimeout(() => {
+      programmaticRef.current = false;
+    }, 300);
+    listRef.current?.scrollToOffset({ offset: currentRef.current * itemHeight, animated: false });
+    return () => clearTimeout(t);
+  }, [itemHeight]);
+
   const count = queue.order.length;
   const items = useMemo(() => stripItems(queue, current), [queue, current]);
+  const earlyOk = onFinishEarly != null && canFinishEarly(queue);
 
   return (
     <View style={styles.root}>
@@ -245,6 +274,7 @@ export function QuestionPager<Q extends QuestionDto>({
         onNext={onNext}
         canPrev={current > 0}
         nextKind={nextKind}
+        onFinishEarly={earlyOk ? finishEarly : undefined}
       />
     </View>
   );

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getFeedToday, getMe, submitAnswer } from '@/api/client';
 import { CoachOverlay } from '@/components/coach-overlay';
+import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorState } from '@/components/error-state';
 import type { AnswerBody } from '@/components/question-card';
 import { type PagerStats, QuestionPager } from '@/components/student/question-pager';
@@ -20,7 +21,7 @@ import { Accents, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
-import { cardLabel } from '@/lib/feed-queue';
+import { cardLabel, FINISH_EARLY_COPY } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
 import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
@@ -147,6 +148,19 @@ export default function FeedScreen() {
       params: { correct: String(stats.correct), attempted: String(stats.attempted) },
     });
   }, []);
+
+  // "Finish for today" is client-only: confirm, then show the summary with the early copy. Nothing
+  // is sent; the server turns today's leftovers into pending questions from tomorrow (ADR-0004).
+  const [earlyStats, setEarlyStats] = useState<PagerStats | null>(null);
+  const cancelEarly = useCallback(() => setEarlyStats(null), []);
+  const confirmEarly = useCallback(() => {
+    if (!earlyStats) return;
+    setEarlyStats(null);
+    router.replace({
+      pathname: '/(student)/summary',
+      params: { correct: String(earlyStats.correct), attempted: String(earlyStats.attempted), early: '1' },
+    });
+  }, [earlyStats]);
 
   // Count real swipes only (not Next-button scrolls) toward the cue limit.
   const handleSwipe = useCallback(() => {
@@ -304,13 +318,23 @@ export default function FeedScreen() {
         onSubmit={handleSubmit}
         onAnswered={handleAnswered}
         onFinish={handleFinish}
+        onFinishEarly={setEarlyStats}
         onSwipe={handleSwipe}
         onIndexChange={setCurrent}
-        paused={coachOpen}
+        paused={coachOpen || earlyStats != null}
         overlay={showCue ? <SwipeHint bottom={2} /> : null}
       />
 
       <CoachOverlay visible={coachOpen} onClose={closeCoach} topOffset={listTop} />
+      <ConfirmSheet
+        visible={earlyStats != null}
+        title="Finish for today?"
+        message={FINISH_EARLY_COPY}
+        confirmLabel="Finish for today"
+        cancelLabel="Keep going"
+        onConfirm={confirmEarly}
+        onCancel={cancelEarly}
+      />
     </Box>
   );
 }

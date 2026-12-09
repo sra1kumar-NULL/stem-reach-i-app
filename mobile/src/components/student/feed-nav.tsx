@@ -19,6 +19,8 @@ interface Props {
   onNext: () => void;
   canPrev: boolean;
   nextKind: NextKind;
+  /** Shown as "Finish for today" when given (the pager decides: >= 1 answered and some left). */
+  onFinishEarly?: () => void;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * Finish. Labels say "card" so they never collide with the card's own
  * "Next question" / "Finish" button for screen readers or tests.
  */
-function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind }: Props) {
+function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind, onFinishEarly }: Props) {
   const theme = useTheme();
   const scrollRef = useRef<ScrollView>(null);
   const widthRef = useRef(0);
@@ -44,69 +46,84 @@ function FeedNavBase({ items, onJump, onPrev, onNext, canPrev, nextKind }: Props
   const nextDisabled = nextKind === 'none';
 
   return (
-    <View style={[styles.bar, { backgroundColor: theme.background }]}>
-      <Pressable
-        onPress={onPrev}
-        disabled={!canPrev}
-        style={({ pressed }) => [styles.arrow, { borderColor: Accents.border }, !canPrev && styles.disabled, pressed && styles.pressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Previous card"
-        accessibilityState={{ disabled: !canPrev }}
-      >
-        <Ionicons name="chevron-up" size={22} color={theme.text} />
-      </Pressable>
-
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.strip}
-        contentContainerStyle={styles.stripContent}
-        onLayout={(e) => {
-          widthRef.current = e.nativeEvent.layout.width;
-        }}
-      >
-        {items.map((item) => (
+    <View style={{ backgroundColor: theme.background }}>
+      {onFinishEarly && nextKind !== 'finish' ? (
+        <View style={styles.earlyRow}>
           <Pressable
-            key={item.id}
-            onPress={() => onJump(item.index)}
-            style={({ pressed }) => [
-              styles.dot,
-              { borderColor: item.current ? theme.primary : Accents.border },
-              item.answered && { backgroundColor: theme.primary, borderColor: theme.primary },
-              item.current && styles.dotCurrent,
-              pressed && styles.pressed,
-            ]}
+            onPress={onFinishEarly}
+            style={({ pressed }) => [styles.early, { borderColor: Accents.border }, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel={`Card ${item.index + 1}${item.answered ? ', answered' : ''}`}
-            accessibilityState={{ selected: item.current }}
+            accessibilityLabel="Finish for today"
           >
-            <Text style={[Type.bodyBold, styles.dotText, { color: item.answered ? theme.onPrimary : theme.text }]}>
-              {item.index + 1}
-            </Text>
+            <Ionicons name="flag-outline" size={16} color={theme.text} />
+            <Text style={[Type.bodyBold, styles.earlyText, { color: theme.text }]}>Finish for today</Text>
           </Pressable>
-        ))}
-      </ScrollView>
+        </View>
+      ) : null}
+      <View style={styles.bar}>
+        <Pressable
+          onPress={onPrev}
+          disabled={!canPrev}
+          style={({ pressed }) => [styles.arrow, { borderColor: Accents.border }, !canPrev && styles.disabled, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Previous card"
+          accessibilityState={{ disabled: !canPrev }}
+        >
+          <Ionicons name="chevron-up" size={22} color={theme.text} />
+        </Pressable>
 
-      <Pressable
-        onPress={onNext}
-        disabled={nextDisabled}
-        style={({ pressed }) => [
-          finishing ? styles.finish : styles.arrow,
-          finishing ? { backgroundColor: theme.primary } : { borderColor: Accents.border },
-          nextDisabled && styles.disabled,
-          pressed && styles.pressed,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={finishing ? 'Finish revision' : 'Next card'}
-        accessibilityState={{ disabled: nextDisabled }}
-      >
-        {finishing ? (
-          <Text style={[Type.bodyBold, { color: theme.onPrimary }]}>Finish</Text>
-        ) : (
-          <Ionicons name="chevron-down" size={22} color={theme.text} />
-        )}
-      </Pressable>
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.strip}
+          contentContainerStyle={styles.stripContent}
+          onLayout={(e) => {
+            widthRef.current = e.nativeEvent.layout.width;
+          }}
+        >
+          {items.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => onJump(item.index)}
+              style={({ pressed }) => [
+                styles.dot,
+                { borderColor: item.current ? theme.primary : Accents.border },
+                item.answered && { backgroundColor: theme.primary, borderColor: theme.primary },
+                item.current && styles.dotCurrent,
+                pressed && styles.pressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Card ${item.index + 1}${item.answered ? ', answered' : ''}`}
+              accessibilityState={{ selected: item.current }}
+            >
+              <Text style={[Type.bodyBold, styles.dotText, { color: item.answered ? theme.onPrimary : theme.text }]}>
+                {item.index + 1}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        <Pressable
+          onPress={onNext}
+          disabled={nextDisabled}
+          style={({ pressed }) => [
+            finishing ? styles.finish : styles.arrow,
+            finishing ? { backgroundColor: theme.primary } : { borderColor: Accents.border },
+            nextDisabled && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={finishing ? 'Finish revision' : 'Next card'}
+          accessibilityState={{ disabled: nextDisabled }}
+        >
+          {finishing ? (
+            <Text style={[Type.bodyBold, { color: theme.onPrimary }]}>Finish</Text>
+          ) : (
+            <Ionicons name="chevron-down" size={22} color={theme.text} />
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -115,6 +132,17 @@ export const FeedNav = memo(FeedNavBase);
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
+  earlyRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 6 },
+  early: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+  },
+  earlyText: { fontSize: 14 },
   arrow: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   finish: { minWidth: 72, height: 44, borderRadius: 22, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   strip: { flex: 1 },
