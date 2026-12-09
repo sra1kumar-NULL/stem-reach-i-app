@@ -21,7 +21,7 @@ import { Accents, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
-import { cardLabel, FINISH_EARLY_COPY } from '@/lib/feed-queue';
+import { cardLabel, FINISH_EARLY_COPY, shouldPulseFlame } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { barOffset, MOTION } from '@/lib/motion';
 import { feedBarSubject, subjectColors, subjectForSection } from '@/lib/subject';
@@ -56,6 +56,8 @@ export default function FeedScreen() {
   const barX = useRef(new Animated.Value(0)).current;
   const [trackWidth, setTrackWidth] = useState(0);
   const shownWidthRef = useRef(0);
+  /** Set once the streak was refetched after this session's first answer (reset on every load). */
+  const askedStreakRef = useRef(false);
   const coachCheckedFor = useRef<string | null>(null);
   /** Bumped on every load: remounts the pager so a reload starts a fresh session. */
   const [feedVersion, setFeedVersion] = useState(0);
@@ -68,6 +70,7 @@ export default function FeedScreen() {
         setFeed(f);
         setFeedVersion((v) => v + 1);
         setAttempted(0);
+        askedStreakRef.current = false;
         setCurrent(0);
         setStreak(me.streak.current);
         setUserId(me.profile.id);
@@ -144,7 +147,30 @@ export default function FeedScreen() {
     [feed],
   );
 
-  const handleAnswered = useCallback(() => setAttempted((n) => n + 1), []);
+  // First accepted answer of a feed that loaded with nothing answered: refetch the streak from the
+  // API (rule A lives there; a late answer may already have counted today) and pulse the flame
+  // once if it went up. Never on reopen, never computed here.
+  const streakRef = useRef(streak);
+  streakRef.current = streak;
+  const flameScale = useRef(new Animated.Value(1)).current;
+  const handleAnswered = useCallback(() => {
+    setAttempted((n) => n + 1);
+    if (askedStreakRef.current || !feed || feed.progress.answered !== 0) return;
+    askedStreakRef.current = true;
+    const loadedAnswered = feed.progress.answered;
+    getMe()
+      .then((me) => {
+        const next = me.streak.current;
+        const pulse = shouldPulseFlame(loadedAnswered, streakRef.current, next);
+        setStreak(next);
+        if (!pulse || reduceRef.current) return;
+        Animated.sequence([
+          Animated.timing(flameScale, { toValue: MOTION.pulseTo, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          Animated.timing(flameScale, { toValue: 1, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+        ]).start();
+      })
+      .catch(() => undefined); // keep the shown streak; the next load corrects it
+  }, [feed, flameScale]);
 
   // Only the in-session finish routes to the summary. A feed that is already
   // complete on load renders the "Done for today" state below instead —
@@ -276,7 +302,9 @@ export default function FeedScreen() {
               accessible
               accessibilityLabel={streak >= 1 ? `Streak: ${streak} ${streak === 1 ? 'day' : 'days'} in a row` : '0 day streak'}
             >
-              <Ionicons name="flame" size={14} color={streak >= 1 ? theme.streak : theme.missed} />
+              <Animated.View style={{ transform: [{ scale: flameScale }] }}>
+                <Ionicons name="flame" size={14} color={streak >= 1 ? theme.streak : theme.missed} />
+              </Animated.View>
               <UIText className="text-sm font-bold" style={[Type.bodyBold, { color: streak >= 1 ? theme.streakText : theme.textSecondary }]} numberOfLines={1}>
                 {streak}
               </UIText>
