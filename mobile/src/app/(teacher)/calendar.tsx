@@ -40,6 +40,7 @@ import {
   participationStep,
   type CopyProposal,
 } from '@/lib/calendar';
+import { dayQuestionsHref } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { onSignOut } from '@/lib/session-cleanup';
 import { localDateString } from '@/lib/sm2';
@@ -232,6 +233,11 @@ export default function CalendarScreen() {
   const openParticipation = (date: string) => {
     setDayDate(null);
     router.push(`/(teacher)/participation?date=${encodeURIComponent(date)}` as Href);
+  };
+
+  const openQuestions = (date: string) => {
+    setDayDate(null);
+    router.push(dayQuestionsHref(date) as Href);
   };
 
   const openQuestion = (id: string) => {
@@ -529,6 +535,7 @@ export default function CalendarScreen() {
             onRetry={() => void loadDay(dayDate)}
             onOpenQuestion={openQuestion}
             onOpenParticipation={openParticipation}
+            onOpenQuestions={openQuestions}
           />
         ) : null}
       </FormSheet>
@@ -657,6 +664,7 @@ function DayPanel({
   onRetry,
   onOpenQuestion,
   onOpenParticipation,
+  onOpenQuestions,
 }: {
   date: string;
   data: CalendarDayResponse | null;
@@ -664,6 +672,8 @@ function DayPanel({
   onRetry: () => void;
   onOpenQuestion: (id: string) => void;
   onOpenParticipation: (date: string) => void;
+  /** The day's read-only question list (only offered when topics were activated). */
+  onOpenQuestions: (date: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const theme = useTheme();
@@ -717,6 +727,18 @@ function DayPanel({
         <UIText className="font-bold text-foreground" style={Type.bodyBold} accessibilityRole="header">
           Topics activated ({data.activated_sections.length})
         </UIText>
+        {data.activated_sections.length > 0 ? (
+          <Pressable
+            onPress={() => onOpenQuestions(date)}
+            accessibilityRole="link"
+            accessibilityLabel="See the questions students get"
+            style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="list-outline" size={18} color={theme.primaryText} accessible={false} />
+            <Text style={[styles.linkText, styles.flex, { color: theme.primaryText }]}>See the questions students get</Text>
+            <Ionicons name="chevron-forward" size={16} color={theme.primaryText} accessible={false} />
+          </Pressable>
+        ) : null}
         {data.activated_sections.length === 0 ? (
           <UIText className="text-muted-foreground" style={Type.body}>
             None.
@@ -809,6 +831,7 @@ const styles = StyleSheet.create({
   copySub: { ...Type.body, fontSize: 11 },
   linkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   linkText: { ...Type.bodyBold, fontSize: 14 },
+  flex: { flex: 1 },
   clearBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   clearText: { ...Type.bodyBold, fontSize: 14 },
   checkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },

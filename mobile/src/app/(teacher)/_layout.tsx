@@ -17,7 +17,7 @@ function icon(active: IconName, idle: IconName) {
 }
 
 /** Routes that live in the teacher area but are reached from buttons, not the tab bar. */
-const HIDDEN = ['participation', 'students', 'catalog', 'import'] as const;
+const HIDDEN = ['participation', 'students', 'catalog', 'import', 'day-questions'] as const;
 
 export default function TeacherLayout() {
   const theme = useTheme();

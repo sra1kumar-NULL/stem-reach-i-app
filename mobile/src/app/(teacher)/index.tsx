@@ -26,6 +26,7 @@ import { Text as UIText } from '@/components/ui/text';
 import { useToast } from '@/components/toast';
 import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { dayQuestionsHref } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { participationSplit, type ParticipationSplit } from '@/lib/reports';
 import {
@@ -190,6 +191,18 @@ export default function ActivateScreen() {
                 </Text>
               </View>
             )}
+            {hasActivation && schoolDate ? (
+              <Pressable
+                onPress={() => router.push(dayQuestionsHref(schoolDate) as Href)}
+                accessibilityRole="link"
+                accessibilityLabel="See today's questions"
+                style={({ pressed }) => [styles.dayLink, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="list-outline" size={18} color={theme.primaryText} accessible={false} />
+                <Text style={[styles.dayLinkText, { color: theme.primaryText }]}>See today&apos;s questions</Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.primaryText} accessible={false} />
+              </Pressable>
+            ) : null}
           </View>
 
           {error && <ErrorState message={error} onRetry={() => load()} />}
@@ -301,6 +314,8 @@ const styles = StyleSheet.create({
   date: { ...Type.bodySemi, fontSize: 13 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   status: { ...Type.bodyBold, fontSize: 14 },
+  dayLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  dayLinkText: { ...Type.bodyBold, fontSize: 14 },
   empty: { alignItems: 'center', gap: 8, borderRadius: 16, padding: 24 },
   emptyTitle: { ...Type.heading, fontSize: 18 },
   emptyBody: { ...Type.body, fontSize: 14, textAlign: 'center', marginBottom: 6 },
