@@ -1,15 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import type { PracticeDayDto } from '@stemreach/core';
+import type { PracticeDayDto, PracticeDayResponse, PracticeQuestionDto } from '@stemreach/core';
 import {
+  calendarCell,
   dayLabel,
   dayStatus,
+  dayView,
+  earliestMonth,
   LATE_TOAST_EXPIRED,
   LATE_TOAST_GONE,
+  LATE_TOAST_PENDING_FIRST,
   lateSubmitOutcome,
   monthDays,
+  monthQuery,
+  pendingCopy,
   practisable,
+  reviewAnswer,
   type DayStatus,
 } from '../practice.ts';
 
@@ -131,4 +138,145 @@ test('lateSubmitOutcome: 5xx, offline, timeout and unknown errors keep the card 
   assert.deepEqual(lateSubmitOutcome(new TypeError('Network request failed')), { kind: 'retry' });
   assert.deepEqual(lateSubmitOutcome('boom'), { kind: 'retry' });
   assert.deepEqual(lateSubmitOutcome(null), { kind: 'retry' });
+});
+
+test('lateSubmitOutcome: practice refused for a question still pending elsewhere reloads with its own toast', () => {
+  assert.deepEqual(lateSubmitOutcome(apiError(409, 'answer_pending_first', 'This question still counts for 2026-12-07: answer it there first')), {
+    kind: 'reload',
+    toast: LATE_TOAST_PENDING_FIRST,
+  });
+  assert.ok(!LATE_TOAST_PENDING_FIRST.includes('2026'), 'our own copy, never the server date or message');
+});
+
+// ── Day view (Task 11) ───────────────────────────────────────────────────────
+
+const SET = '00000000-0000-4000-8000-000000000001';
+const SEC = '00000000-0000-4000-8000-0000000000a1';
+const q = (id: string, o: Partial<PracticeQuestionDto> = {}): PracticeQuestionDto => ({
+  id,
+  section_id: SEC,
+  type: 'mcq',
+  question_text: `Question ${id}`,
+  options: ['Red', 'Green', 'Blue', 'Yellow'],
+  answer: null,
+  status: 'missed',
+  ...o,
+});
+const res = (questions: PracticeQuestionDto[], o: Partial<PracticeDayResponse> = {}): PracticeDayResponse => ({
+  daily_set_id: SET,
+  date: '2026-12-07',
+  questions,
+  ...o,
+});
+const review = (o: Partial<NonNullable<PracticeQuestionDto['review']>> = {}) => ({
+  selected_option: 1,
+  self_eval: null,
+  correct_option: 2,
+  explanation: 'Because blue.',
+  late: false,
+  ...o,
+});
+
+test('dayView: answered for review, pending to answer, missed counted, practisable counted', () => {
+  const v = dayView(
+    res(
+      [
+        q('a', { status: 'correct', review: review({ selected_option: 2 }) }),
+        q('b', { status: 'wrong', review: review({ late: true }) }),
+        q('c', { status: 'pending' }),
+        q('d', { status: 'pending' }),
+        q('e', { status: 'missed' }),
+      ],
+      { pending_until: '2026-12-14' },
+    ),
+  );
+  assert.deepEqual(v.answered.map((x) => x.id), ['a', 'b']);
+  assert.deepEqual(v.pending.map((x) => x.id), ['c', 'd']);
+  assert.equal(v.missed, 1);
+  assert.equal(v.practisable, 3, 'answered and missed can be practised, pending cannot');
+  assert.equal(v.pendingUntil, '2026-12-14');
+});
+
+test('dayView: a pre-ADR-0004 API (no pending, pending_until, review or sections) still renders (condition 8)', () => {
+  const v = dayView(res([q('a', { status: 'correct' }), q('b', { status: 'wrong' }), q('c', { status: 'missed' })]));
+  assert.deepEqual(v.answered.map((x) => x.id), ['a', 'b']);
+  assert.deepEqual(v.pending, []);
+  assert.equal(v.missed, 1);
+  assert.equal(v.practisable, 3);
+  assert.equal(v.pendingUntil, null);
+});
+
+test('dayView: pending without pending_until keeps the questions; a status from a newer API is ignored', () => {
+  const v = dayView(res([q('a', { status: 'pending' }), q('b', { status: 'frozen' as never })], { pending_until: null }));
+  assert.deepEqual(v.pending.map((x) => x.id), ['a']);
+  assert.equal(v.pendingUntil, null);
+  assert.deepEqual(v.answered, []);
+  assert.equal(v.missed, 0);
+  assert.equal(v.practisable, 0);
+});
+
+test('reviewAnswer: MCQ shows the picked and the correct option with their letters', () => {
+  const r = reviewAnswer(q('a', { status: 'wrong', review: review({ late: true }) }));
+  assert.deepEqual(r, { yours: 'B. Green', correct: 'C. Blue', explanation: 'Because blue.', late: true });
+  assert.equal(reviewAnswer(q('a', { status: 'correct', review: review({ selected_option: 2 }) })).yours, 'C. Blue');
+});
+
+test('reviewAnswer: flashcard shows the self-grade and the card answer', () => {
+  const card = (self_eval: 'got_it' | 'need_practice') =>
+    reviewAnswer(q('f', { type: 'flashcard', options: null, answer: 'Photosynthesis', status: 'correct', review: review({ selected_option: null, correct_option: null, self_eval }) }));
+  assert.deepEqual(card('got_it'), { yours: 'Got it', correct: 'Photosynthesis', explanation: 'Because blue.', late: false });
+  assert.equal(card('need_practice').yours, 'Needed practice');
+});
+
+test('reviewAnswer: no review (older API) or out-of-range options never crash or invent an answer', () => {
+  assert.deepEqual(reviewAnswer(q('a', { status: 'correct' })), { yours: null, correct: null, explanation: null, late: false });
+  const odd = reviewAnswer(q('a', { status: 'wrong', options: ['Only one'], review: review({ selected_option: 3, correct_option: 0, explanation: null }) }));
+  assert.deepEqual(odd, { yours: null, correct: 'A. Only one', explanation: null, late: false });
+  const flash = reviewAnswer(q('f', { type: 'flashcard', options: null, answer: null, status: 'wrong', review: review({ selected_option: null, self_eval: null }) }));
+  assert.equal(flash.yours, null);
+  assert.equal(flash.correct, null);
+});
+
+test('pendingCopy: the day it counts for and the server date it stays open until', () => {
+  assert.equal(pendingCopy('2026-12-07', '2026-12-14'), 'Counts for Mon 7 Dec, marked late. Open until Mon 14 Dec.');
+});
+
+test('pendingCopy: without pending_until there is no invented date', () => {
+  assert.equal(pendingCopy('2026-12-07', null), 'Counts for Mon 7 Dec, marked late.');
+  assert.equal(pendingCopy('2026-12-07', undefined), 'Counts for Mon 7 Dec, marked late.');
+});
+
+// ── Calendar (Task 11) ───────────────────────────────────────────────────────
+
+test('monthQuery: the current month asks for the newest days; an older month pages from its end', () => {
+  assert.deepEqual(monthQuery('2026-12', '2026-12-09'), { before: null, limit: 31 });
+  assert.deepEqual(monthQuery('2026-11', '2026-12-09'), { before: '2026-12-01', limit: 31 });
+  assert.deepEqual(monthQuery('2025-12', '2026-01-03'), { before: '2026-01-01', limit: 31 });
+  assert.equal(monthQuery('2027-01', '2026-12-09'), null, 'a future month has no past days');
+});
+
+test('earliestMonth: known only once the server says there is nothing older', () => {
+  const page = (dates: string[], next_before: string | null) => ({ days: dates.map((date, i) => day(String(i), { date })), next_before });
+  assert.equal(earliestMonth(page(['2026-12-07', '2026-11-29'], null), '2026-12'), '2026-11');
+  assert.equal(earliestMonth(page([], null), '2026-10'), '2026-10');
+  assert.equal(earliestMonth(page(['2026-12-07'], '2026-12-07'), '2026-12'), null);
+});
+
+test('calendarCell: today opens the feed, done only from feed progress', () => {
+  assert.deepEqual(calendarCell('2026-12-09', '2026-12-09', undefined, false), { target: 'feed', state: undefined, label: '9 December, today, open today\'s questions' });
+  assert.deepEqual(calendarCell('2026-12-09', '2026-12-09', undefined, true), { target: 'feed', state: 'done', label: '9 December, today, Done, open today\'s questions' });
+});
+
+test('calendarCell: past days take their state and open the day; empty and unknown days open nothing', () => {
+  const c = (d?: PracticeDayDto) => calendarCell('2026-12-07', '2026-12-09', d, false);
+  assert.deepEqual(c(day('x', { date: '2026-12-07', answered: 1, total: 5, missed: 0, pending: 4 })), {
+    target: 'day',
+    state: 'pending',
+    label: '7 December, Pending, 1 of 5 answered, 4 still count',
+  });
+  assert.deepEqual(c(day('x', { date: '2026-12-07', answered: 2, total: 5, missed: 3 })), { target: 'day', state: 'missed', label: '7 December, Missed, 2 of 5 answered' });
+  assert.deepEqual(c(day('x', { date: '2026-12-07', answered: 5, total: 5, missed: 0 })), { target: 'day', state: 'done', label: '7 December, Done, 5 of 5 answered' });
+  assert.deepEqual(c(day('x', { date: '2026-12-07', answered: 0, total: 0, missed: 0 })), { target: 'day', state: undefined, label: '7 December, nothing to answer' });
+  assert.deepEqual(c(undefined), { target: null, state: undefined, label: '7 December, no questions' });
+  assert.deepEqual(calendarCell('2026-12-10', '2026-12-09', undefined, false), { target: null, state: undefined, label: '10 December' });
 });

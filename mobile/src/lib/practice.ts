@@ -1,5 +1,7 @@
-/** Pure helpers for the past-questions and calendar screens (feedback round D, ADR-0004). */
-import type { PracticeDayDto, PracticeStatus } from '@stemreach/core';
+/** Pure helpers for the student calendar, day view and practice screens (feedback round D, ADR-0004). */
+import type { PracticeDayDto, PracticeDayResponse, PracticeDaysResponse, PracticeQuestionDto, PracticeStatus } from '@stemreach/core';
+
+import { DAY_STATE_VISUALS, firstOfMonth, formatDayMonth, formatShortDate, monthOf, shiftMonth, type DayState } from './calendar.ts';
 
 /** Row label: "Missed 3 of 8" or "8 of 8 done", plus " · practised N" once the student has practised that day. */
 export function dayLabel(d: PracticeDayDto): string {
@@ -48,6 +50,7 @@ export function monthDays(days: readonly PracticeDayDto[], month: string): Reado
 
 export const LATE_TOAST_EXPIRED = 'This day has closed. You can still practise its questions.';
 export const LATE_TOAST_GONE = 'That question no longer counts for this day. The day has been refreshed.';
+export const LATE_TOAST_PENDING_FIRST = 'That question still counts on another day. Answer it from your Calendar first.';
 
 /** What the day view does when a late answer (a past day's pending question) is refused. */
 export type LateSubmitOutcome = { kind: 'reload'; toast: string } | { kind: 'retry' };
@@ -56,11 +59,134 @@ export type LateSubmitOutcome = { kind: 'reload'; toast: string } | { kind: 'ret
  * Any 4xx on a late submit means the day changed under the student (ADR-0004: 409 `not_pending` /
  * `day_expired`; a pre-ADR-0004 API answers a past set with a 409 "not today's"; 404 when the day
  * is gone): reload the day and say so in a toast, never an error screen. Our own copy, never the
- * server message (the old API's tells the student to refresh today's feed). 5xx, offline, timeout
- * and anything unrecognised keep the card with its inline Retry. ApiError is recognised by shape.
+ * server message (the old API's tells the student to refresh today's feed). Practice uses it too:
+ * a 409 `answer_pending_first` (the question still counts on a day in the window) reloads the
+ * practice day. 5xx, offline, timeout and anything unrecognised keep the card with its inline
+ * Retry. ApiError is recognised by shape.
  */
 export function lateSubmitOutcome(error: unknown): LateSubmitOutcome {
   const e = (typeof error === 'object' && error !== null ? error : {}) as { status?: unknown; code?: unknown };
   if (typeof e.status !== 'number' || e.status < 400 || e.status > 499) return { kind: 'retry' };
-  return { kind: 'reload', toast: e.code === 'day_expired' ? LATE_TOAST_EXPIRED : LATE_TOAST_GONE };
+  const toast = e.code === 'day_expired' ? LATE_TOAST_EXPIRED : e.code === 'answer_pending_first' ? LATE_TOAST_PENDING_FIRST : LATE_TOAST_GONE;
+  return { kind: 'reload', toast };
+}
+
+// ── Day view ────────────────────────────────────────────────────────────────
+
+export interface DayView {
+  /** Answered that day (on time or late), for review: the API's order. */
+  answered: PracticeQuestionDto[];
+  /** Still count if answered now (POST /api/submissions with this day's set). */
+  pending: PracticeQuestionDto[];
+  /** Missed and no longer counting. */
+  missed: number;
+  /** Cards the practice screen would show (`practisable`). */
+  practisable: number;
+  /** The server's last day the pending questions count; null when absent (never computed here). */
+  pendingUntil: string | null;
+}
+
+/**
+ * Splits a day for the day view. Works on any API: one older than ADR-0004 sends no `pending`
+ * status, `pending_until`, `review` or `sections` (condition 8), and a status this build does not
+ * know is ignored rather than guessed at.
+ */
+export function dayView(res: PracticeDayResponse): DayView {
+  const status = (q: PracticeQuestionDto) => q.status as string;
+  return {
+    answered: res.questions.filter((q) => status(q) === 'correct' || status(q) === 'wrong'),
+    pending: res.questions.filter((q) => status(q) === 'pending'),
+    missed: res.questions.filter((q) => status(q) === 'missed').length,
+    practisable: res.questions.filter((q) => practisable(q.status)).length,
+    pendingUntil: res.pending_until ?? null,
+  };
+}
+
+const LETTERS = ['A', 'B', 'C', 'D'] as const;
+const SELF_EVAL_LABEL: Record<string, string> = { got_it: 'Got it', need_practice: 'Needed practice' };
+
+/** "B. Green" for an option index, or null when the index or the option is missing. */
+function optionText(options: readonly string[] | null, index: number | null | undefined): string | null {
+  if (index == null || !options || index < 0 || index >= options.length) return null;
+  return `${LETTERS[index] ?? String(index + 1)}. ${options[index]}`;
+}
+
+export interface ReviewAnswer {
+  yours: string | null;
+  correct: string | null;
+  explanation: string | null;
+  late: boolean;
+}
+
+/** What the review list shows for an answered question; nulls when an older API sent no `review`. */
+export function reviewAnswer(q: PracticeQuestionDto): ReviewAnswer {
+  const r = q.review;
+  if (!r) return { yours: null, correct: null, explanation: null, late: false };
+  if (q.type === 'flashcard') {
+    return { yours: (r.self_eval && SELF_EVAL_LABEL[r.self_eval]) || null, correct: q.answer || null, explanation: r.explanation ?? null, late: r.late === true };
+  }
+  return { yours: optionText(q.options, r.selected_option), correct: optionText(q.options, r.correct_option), explanation: r.explanation ?? null, late: r.late === true };
+}
+
+/** "Counts for Mon 7 Dec, marked late. Open until Mon 14 Dec." — the date only ever from the server. */
+export function pendingCopy(date: string, pendingUntil: string | null | undefined): string {
+  const base = `Counts for ${formatShortDate(date)}, marked late.`;
+  return pendingUntil ? `${base} Open until ${formatShortDate(pendingUntil)}.` : base;
+}
+
+// ── Calendar ────────────────────────────────────────────────────────────────
+
+/** Largest month: one page of `/practice/days` always covers it. */
+const MONTH_LIMIT = 31;
+
+/**
+ * The `/practice/days` page for `month`: the current month asks for the newest days (the server
+ * caps at its own today); an older month pages from the first of the next month. Null for a month
+ * after today's, which has no past days.
+ */
+export function monthQuery(month: string, today: string): { before: string | null; limit: number } | null {
+  const current = monthOf(today);
+  if (month > current) return null;
+  return { before: month === current ? null : firstOfMonth(shiftMonth(month, 1)), limit: MONTH_LIMIT };
+}
+
+/**
+ * The earliest month with days, once a page says there is nothing older (`next_before` null);
+ * null while older days may exist. Bounds the calendar's Previous month button.
+ */
+export function earliestMonth(page: Pick<PracticeDaysResponse, 'days' | 'next_before'>, month: string): string | null {
+  if (page.next_before !== null) return null;
+  const oldest = page.days[page.days.length - 1];
+  return oldest && monthOf(oldest.date) < month ? monthOf(oldest.date) : month;
+}
+
+export interface CalendarCell {
+  /** What a tap opens: today's feed, the day view, or nothing. */
+  target: 'feed' | 'day' | null;
+  state: Exclude<DayState, 'empty'> | undefined;
+  /** Spoken cell label. */
+  label: string;
+}
+
+/**
+ * One student calendar cell. Today comes from feed progress (done once today's set is complete)
+ * and opens the feed; a past day takes `dayStatus` and opens its day view; days without a set
+ * open nothing.
+ */
+export function calendarCell(date: string, today: string, day: PracticeDayDto | undefined, todayDone: boolean): CalendarCell {
+  const name = formatDayMonth(date);
+  if (date === today) {
+    return {
+      target: 'feed',
+      state: todayDone ? 'done' : undefined,
+      label: [name, 'today', ...(todayDone ? [DAY_STATE_VISUALS.done.label] : []), "open today's questions"].join(', '),
+    };
+  }
+  if (date > today) return { target: null, state: undefined, label: name };
+  if (!day) return { target: null, state: undefined, label: `${name}, no questions` };
+  const status = dayStatus(day);
+  if (status === 'empty') return { target: 'day', state: undefined, label: `${name}, nothing to answer` };
+  const parts = [name, DAY_STATE_VISUALS[status].label, `${day.answered} of ${day.total} answered`];
+  if (status === 'pending') parts.push(`${day.pending ?? 0} still count`);
+  return { target: 'day', state: status, label: parts.join(', ') };
 }
