@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,6 +23,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { markCoachSeen, recordSwipe, shouldShowCoach, shouldShowSwipeCue } from '@/lib/coach-storage';
 import { cardLabel, FINISH_EARLY_COPY } from '@/lib/feed-queue';
 import { toFriendlyError } from '@/lib/friendly-error';
+import { barOffset, MOTION } from '@/lib/motion';
 import { feedBarSubject, subjectColors, subjectForSection } from '@/lib/subject';
 import type { FeedResponse, QuestionDto } from '@stemreach/core';
 import { initials } from '@/lib/profile';
@@ -52,7 +53,9 @@ export default function FeedScreen() {
   const [current, setCurrent] = useState(0);
   const [coachOpen, setCoachOpen] = useState(false);
   const [cueOn, setCueOn] = useState(false);
-  const barWidth = useRef(new Animated.Value(0)).current;
+  const barX = useRef(new Animated.Value(0)).current;
+  const [trackWidth, setTrackWidth] = useState(0);
+  const shownWidthRef = useRef(0);
   const coachCheckedFor = useRef<string | null>(null);
   /** Bumped on every load: remounts the pager so a reload starts a fresh session. */
   const [feedVersion, setFeedVersion] = useState(0);
@@ -82,18 +85,21 @@ export default function FeedScreen() {
 
   useEffect(load, [load]);
 
-  useEffect(() => {
+  // Progress fill: full track width, translated left by the part not done (native driver; a width
+  // animation cannot run there). Laid out before paint so the fill never flashes full width.
+  useLayoutEffect(() => {
+    if (trackWidth === 0) return;
+    const to = barOffset(progressPct, trackWidth);
+    const firstLayout = shownWidthRef.current !== trackWidth;
+    shownWidthRef.current = trackWidth;
     if (reduceRef.current) {
-      barWidth.setValue(progressPct * 100);
+      barX.setValue(to);
       return;
     }
-    Animated.timing(barWidth, {
-      toValue: progressPct * 100,
-      duration: 500,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start();
-  }, [barWidth, progressPct]);
+    // First layout (or a resize): grow from empty, as the width animation did.
+    if (firstLayout) barX.setValue(barOffset(0, trackWidth));
+    Animated.timing(barX, { toValue: to, duration: MOTION.barMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [barX, progressPct, trackWidth]);
 
   const feedReady = !!feed && !feed.empty && !feed.progress.completed;
 
@@ -276,8 +282,20 @@ export default function FeedScreen() {
               </UIText>
             </View>
           </View>
-          <View style={[styles.barTrack, { backgroundColor: theme.track }]} accessible={false} importantForAccessibility="no-hide-descendants">
-            <Animated.View style={[styles.barFill, { backgroundColor: theme[subjectColors(feedBarSubject(feed.sections)).fill], width: barWidth.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }]} />
+          <View
+            style={[styles.barTrack, { backgroundColor: theme.track }]}
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
+            onLayout={(e) => setTrackWidth(Math.round(e.nativeEvent.layout.width))}
+          >
+            {trackWidth > 0 && (
+              <Animated.View
+                style={[
+                  styles.barFill,
+                  { backgroundColor: theme[subjectColors(feedBarSubject(feed.sections)).fill], transform: [{ translateX: barX }] },
+                ]}
+              />
+            )}
           </View>
         </Box>
         <Pressable
@@ -380,7 +398,7 @@ const styles = StyleSheet.create({
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   progressLabel: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
   barTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  barFill: { height: 8, borderRadius: 4 },
+  barFill: { width: '100%', height: 8, borderRadius: 4 },
   avatar: {
     width: 44,
     height: 44,
