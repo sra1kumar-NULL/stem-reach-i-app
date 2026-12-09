@@ -37,7 +37,10 @@ export default function PracticeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { showToast } = useToast();
-  const { set } = useLocalSearchParams<{ set?: string }>();
+  const { set, date } = useLocalSearchParams<{ set?: string; date?: string }>();
+  // Practice is opened from the day view: with no history (web refresh), go back to that day if
+  // its set is known, else to the calendar.
+  const back: Href = set ? ({ pathname: '/(student)/day', params: { set, ...(date ? { date } : {}) } } as unknown as Href) : CALENDAR;
   const [day, setDay] = useState<PracticeDayResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<PagerStats | null>(null);
@@ -94,7 +97,7 @@ export default function PracticeScreen() {
   if (error) {
     return (
       <ErrorState fill message={error} onRetry={load}>
-        <BackButton fallback={CALENDAR} />
+        <BackButton fallback={back} />
       </ErrorState>
     );
   }
@@ -102,7 +105,7 @@ export default function PracticeScreen() {
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-      <BackButton fallback={CALENDAR} iconOnly label="Back to the day" />
+      <BackButton fallback={back} iconOnly />
       <View style={styles.headerText}>
         <Heading accessibilityRole="header" className="text-xl" style={Type.heading} numberOfLines={1}>
           {`Practice · ${formatShortDate(day.date)}`}
@@ -139,7 +142,7 @@ export default function PracticeScreen() {
           <Button
             variant="default"
             className="min-h-11 rounded-xl"
-            onPress={() => (router.canGoBack() ? router.back() : router.replace(CALENDAR))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace(back))}
             accessibilityRole="button"
           >
             <ButtonText style={Type.bodyBold}>Back to the day</ButtonText>
