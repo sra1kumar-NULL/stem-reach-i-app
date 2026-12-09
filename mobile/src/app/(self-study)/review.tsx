@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { ErrorState } from '@/components/error-state';
 import { hapticFlip, hapticLight, hapticSuccess } from '@/components/haptics';
-import { RatingButtons, SHOW_ANSWER_BG, SHOW_ANSWER_FG, type RatingValue } from '@/components/student/rating-buttons';
+import { RatingButtons, type RatingValue } from '@/components/student/rating-buttons';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useToast } from '@/components/toast';
 import { ZettelText } from '@/components/zettel-text';
@@ -266,14 +266,14 @@ export default function ReviewScreen() {
                   variant="outline"
                   size="lg"
                   className="min-h-11 rounded-2xl"
-                  style={{ backgroundColor: SHOW_ANSWER_BG, borderColor: SHOW_ANSWER_BG }}
+                  style={{ backgroundColor: theme.reveal, borderColor: theme.reveal }}
                   onPress={reveal}
                   accessibilityRole="button"
                   accessibilityLabel="Show answer"
                   accessibilityState={{ expanded: revealed }}
                   accessibilityHint="Shows the back of the card"
                 >
-                  <ButtonText style={{ ...Type.bodyBold, color: SHOW_ANSWER_FG }}>👀 Show Answer</ButtonText>
+                  <ButtonText style={{ ...Type.bodyBold, color: theme.onReveal }}>👀 Show Answer</ButtonText>
                 </Button>
               )}
 

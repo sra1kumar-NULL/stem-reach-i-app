@@ -155,6 +155,10 @@ for (const mode of MODES) {
     ['success text on card', c.successText, card, TEXT],
     ['danger text on page', c.dangerText, page, TEXT],
     ['purple text on card', c.purpleText, card, TEXT],
+    ['rating Again label on its fill', c.onRatingAgain, c.ratingAgain, TEXT],
+    ['rating Hard label on its fill', c.onRatingHard, c.ratingHard, TEXT],
+    ['rating Average label on its fill', c.onRatingGood, c.ratingGood, TEXT],
+    ['rating Easy label on its fill', c.onRatingEasy, c.ratingEasy, TEXT],
   ];
   for (const [subject, { fill, text }] of Object.entries(Subjects)) {
     pairs.push(

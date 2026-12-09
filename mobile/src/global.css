@@ -63,6 +63,16 @@
       --subject-general: 154 113 146;
       --subject-chemistry-text: 154 79 53;
       --subject-biology-text: 79 107 58;
+
+      /* Flashcard self-grade buttons (same fills in both modes). */
+      --rating-again: 156 63 72;
+      --on-rating-again: 255 255 255;
+      --rating-hard: 235 203 139;
+      --on-rating-hard: 46 52 64;
+      --rating-good: 163 190 140;
+      --on-rating-good: 46 52 64;
+      --rating-easy: 136 192 208;
+      --on-rating-easy: 46 52 64;
     }
 
     @variant dark {
@@ -119,6 +129,15 @@
       --subject-general: 180 142 173;
       --subject-chemistry-text: 224 160 139;
       --subject-biology-text: 177 200 157;
+
+      --rating-again: 156 63 72;
+      --on-rating-again: 255 255 255;
+      --rating-hard: 235 203 139;
+      --on-rating-hard: 30 34 42;
+      --rating-good: 163 190 140;
+      --on-rating-good: 30 34 42;
+      --rating-easy: 136 192 208;
+      --on-rating-easy: 30 34 42;
     }
   }
 }

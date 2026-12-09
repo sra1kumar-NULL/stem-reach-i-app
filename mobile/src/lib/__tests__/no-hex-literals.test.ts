@@ -17,19 +17,8 @@ const RULES = [
   { name: 'raw Nord', re: /\bNord\./ },
 ];
 
-/** Shrink-only: an entry with no matching hit fails. Remove an entry when its file is tokenised. */
-const ALLOW: Allow[] = [
-  {
-    rule: 'hex literal',
-    file: 'components/student/rating-buttons.tsx',
-    reason: 'rating + Show answer fills: D2 moves them to tokens (Again #9C3F48 as a token, Show answer to reveal/onReveal)',
-  },
-  {
-    rule: 'raw Nord',
-    file: 'components/student/rating-buttons.tsx',
-    reason: 'rating + Show answer fills: D2 moves them to tokens (Again #9C3F48 as a token, Show answer to reveal/onReveal)',
-  },
-];
+/** Shrink-only: an entry with no matching hit fails. Add one only with a file, a reason and the step that removes it. */
+const ALLOW: Allow[] = [];
 
 test('no colour literals or raw Nord.* in src/app and src/components', () => {
   assertAllowlisted(scan(FILES, RULES), ALLOW);

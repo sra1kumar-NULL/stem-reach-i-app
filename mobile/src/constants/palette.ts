@@ -88,6 +88,16 @@ const light = {
   subjectGeneral: '#9A7192',
   subjectChemistryText: '#9A4F35',
   subjectBiologyText: '#4F6B3A',
+
+  /* Flashcard self-grade buttons: the same fills in both modes, dark labels on the pastels. */
+  ratingAgain: '#9C3F48',
+  onRatingAgain: '#FFFFFF',
+  ratingHard: Nord.nord13,
+  onRatingHard: Nord.nord0,
+  ratingGood: Nord.nord14,
+  onRatingGood: Nord.nord0,
+  ratingEasy: Nord.nord8,
+  onRatingEasy: Nord.nord0,
 } as const;
 
 const dark = {
@@ -133,6 +143,15 @@ const dark = {
   subjectGeneral: Nord.nord15,
   subjectChemistryText: '#E0A08B',
   subjectBiologyText: '#B1C89D',
+
+  ratingAgain: '#9C3F48',
+  onRatingAgain: '#FFFFFF',
+  ratingHard: Nord.nord13,
+  onRatingHard: '#1E222A',
+  ratingGood: Nord.nord14,
+  onRatingGood: '#1E222A',
+  ratingEasy: Nord.nord8,
+  onRatingEasy: '#1E222A',
 } as const satisfies Record<keyof typeof light, string>;
 
 export const Colors = { light, dark } as const;
@@ -219,6 +238,14 @@ export const CSS_VAR_TO_COLOR = {
   '--subject-general': 'subjectGeneral',
   '--subject-chemistry-text': 'subjectChemistryText',
   '--subject-biology-text': 'subjectBiologyText',
+  '--rating-again': 'ratingAgain',
+  '--on-rating-again': 'onRatingAgain',
+  '--rating-hard': 'ratingHard',
+  '--on-rating-hard': 'onRatingHard',
+  '--rating-good': 'ratingGood',
+  '--on-rating-good': 'onRatingGood',
+  '--rating-easy': 'ratingEasy',
+  '--on-rating-easy': 'onRatingEasy',
 } as const satisfies Record<`--${string}`, ColorKey>;
 
 /** CSS variables with no Colors mirror, and why. */

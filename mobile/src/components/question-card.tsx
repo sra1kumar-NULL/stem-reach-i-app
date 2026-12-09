@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Confetti } from '@/components/confetti';
-import { RatingButtons, type RatingValue, SHOW_ANSWER_BG, SHOW_ANSWER_FG } from '@/components/student/rating-buttons';
+import { RatingButtons, type RatingValue } from '@/components/student/rating-buttons';
 import { hapticError, hapticFlip, hapticLight, hapticSuccess } from '@/components/haptics';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
@@ -300,11 +300,11 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                   variant="outline"
                   size="lg"
                   className="rounded-2xl"
-                  style={{ backgroundColor: SHOW_ANSWER_BG, borderColor: SHOW_ANSWER_BG }}
+                  style={{ backgroundColor: theme.reveal, borderColor: theme.reveal }}
                   onPress={doFlip}
                   disabled={busy}
                 >
-                  <ButtonText style={{ ...Type.bodyBold, color: SHOW_ANSWER_FG }}>
+                  <ButtonText style={{ ...Type.bodyBold, color: theme.onReveal }}>
                     👀 Show Answer
                   </ButtonText>
                 </Button>
