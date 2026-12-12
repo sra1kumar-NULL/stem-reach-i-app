@@ -76,10 +76,11 @@ export default function ActivateScreen() {
    * another tab shows here; unsaved selection edits survive a background reload (see `reconcileSelection`).
    */
   const loadSplit = useCallback(() => {
-    // Best effort and separate: the overview bar never blocks or fails the activation screen.
+    // Best effort and separate: the overview bar never blocks or fails the activation screen. A failed
+    // load hides the bar rather than leaving an earlier day's or pre-activation split on screen.
     getParticipation()
       .then((r) => setSplit(participationSplit(r)))
-      .catch(() => undefined);
+      .catch(() => setSplit(null));
   }, []);
 
   const load = useCallback((isRefresh = false) => {

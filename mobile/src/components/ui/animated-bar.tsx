@@ -23,8 +23,15 @@ export function AnimatedBar({ pct, color, accessibilityLabel }: Props) {
   const [width, setWidth] = useState(0);
   const x = useRef(new Animated.Value(0)).current;
 
+  /** pct|width|reduced last animated to; cleared on blur so a refocus grows the bar again. */
+  const shownKey = useRef<string | null>(null);
+
   const run = useCallback(() => {
     if (width === 0) return;
+    const key = `${pct}|${width}|${reduced}`;
+    // The layout effect and the focus effect both call this on mount: start once per target.
+    if (shownKey.current === key) return;
+    shownKey.current = key;
     const to = barOffset(pct, width);
     if (reduced) {
       x.setValue(to);
@@ -34,9 +41,18 @@ export function AnimatedBar({ pct, color, accessibilityLabel }: Props) {
     Animated.timing(x, { toValue: to, duration: MOTION.barMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [pct, reduced, width, x]);
 
-  // Laid out before paint, so the fill never flashes full width; re-runs on focus (as before).
+  // Laid out before paint, so the fill never flashes full width; grows again on each refocus (as before).
   useLayoutEffect(run, [run]);
   useFocusEffect(run);
+  // A stable callback, so this cleanup runs only on blur (not when `run` changes with the width).
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        shownKey.current = null;
+      },
+      [],
+    ),
+  );
 
   return (
     <View
