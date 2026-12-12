@@ -42,8 +42,15 @@ check('DB: language kn, published', (await dbq("select language||'|'||status fro
 feed = await api(s2, 'GET', '/api/feed/today');
 check('English-pref student does NOT get the Kannada question', !JSON.stringify(feed.json).includes('ಕಾಂತೀಯ'));
 await api(s2, 'PATCH', '/api/me', { question_language: 'both' });
-feed = await api(s2, 'GET', '/api/feed/today');
-check("'both'-pref student gets it", JSON.stringify(feed.json).includes('ಕಾಂತೀಯ'));
+// The feed samples each topic's slots at random (flashcards first), so one fetch can miss a
+// servable card. Fetch up to 12 times: the chance of missing it every time is negligible, while
+// a card that is never servable to a 'both' student still fails.
+let servedBoth = false;
+for (let i = 0; i < 12 && !servedBoth; i++) {
+  feed = await api(s2, 'GET', '/api/feed/today');
+  servedBoth = JSON.stringify(feed.json).includes('ಕಾಂತೀಯ');
+}
+check("'both'-pref student gets it", servedBoth);
 await api(s2, 'PATCH', '/api/me', { question_language: 'en' });
 
 step('Edit, history, archive, restore, delete');
