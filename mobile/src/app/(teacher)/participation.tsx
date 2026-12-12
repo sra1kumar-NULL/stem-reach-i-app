@@ -13,6 +13,7 @@ import { Box } from '@/components/ui/box';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { isIsoDate } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import type { ParticipationReport } from '@stemreach/core';
 import { initials } from '@/lib/profile';
@@ -33,7 +34,7 @@ export default function ParticipationScreen() {
   const router = useRouter();
   // Optional `?date=YYYY-MM-DD` (from the Calendar day panel); absent = the school's today.
   const params = useLocalSearchParams<{ date?: string }>();
-  const date = typeof params.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined;
+  const date = isIsoDate(params.date) ? params.date : undefined;
 
   const load = useCallback(
     (refreshing = false) => {

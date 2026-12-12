@@ -6,6 +6,7 @@ import {
   dayListTitle,
   dayQuestionsHref,
   isIsoDate,
+  participationHref,
   questionKey,
   servedA11y,
   servedChips,
@@ -39,6 +40,19 @@ test('isIsoDate accepts a real YYYY-MM-DD only', () => {
 
 test('dayQuestionsHref carries the date, encoded', () => {
   assert.equal(dayQuestionsHref('2026-12-09'), '/(teacher)/day-questions?date=2026-12-09');
+});
+
+test('participationHref carries the date; without one it is today (the API resolves it)', () => {
+  assert.equal(participationHref('2026-12-09'), '/(teacher)/participation?date=2026-12-09');
+  assert.equal(participationHref(), '/(teacher)/participation');
+});
+
+test('isIsoDate rejects impossible calendar days (the participation route used a shape-only regex)', () => {
+  assert.equal(isIsoDate('2026-02-30'), false);
+  assert.equal(isIsoDate('2026-02-29'), false);
+  assert.equal(isIsoDate('2028-02-29'), true);
+  assert.equal(isIsoDate('2026-04-31'), false);
+  assert.equal(isIsoDate('0000-00-00'), false);
 });
 
 test("dayListTitle: today's questions for today, else the short date", () => {

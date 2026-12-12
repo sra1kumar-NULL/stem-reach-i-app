@@ -40,7 +40,7 @@ import {
   participationStep,
   type CopyProposal,
 } from '@/lib/calendar';
-import { dayQuestionsHref } from '@/lib/day-questions';
+import { dayQuestionsHref, participationHref } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { onSignOut } from '@/lib/session-cleanup';
 import { localDateString } from '@/lib/sm2';
@@ -232,7 +232,7 @@ export default function CalendarScreen() {
 
   const openParticipation = (date: string) => {
     setDayDate(null);
-    router.push(`/(teacher)/participation?date=${encodeURIComponent(date)}` as Href);
+    router.push(participationHref(date) as Href);
   };
 
   const openQuestions = (date: string) => {

@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatLongDate } from '@/lib/calendar';
-import { dayListTitle, isIsoDate, servedA11y, servedChips, truncatedNote } from '@/lib/day-questions';
+import { dayListTitle, isIsoDate, participationHref, servedA11y, servedChips, truncatedNote } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { subjectColors, subjectIcon, subjectKey } from '@/lib/subject';
 
@@ -78,7 +78,7 @@ export default function DayQuestionsScreen() {
       </Text>
       {date && data && data.sections.length > 0 ? (
         <Pressable
-          onPress={() => router.push(`/(teacher)/participation?date=${encodeURIComponent(date)}` as Href)}
+          onPress={() => router.push(participationHref(date) as Href)}
           accessibilityRole="link"
           accessibilityLabel="See who took part"
           style={({ pressed }) => [styles.link, pressed && { opacity: 0.7 }]}

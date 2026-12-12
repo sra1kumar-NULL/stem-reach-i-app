@@ -18,6 +18,11 @@ export function dayQuestionsHref(date: string): string {
   return `/(teacher)/day-questions?date=${encodeURIComponent(date)}`;
 }
 
+/** Participation for a day (the Calendar day panel, the day list); no date = the school's today. */
+export function participationHref(date?: string): string {
+  return date ? `/(teacher)/participation?date=${encodeURIComponent(date)}` : '/(teacher)/participation';
+}
+
 export function dayListTitle(date: string, today: string | null): string {
   return date === today ? "Today's questions" : `Questions for ${formatShortDate(date)}`;
 }
