@@ -9,6 +9,26 @@ import { addDays, DAY_STATE_VISUALS, weekColumn, weekdayLabels, weekdayName, typ
 import { dayStatus } from './practice.ts';
 import { subjectKey, type SubjectKey } from './subject.ts';
 
+// ── Session score ───────────────────────────────────────────────────────────
+
+/** No session is bigger than this (the feed caps at 30 cards); anything above is a hand-typed URL. */
+export const MAX_SESSION = 200;
+
+const COUNT_PARAM = /^\d{1,4}$/;
+
+/**
+ * This session's score from the summary route's `correct` / `attempted` params, or null when they
+ * are missing or junk (web refresh, hand-typed URL): whole decimal counts only, `attempted` in
+ * 1..MAX_SESSION and `0 <= correct <= attempted`. Never "0/0".
+ */
+export function sessionScore(correct: unknown, attempted: unknown): { correct: number; attempted: number; pct: number } | null {
+  if (typeof correct !== 'string' || typeof attempted !== 'string' || !COUNT_PARAM.test(correct) || !COUNT_PARAM.test(attempted)) return null;
+  const c = Number(correct);
+  const a = Number(attempted);
+  if (a < 1 || a > MAX_SESSION || c > a) return null;
+  return { correct: c, attempted: a, pct: Math.round((c / a) * 100) };
+}
+
 // ── Per-topic counts ────────────────────────────────────────────────────────
 
 export interface TopicCount {

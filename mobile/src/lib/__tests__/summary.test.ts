@@ -6,7 +6,9 @@ import {
   COUNT_UP_MS,
   countUpValue,
   encodeTopicCounts,
+  MAX_SESSION,
   parseTopicCounts,
+  sessionScore,
   summaryTopicRows,
   topicCounts,
   weekStrip,
@@ -15,6 +17,39 @@ import {
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+
+// ── Session score from the route ────────────────────────────────────────────
+
+test('sessionScore: whole counts with 0 <= correct <= attempted, attempted > 0', () => {
+  assert.deepEqual(sessionScore('3', '4'), { correct: 3, attempted: 4, pct: 75 });
+  assert.deepEqual(sessionScore('0', '2'), { correct: 0, attempted: 2, pct: 0 });
+  assert.deepEqual(sessionScore('2', '3'), { correct: 2, attempted: 3, pct: 67 });
+});
+
+test('sessionScore: a hand-typed or refreshed URL never invents a score', () => {
+  const bad: [unknown, unknown][] = [
+    [undefined, undefined],
+    ['0', '0'],
+    ['5', '4'],
+    ['-1', '2'],
+    ['1.5', '2'],
+    ['1', '2.0'],
+    ['1e1', '20'],
+    [' 1', '2'],
+    ['', '2'],
+    ['0x2', '4'],
+    [['1'], ['2']],
+    [1, 2],
+    ['Infinity', 'Infinity'],
+    [String(MAX_SESSION), String(MAX_SESSION + 1)],
+  ];
+  for (const [c, a] of bad) assert.equal(sessionScore(c, a), null, JSON.stringify([c, a]));
+});
+
+test('sessionScore: the cap is a sane session size, inclusive', () => {
+  assert.ok(MAX_SESSION >= 30 && MAX_SESSION <= 500);
+  assert.deepEqual(sessionScore(String(MAX_SESSION), String(MAX_SESSION)), { correct: MAX_SESSION, attempted: MAX_SESSION, pct: 100 });
+});
 
 // ── Per-topic counts (display only) ─────────────────────────────────────────
 

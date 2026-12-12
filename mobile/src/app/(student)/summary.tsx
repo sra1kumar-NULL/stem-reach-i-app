@@ -18,7 +18,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { FINISH_EARLY_COPY } from '@/lib/feed-queue';
 import { localDateString } from '@/lib/sm2';
 import { subjectColors, subjectIcon } from '@/lib/subject';
-import { COUNT_UP_MS, countUpValue, parseTopicCounts, summaryTopicRows, weekStrip, type WeekDay } from '@/lib/summary';
+import { COUNT_UP_MS, countUpValue, parseTopicCounts, sessionScore, summaryTopicRows, weekStrip, type WeekDay } from '@/lib/summary';
 import type { FeedResponse, MeResponse, PracticeDayDto } from '@stemreach/core';
 
 const CALENDAR: Href = '/(student)/my-calendar' as Href;
@@ -33,7 +33,7 @@ const CALENDAR: Href = '/(student)/my-calendar' as Href;
 export default function SummaryScreen() {
   const theme = useTheme();
   const reduced = useReducedMotion();
-  const { correct = '0', attempted = '0', early, topics } = useLocalSearchParams<{ correct: string; attempted: string; early?: string; topics?: string }>();
+  const { correct, attempted, early, topics } = useLocalSearchParams<{ correct?: string; attempted?: string; early?: string; topics?: string }>();
   const [me, setMe] = useState<MeResponse | null>(null);
   const [feed, setFeed] = useState<FeedResponse | null>(null);
   const [days, setDays] = useState<PracticeDayDto[] | null>(null);
@@ -43,10 +43,11 @@ export default function SummaryScreen() {
 
   // URL params only carry this session's score; on a web refresh or a hand-typed
   // URL they may be missing or junk — degrade to the no-score copy, never "0/0".
-  const a = Number(attempted);
-  const c = Number(correct);
-  const hasSession = Number.isFinite(a) && Number.isFinite(c) && a > 0 && c >= 0 && c <= a;
-  const pct = hasSession ? Math.round((c / a) * 100) : 0;
+  const score = sessionScore(correct, attempted);
+  const hasSession = score !== null;
+  const c = score?.correct ?? 0;
+  const a = score?.attempted ?? 0;
+  const pct = score?.pct ?? 0;
   const finishedEarly = early === '1' && hasSession;
 
   useEffect(() => {
