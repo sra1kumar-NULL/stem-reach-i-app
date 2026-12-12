@@ -1,7 +1,6 @@
 // Teacher "Today's revision" home screen: topic cards, select-all, activation, status line.
-// Run after `e2e/stack.sh reset`. E2E_BASE overrides the web URL (default: the shared stack).
-import { newPage, BASE as DEFAULT_BASE, closeBrowser, check, summary, dbq } from './lib.mjs';
-const BASE = process.env.E2E_BASE || DEFAULT_BASE;
+// Run after `e2e/stack.sh reset`. E2E_BASE (lib.mjs) overrides the web URL (default: the shared stack).
+import { newPage, BASE, closeBrowser, check, summary, dbq } from './lib.mjs';
 const p = await newPage({ width: 420, height: 1300 }); p.setDefaultTimeout(9000);
 const step = (t) => console.log('\n## ' + t);
 const vis = (loc) => loc.first().isVisible().catch(() => false);
@@ -134,6 +133,37 @@ await attempt('day list', async () => {
   await p.unroute('**/api/calendar/day/questions*');
   await p.getByRole('button', { name: 'Retry' }).click(); await p.waitForTimeout(3000);
   check('Retry loads the list', await vis(p.getByRole('heading', { name: '12.1 Magnetic Field and Field Lines', exact: true })));
+  await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
+});
+
+// The day list is a hidden tab screen: it stays mounted, so it must reload on every focus.
+step('Day question list follows an activation change');
+await attempt('day list refocus', async () => {
+  const h121 = () => p.getByRole('heading', { name: '12.1 Magnetic Field and Field Lines', exact: true });
+  const h122 = () => p.getByRole('heading', { name: '12.2 Magnetic Field Due to a Current-Carrying Conductor', exact: true });
+  const openList = async () => { await p.getByRole('link', { name: "See today's questions", exact: true }).click(); await p.waitForTimeout(3000); };
+  const goBack = async () => { await p.getByRole('button', { name: 'Back', exact: true }).first().click(); await p.waitForTimeout(2500); };
+  const update = async () => {
+    await action().click(); await p.waitForTimeout(600);
+    await p.getByRole('button', { name: /^Yes, update/ }).click(); await p.waitForTimeout(2500);
+  };
+  await openList();
+  check('before: the list starts with 12.1', await vis(h121()));
+  await goBack();
+  check('Back returns to the home screen', new URL(p.url()).pathname === '/', p.url());
+  await topic('12.1').click(); await p.waitForTimeout(300);
+  await update();
+  check('12.1 removed from today (DB has 2 rows)', (await todayRows()) === '2', await todayRows());
+  let n = p.reqs.length;
+  await openList();
+  check('reopening refetches the list', since(n).some((r) => /^GET \/api\/calendar\/day\/questions\?date=.* -> 200$/.test(r)), since(n).join(' | '));
+  check('after removing 12.1: the list no longer shows it', !(await vis(h121())) && (await vis(h122())));
+  await goBack();
+  await topic('12.1').click(); await p.waitForTimeout(300);
+  await update();
+  check('12.1 back on today (DB has 3 rows)', (await todayRows()) === '3', await todayRows());
+  await openList();
+  check('after adding 12.1 back: the list shows it again', await vis(h121()));
   await p.goto(BASE + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(2500);
 });
 

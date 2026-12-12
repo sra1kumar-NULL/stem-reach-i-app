@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -43,20 +43,30 @@ export default function DayQuestionsScreen() {
     const mine = ++reqId.current;
     setError(null);
     try {
-      const t = await getSchoolToday();
+      // A valid ?date= needs no "today" to pick the day, so both requests go out together.
+      const [t, res] = isIsoDate(dateParam)
+        ? await Promise.all([getSchoolToday(), getDayQuestions(dateParam)])
+        : await getSchoolToday().then(async (day) => [day, await getDayQuestions(day)] as const);
       if (mine !== reqId.current) return;
       setToday(t);
-      const res = await getDayQuestions(isIsoDate(dateParam) ? dateParam : t);
-      if (mine === reqId.current) setData(res);
+      setData(res);
     } catch (e) {
       if (mine === reqId.current) setError(toFriendlyError(e, "Could not load the day's questions."));
     }
   }, [dateParam]);
 
+  // A new day shows the skeleton; a refocus of the same day keeps the list on screen while it reloads.
   useEffect(() => {
     setData(null);
-    void load();
-  }, [load]);
+  }, [dateParam]);
+
+  // Hidden tab screens stay mounted, so reload on every focus: an activation changed on Today or in the
+  // Calendar since the last visit must show here (same pattern as participation).
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const date = data?.date ?? (isIsoDate(dateParam) ? dateParam : today);
   const sections = useMemo<Topic[]>(() => (data?.sections ?? []).map((s) => ({ ...s, data: s.questions })), [data]);
