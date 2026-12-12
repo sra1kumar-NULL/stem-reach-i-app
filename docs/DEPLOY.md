@@ -304,6 +304,7 @@ Each part ships with its own SQL file in `docs/migrations/2026-12-05-*.sql`. For
 | B (hints) | `2026-12-05-question-hints.sql` | `questions.hint` |
 | C (STEMRI switch) | `2026-12-05-section-default-bank.sql` | `sections.include_default` (default true) |
 | D (past questions) | `2026-12-05-practice-attempts.sql` | table `practice_attempts` (RLS on, no policies) |
+| Round 2 (calendar / pending / design) | none (no migration) | API first. Smoke with a test student: `GET /api/practice/days`; `GET /api/practice/days/:id` on a pending day; one late `POST /api/submissions` to a pending question → `late: true`; a practice attempt on a pending question → 409 `answer_pending_first`. Then APK 1.1.0 (versionCode 2), only after the device checklist passes on a release candidate. ADR-0004 / ADR-0005 stay Proposed until the device sign-off at merge. |
 
 **Before shipping C**, the owner runs this read-only query on production and confirms that every STEMRI
 default question has `created_by IS NULL` (no default content was loaded through the in-app CSV import,
