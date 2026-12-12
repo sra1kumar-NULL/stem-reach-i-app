@@ -1,13 +1,21 @@
 import { chromium } from 'playwright-core';
 const TEST_PASS = process.env.E2E_PASSWORD ?? 'Stemri@2026'; // gitguardian:ignore
-/** E2E_BASE points a suite at another web server (e.g. a worktree's own Expo on 8304); the API stays shared. */
-export const BASE = process.env.E2E_BASE || 'http://localhost:8301';
+/**
+ * E2E_BASE points a suite at another web server (e.g. a worktree's own Expo on 8304); the API stays
+ * shared. Local only: the suites type test passwords into whatever page this is.
+ */
+export const BASE = (() => {
+  const base = process.env.E2E_BASE || 'http://localhost:8301';
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base)) throw new Error(`E2E_BASE must be http://localhost:<port> or http://127.0.0.1:<port>, got ${JSON.stringify(base)}`);
+  return base;
+})();
 export const API = 'http://localhost:3100';
 export const GOTRUE = 'http://localhost:9999';
 let browser;
-export async function newPage(viewport = { width: 420, height: 900 }) {
+/** `reducedMotion: 'reduce'` emulates the OS reduce-motion setting for this page's context. */
+export async function newPage(viewport = { width: 420, height: 900 }, { reducedMotion = 'no-preference' } = {}) {
   browser ??= await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox'] });
-  const ctx = await browser.newContext({ viewport, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport, acceptDownloads: true, reducedMotion });
   const p = await ctx.newPage();
   p.logs = []; p.reqs = [];
   p.on('console', (m) => { if (m.type() === 'error') p.logs.push(m.text().slice(0, 220)); });

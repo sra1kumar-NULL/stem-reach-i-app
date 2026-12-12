@@ -1,4 +1,4 @@
-import { newPage, login, BASE, closeBrowser, check, summary, dbq, mockPassword } from './lib.mjs';
+import { newPage, login, BASE, closeBrowser, check, summary, dbq, mockPassword, tokenFor, api } from './lib.mjs';
 const p = await newPage(); p.setDefaultTimeout(8000);
 const step = (t) => console.log('\n## ' + t);
 const vis = (loc) => loc.first().isVisible().catch(() => false);
@@ -52,6 +52,10 @@ check('confirm sheet says the rest stay open in the Calendar', await vis(p.getBy
 await p.getByRole('button', { name: 'Finish for today', exact: true }).last().click(); await p.waitForTimeout(3500);
 check('summary: Finished for today', await vis(p.getByText('Finished for today', { exact: true })));
 check('summary keeps the Calendar copy', await vis(p.getByText(/The rest stay open in your Calendar/)));
+const scoreLabel = await p.getByLabel(/out of \d+ correct this session/).first().getAttribute('aria-label').catch(() => null);
+check('summary score card: "N out of M correct this session"', /^1 out of 1 correct this session, 100 percent$/.test(scoreLabel || ''), scoreLabel || 'none');
+check('summary shows the "This week" strip', await vis(p.getByText('This week', { exact: true })));
+check('summary offers "See my calendar"', await vis(p.getByRole('button', { name: 'See my calendar', exact: true })));
 
 // Fixture dates (e2e/stack.sh seed_fixtures, school timezone): -10 missed, -2 pending.
 const ANANYA = '2881f8ca-3197-4a65-be6b-8bf1cdd953d0';
@@ -201,6 +205,38 @@ check('old password no longer works', new URL(p.url()).pathname === '/login');
 await login(p, 's2@stemri.local');
 await p.goto(BASE + '/(self-study)', { waitUntil: 'networkidle' }).catch(() => {}); await p.waitForTimeout(2500);
 check("s2 does not see s1's deck", !(await vis(p.getByText('Ananya private deck'))));
+
+step('Summary under reduced motion');
+// Chetan (s3) finishes today's whole feed through the API, so the summary is a real win ('ok' gate),
+// the one place confetti fires. Normal motion is the control: the confetti layer must exist there.
+const tok3 = await tokenFor('s3@stemri.local');
+const feed3 = (await api(tok3, 'GET', '/api/feed/today')).json;
+let c3 = 0, a3 = 0;
+for (const [i, q] of feed3.questions.entries()) {
+  const body = q.type === 'mcq' ? { selected_option: i % 3 === 0 ? 0 : 1 } : { self_eval: i % 4 === 0 ? 'again' : 'good' };
+  const r = await api(tok3, 'POST', '/api/submissions', { question_id: q.id, daily_set_id: feed3.set.id, ...body });
+  if (r.status === 200) { a3 += 1; if (r.json.is_correct) c3 += 1; }
+}
+check("s3's feed is complete", (await api(tok3, 'GET', '/api/feed/today')).json.progress.completed === true && a3 > 0, `${c3}/${a3}`);
+/** Confetti layers on screen: a pointer-events:none overlay at z-index 50 holding the particles. */
+const confettiLayers = (pg) => pg.evaluate(() => [...document.querySelectorAll('div')].filter((d) => { const s = getComputedStyle(d); return s.zIndex === '50' && s.pointerEvents === 'none' && d.childElementCount >= 10; }).length);
+const openSummary = async (pg) => {
+  await login(pg, 's3@stemri.local');
+  await pg.goto(`${BASE}/summary?correct=${c3}&attempted=${a3}`, { waitUntil: 'domcontentloaded' });
+  const label = pg.getByLabel(new RegExp(`^${c3} out of ${a3} correct this session`));
+  await label.waitFor({ timeout: 30000 });
+  return label;
+};
+const normal = await newPage();
+await openSummary(normal); await normal.waitForTimeout(400);
+check('normal motion: the win shows confetti (control)', (await confettiLayers(normal)) > 0, String(await confettiLayers(normal)));
+const rm = await newPage(undefined, { reducedMotion: 'reduce' });
+const rmLabel = await openSummary(rm);
+const reads = [];
+for (let i = 0; i < 6; i++) { reads.push((await rmLabel.innerText()).trim().split(/\s+/)[0]); await rm.waitForTimeout(100); }
+check('reduced motion: the score is final at once (no count-up)', reads.every((r) => r === String(c3)), `${JSON.stringify(reads)} expected ${c3}`);
+check("reduced motion: You're done heading", await vis(rm.getByText("You're done for today!", { exact: true })));
+check('reduced motion: no confetti', (await confettiLayers(rm)) === 0, String(await confettiLayers(rm)));
 
 console.log('\nconsole/page errors:', p.logs.filter((l) => !/useNativeDriver|pointerEvents/.test(l)).slice(0, 6).join(' | ') || 'none');
 const failed = summary();
