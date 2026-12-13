@@ -1,66 +1,18 @@
 /**
- * Nord theme (https://www.nordtheme.com) — the entire app uses this palette.
- * Dark mode: Polar Night backgrounds. Light mode: Snow Storm backgrounds.
+ * Theme entry point: re-exports the pure tokens in `palette.ts` / `typography.ts` (ADR-0005) and
+ * adds the platform-dependent pieces (fonts per platform, `Type`).
  */
 
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
-/** Raw Nord palette (16 colors). */
-export const Nord = {
-  /** Polar Night — backgrounds */
-  nord0: '#2E3440',
-  nord1: '#3B4252',
-  nord2: '#434C5E',
-  nord3: '#4C566A',
-  /** Snow Storm — text/foregrounds */
-  nord4: '#D8DEE9',
-  nord5: '#E5E9F0',
-  nord6: '#ECEFF4',
-  /** Frost — blues */
-  nord7: '#8FBCBB',
-  nord8: '#88C0D0',
-  nord9: '#81A1C1',
-  nord10: '#5E81AC',
-  /** Aurora — accents */
-  nord11: '#BF616A',
-  nord12: '#D08770',
-  nord13: '#EBCB8B',
-  nord14: '#A3BE8C',
-  nord15: '#B48EAD',
-} as const;
+import { Colors, Nord } from './palette';
+import { NATIVE_TYPE, WEB_TYPE, type TypeKey } from './typography';
 
-export const Colors = {
-  light: {
-    text: Nord.nord0,
-    background: Nord.nord6,
-    backgroundElement: Nord.nord5,
-    backgroundSelected: Nord.nord4,
-    textSecondary: Nord.nord3,
-    /* Accent-colored text on light surfaces — mirrors the `--*-text` light
-       values in global.css (same Nord hue, lightness lowered for ≥4.5:1). */
-    primaryText: '#446083',
-    successText: '#526B3D',
-    warnText: '#846017',
-    dangerText: '#9C3F48',
-    purpleText: '#7E5376',
-  },
-  dark: {
-    text: Nord.nord6,
-    background: Nord.nord0,
-    backgroundElement: Nord.nord1,
-    backgroundSelected: Nord.nord2,
-    textSecondary: Nord.nord4,
-    /* Accent-colored text on dark surfaces — mirrors the `--*-text` dark
-       values in global.css (same Nord hue, lightness raised for ≥4.5:1). */
-    primaryText: '#ABBDD3',
-    successText: '#BACEA9',
-    warnText: '#EBCB8B',
-    dangerText: '#E8BBC0',
-    purpleText: '#D2BBCD',
-  },
-} as const;
+export { Colors, Nord, Scrims, StudentAvatarFills } from './palette';
+export type { ColorKey, ColorScheme } from './palette';
+export type { NativeFamily, TypeKey } from './typography';
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
@@ -89,22 +41,21 @@ export function onAccent(fill: string): string {
   return contrastWith(Nord.nord0) >= contrastWith(Nord.nord6) ? Nord.nord0 : Nord.nord6;
 }
 
-/** Semantic accent palette (Nord-derived) shared across light & dark mode. */
+/**
+ * Fixed Aurora accents (same in both modes) for fills that do not follow the theme, labelled with
+ * `onAccent()`. Primary is NOT here: it flips per mode, so use `theme.primary` / `theme.onPrimary`
+ * / `theme.primarySoft` (`useTheme()`), or the `bg-primary` / `text-primary-foreground` classes.
+ */
 export const Accents = {
-  /* Frost nord10 darkened (same hue) — mirrors the CSS `--primary`. nord6/white
-     labels on it reach 4.82:1 / 5.56:1 (raw nord10 gave 3.50:1 / 4.03:1).
-     This is a FILL colour: for primary-coloured text or icons on a theme
-     surface use `Colors[scheme].primaryText` instead (2.25:1 on Polar Night). */
-  primary: '#4C6A91',
-  primarySoft: 'rgba(94, 129, 172, 0.18)',
   success: Nord.nord14,
   successSoft: 'rgba(163, 190, 140, 0.18)',
   warn: Nord.nord13,
   warnSoft: 'rgba(235, 203, 139, 0.18)',
   danger: Nord.nord11,
-  /** Solid destructive FILL — white / nord6 labels reach 6.24:1 / 5.41:1
-      (raw nord11 only gives 4.09:1). Mirrors the CSS `--destructive`. */
-  destructive: '#A33F4A',
+  /** Frost nord9 (decorative only). */
+  frost: Nord.nord9,
+  /** Solid destructive FILL (mirrors the CSS `--destructive`, same in both modes). */
+  destructive: Colors.light.destructive,
   dangerSoft: 'rgba(191, 97, 106, 0.18)',
   purple: Nord.nord15,
   purpleSoft: 'rgba(180, 142, 173, 0.18)',
@@ -112,49 +63,29 @@ export const Accents = {
   pinkSoft: 'rgba(208, 135, 112, 0.18)',
   teal: Nord.nord7,
   tealSoft: 'rgba(143, 188, 187, 0.18)',
-  /** borders / tracks on dark surfaces */
+  /** Control boundary, same in both modes (mirrors Colors.*.border). */
   border: Nord.nord3,
-  track: Nord.nord2,
 } as const;
 
+/**
+ * System faces only. Nunito / Fredoka are reached through `Type.*` (which names the file per
+ * weight), never through a bare family, so there is no `sans` / `rounded` here.
+ */
 export const Fonts = Platform.select({
-  ios: {
-    /** Body font */
-    sans: 'Nunito_400Regular',
-    /** Headings — kid-friendly rounded font */
-    rounded: 'Fredoka_600SemiBold',
-    /** System fallbacks */
-    serif: 'ui-serif',
-    mono: 'ui-monospace',
-  },
-  android: {
-    sans: 'Nunito_400Regular',
-    rounded: 'Fredoka_600SemiBold',
-    serif: 'serif',
-    mono: 'monospace',
-  },
-  default: {
-    sans: 'Nunito_400Regular',
-    rounded: 'Fredoka_600SemiBold',
-    serif: 'serif',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-sans)',
-    rounded: 'var(--font-rounded)',
-    serif: 'var(--font-serif)',
-    mono: 'var(--font-mono)',
-  },
+  ios: { serif: 'ui-serif', mono: 'ui-monospace' },
+  web: { serif: 'var(--font-serif)', mono: 'var(--font-mono)' },
+  default: { serif: 'serif', mono: 'monospace' },
 });
 
-/** Typography pairs for use with the design-system components. */
-export const Type = {
-  body: { fontFamily: Fonts.sans, fontWeight: '400' } as const,
-  bodySemi: { fontFamily: Fonts.sans, fontWeight: '600' } as const,
-  bodyBold: { fontFamily: Fonts.sans, fontWeight: '700' } as const,
-  heading: { fontFamily: Fonts.rounded, fontWeight: '600' } as const,
-  headingBold: { fontFamily: Fonts.rounded, fontWeight: '700' } as const,
-};
+type TypeStyle = { fontFamily: string; fontWeight: '400' | '500' | '600' | '700' };
+
+/**
+ * Text styles: the only place a font weight is set (ADR-0005). Native names the file for each
+ * weight (no faux bold on Android); web uses the self-hosted stack plus the weight.
+ */
+export const Type = Object.fromEntries(
+  Object.entries(Platform.OS === 'web' ? WEB_TYPE : NATIVE_TYPE).map(([key, t]) => [key, { fontFamily: t.family, fontWeight: t.weight }]),
+) as { readonly [K in TypeKey]: Readonly<TypeStyle> };
 
 export const Spacing = {
   half: 2,

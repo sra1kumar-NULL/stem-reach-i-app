@@ -10,7 +10,7 @@ type Tone = 'primary' | 'success' | 'warn' | 'danger' | 'purple' | 'muted';
 export function Badge({ label, tone }: { label: string; tone: Tone }) {
   const theme = useTheme();
   const bg = {
-    primary: Accents.primarySoft,
+    primary: theme.primarySoft,
     success: Accents.successSoft,
     warn: Accents.warnSoft,
     danger: Accents.dangerSoft,

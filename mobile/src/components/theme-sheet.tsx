@@ -23,12 +23,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Scrims, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useThemePreference, type ThemePreference } from '@/state/theme';
 
-/** Nord Polar Night scrim (nord0 @ 60%) — reads the same in light and dark. */
-const SCRIM = `${Nord.nord0}99`;
 
 export interface ThemeOption {
   value: ThemePreference;
@@ -77,7 +75,7 @@ export function ThemeSheet({ visible, onClose }: ThemeSheetProps): JSX.Element |
     <Modal visible={visible} transparent animationType={animationType} statusBarTranslucent onRequestClose={onClose}>
       <View style={styles.root}>
         <Pressable
-          style={[styles.backdrop, { backgroundColor: SCRIM }]}
+          style={[styles.backdrop, { backgroundColor: Scrims.base }]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
@@ -105,7 +103,7 @@ export function ThemeSheet({ visible, onClose }: ThemeSheetProps): JSX.Element |
                   accessibilityLabel={`${option.label} appearance`}
                   accessibilityHint={option.hint}
                   className={`min-h-11 flex-row items-center gap-3 rounded-2xl border px-4 py-3 ${
-                    selected ? 'border-primary bg-primary-soft' : 'border-border bg-background'
+                    selected ? 'border-primary bg-primary/15' : 'border-border bg-background'
                   }`}
                   style={({ pressed }) => (pressed ? styles.rowPressed : null)}
                 >
@@ -117,7 +115,7 @@ export function ThemeSheet({ visible, onClose }: ThemeSheetProps): JSX.Element |
                     <Ionicons
                       name={option.icon}
                       size={18}
-                      color={selected ? onAccent(Accents.primary) : theme.textSecondary}
+                      color={selected ? theme.onPrimary : theme.textSecondary}
                     />
                   </Box>
 

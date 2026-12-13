@@ -7,13 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getSyllabus } from '@/api/client';
 import { listQuestions, questionsVersion, type QuestionFilters } from '@/api/questions';
 import { ErrorState } from '@/components/error-state';
+import { TAB_TITLE_SIZE } from '@/components/headers';
 import { ChipRow } from '@/components/question-editor/chip';
 import { MenuItem, PopoverMenu } from '@/components/question-editor/popover-menu';
 import { QuestionRow } from '@/components/question-editor/question-row';
 import { SectionButton, SectionPicker } from '@/components/question-editor/section-picker';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Accents, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { syllabusStore } from '@/lib/syllabus-store';
@@ -204,7 +205,7 @@ export default function QuestionsListScreen() {
             onPress={newQuestion}
             accessibilityLabel="New question"
           >
-            <Ionicons name="add" size={18} color={Accents.primary} />
+            <Ionicons name="add" size={18} color={theme.primary} />
             <ButtonText style={[Type.bodyBold, { fontSize: 15 }]}>{narrow ? 'New' : 'New question'}</ButtonText>
           </Button>
           <Pressable
@@ -311,7 +312,7 @@ export default function QuestionsListScreen() {
         style={styles.list}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchFirst('refresh')} tintColor={Accents.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchFirst('refresh')} tintColor={theme.primary} />}
         ListEmptyComponent={
           body === 'skeleton' ? (
             <View style={{ gap: 10 }} accessibilityLabel="Loading questions" accessibilityRole="progressbar">
@@ -327,7 +328,7 @@ export default function QuestionsListScreen() {
         }
         ListFooterComponent={
           loadingMore ? (
-            <ActivityIndicator style={{ margin: 16 }} color={Accents.primary} accessibilityLabel="Loading more" />
+            <ActivityIndicator style={{ margin: 16 }} color={theme.primary} accessibilityLabel="Loading more" />
           ) : moreError ? (
             <ErrorState message={moreError} onRetry={loadMore} />
           ) : cursor == null && items.length > 0 ? (
@@ -392,10 +393,10 @@ function EmptyState({ filtered, onClear, onNew }: { filtered: boolean; onClear: 
           onPress={onNew}
           accessibilityRole="button"
           accessibilityLabel="New question"
-          style={[styles.primaryBtn, { backgroundColor: Accents.primary }]}
+          style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
         >
-          <Ionicons name="add" size={20} color={onAccent(Accents.primary)} />
-          <Text style={[Type.bodyBold, { color: onAccent(Accents.primary), fontSize: 15 }]}>New question</Text>
+          <Ionicons name="add" size={20} color={theme.onPrimary} />
+          <Text style={[Type.bodyBold, { color: theme.onPrimary, fontSize: 15 }]}>New question</Text>
         </Pressable>
       </View>
     </View>
@@ -408,7 +409,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32, width: '100%', maxWidth: 760, alignSelf: 'center', flexGrow: 1 },
   header: { gap: 12, marginBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 26, flex: 1 },
+  title: { fontSize: TAB_TITLE_SIZE, lineHeight: 34, flex: 1 },
   primaryBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, borderRadius: 999 },
   linkBtn: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderWidth: 1, borderRadius: 999 },
   topicBtn: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, justifyContent: 'center' },

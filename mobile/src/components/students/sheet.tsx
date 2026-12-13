@@ -4,9 +4,8 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Box } from '@/components/ui/box';
-import { Nord } from '@/constants/theme';
+import { Scrims } from '@/constants/theme';
 
-const SCRIM = `${Nord.nord0}99`;
 
 /** Keyboard-safe bottom sheet shell. Children are unmounted when hidden, so their state resets. */
 export function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
@@ -16,7 +15,7 @@ export function Sheet({ visible, onClose, children }: { visible: boolean; onClos
   return (
     <Modal visible transparent animationType={reducedMotion ? 'fade' : 'slide'} statusBarTranslucent onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
-        <Pressable style={[styles.backdrop, { backgroundColor: SCRIM }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <Pressable style={[styles.backdrop, { backgroundColor: Scrims.base }]} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <ScrollView
           bounces={false}
           keyboardShouldPersistTaps="handled"

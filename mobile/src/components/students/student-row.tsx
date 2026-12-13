@@ -6,13 +6,13 @@ import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { Box } from '@/components/ui/box';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { onAccent, StudentAvatarFills, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { initials } from '@/lib/profile';
 import { studentSubtitle } from '@/lib/students';
 import type { StudentDto } from '@stemreach/core';
 
-const AVATAR_COLORS = [Nord.nord15, Nord.nord7, Nord.nord12, Nord.nord10, Nord.nord13, Nord.nord11];
+const AVATAR_COLORS = StudentAvatarFills;
 
 /** Stable colour per student so it does not shift when filtering or grouping. */
 function avatarColor(id: string): string {
@@ -34,7 +34,7 @@ export const StudentRow = memo(function StudentRow({ student, today, onReset }: 
   return (
     <Box className="bg-card rounded-2xl pl-3 pr-1.5 py-2 flex-row items-center gap-3" style={styles.row}>
       <Avatar className="rounded-full" style={{ backgroundColor: color }}>
-        <AvatarFallbackText className="font-extrabold" style={{ color: onAccent(color), fontSize: 15 }}>
+        <AvatarFallbackText style={{ ...Type.bodyBold, color: onAccent(color), fontSize: 15 }}>
           {initials(student.full_name)}
         </AvatarFallbackText>
       </Avatar>
@@ -51,7 +51,7 @@ export const StudentRow = memo(function StudentRow({ student, today, onReset }: 
         accessibilityRole="button"
         accessibilityLabel={`Reset password for ${student.full_name}`}
         hitSlop={4}
-        style={({ pressed }) => [styles.action, { backgroundColor: Accents.primarySoft, opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.action, { backgroundColor: theme.primarySoft, opacity: pressed ? 0.6 : 1 }]}
       >
         <Ionicons name="key-outline" size={22} color={theme.primaryText} />
       </Pressable>

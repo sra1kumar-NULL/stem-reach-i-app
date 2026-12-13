@@ -6,6 +6,7 @@
  * changes and nothing is locked; a session is finished when every card is
  * answered.
  */
+import type { SubjectKey } from './subject.ts';
 
 export interface FeedQueue {
   /** Question ids in display order. */
@@ -17,7 +18,13 @@ export interface FeedQueue {
 /** The cards a pager renders: the first of each id, in order, so list positions match `createQueue`. */
 export function uniqueById<T extends { id: string }>(cards: readonly T[]): T[] {
   const seen = new Set<string>();
-  return cards.filter((c) => !seen.has(c.id) && Boolean(seen.add(c.id)));
+  const out: T[] = [];
+  for (const c of cards) {
+    if (seen.has(c.id)) continue;
+    seen.add(c.id);
+    out.push(c);
+  }
+  return out;
 }
 
 export function createQueue(ids: readonly string[]): FeedQueue {
@@ -46,6 +53,21 @@ export function remainingCount(q: FeedQueue): number {
 export function isComplete(q: FeedQueue): boolean {
   return remainingCount(q) === 0;
 }
+
+/**
+ * "Finish for today" is offered once the student answered at least one card this session and
+ * some are left (with everything answered, the normal Finish takes over). Client-only: nothing is
+ * sent, today's leftovers become pending on the server from tomorrow (ADR-0004).
+ */
+export function canFinishEarly(q: FeedQueue): boolean {
+  return Object.keys(q.answered).length > 0 && !isComplete(q);
+}
+
+/**
+ * Summary and confirm-sheet copy for finishing early. Relative on purpose: the API owns the window
+ * (PENDING_DAYS) and the client never computes the closing date.
+ */
+export const FINISH_EARLY_COPY = 'The rest stay open in your Calendar for the next 7 days — unless your teacher sets this topic again.';
 
 /**
  * Position to show after position `from`: the first unanswered card after it,
@@ -85,11 +107,51 @@ export interface StripItem {
   index: number;
   answered: boolean;
   current: boolean;
+  /** Tints the answered dot (subject.ts decides; primary when unknown). */
+  subject: SubjectKey;
 }
 
 /** One entry per card for the numbered navigation strip. */
-export function stripItems(q: FeedQueue, current: number): StripItem[] {
-  return q.order.map((id, index) => ({ id, index, answered: isAnswered(q, id), current: index === current }));
+export function stripItems(q: FeedQueue, current: number, subjectOf: (id: string) => SubjectKey = () => 'primary'): StripItem[] {
+  return q.order.map((id, index) => ({ id, index, answered: isAnswered(q, id), current: index === current, subject: subjectOf(id) }));
+}
+
+/** Whole dot slots that fit in `viewport` px (at least one). */
+function stripSlots(viewport: number, dot: number, gap: number, pad: number): number {
+  return Math.max(1, Math.floor((viewport - 2 * pad + gap) / (dot + gap)));
+}
+
+/**
+ * Width for a strip of `count` dots in `available` px: the whole dots that fit (or all of them, if
+ * fewer), so no dot is ever cut in half against the arrow buttons. 0 = no fixed width (unmeasured
+ * or empty).
+ */
+export function stripFit(available: number, count: number, dot: number, gap: number, pad: number): number {
+  if (!(available > 0) || !(count > 0)) return 0;
+  const slots = Math.min(count, stripSlots(available, dot, gap, pad));
+  return 2 * pad + slots * dot + (slots - 1) * gap;
+}
+
+/**
+ * Horizontal scroll offset for a strip `viewport` px wide (dots `dot` px, `gap` between, `pad` of
+ * content padding each side) that puts dot `index` in the middle whole slot. The offset is always a
+ * whole number of slots, so with a `stripFit` viewport only whole dots show; the first dot and its
+ * left padding never scroll out (even narrower than a dot), and the ScrollView clamps the right
+ * end. Unmeasured viewport or a bad index → 0.
+ */
+export function stripScrollX(index: number, viewport: number, dot: number, gap: number, pad: number): number {
+  if (!(viewport > 0) || !(index >= 0)) return 0;
+  const slots = stripSlots(viewport, dot, gap, pad);
+  return Math.max(0, index - Math.floor((slots - 1) / 2)) * (dot + gap);
+}
+
+/**
+ * Pulse the header flame once, after the first accepted answer of a feed that loaded with nothing
+ * answered, and only when the refetched server streak went up. Never on reopen, and never computed
+ * here: the API owns the streak rule (a late answer may already have counted today).
+ */
+export function shouldPulseFlame(loadedAnswered: number, prevShown: number, nextShown: number): boolean {
+  return loadedAnswered === 0 && nextShown > prevShown;
 }
 
 /** Card label for free navigation: its place in this session's queue (0-based index in). */

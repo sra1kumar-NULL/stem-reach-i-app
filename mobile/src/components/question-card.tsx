@@ -1,15 +1,20 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import { Confetti } from '@/components/confetti';
-import { RatingButtons, type RatingValue, SHOW_ANSWER_BG, SHOW_ANSWER_FG } from '@/components/student/rating-buttons';
+import { RatingButtons, type RatingValue } from '@/components/student/rating-buttons';
 import { hapticError, hapticFlip, hapticLight, hapticSuccess } from '@/components/haptics';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Type } from '@/constants/theme';
+import { type ColorKey, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
+import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
+import { MOTION } from '@/lib/motion';
+import { optionVisual, type OptionState } from '@/lib/option-visual';
+import { softTint, subjectColors, type SubjectKey } from '@/lib/subject';
 import type { PracticeAttemptResponse, QuestionDto, SelfEval, SubmissionRequest } from '@stemreach/core';
 
 /** The graded part of an answer (daily submission or practice attempt). */
@@ -30,10 +35,12 @@ interface Props {
   initialResult?: AnswerResult;
   /** The MCQ option picked with `initialResult`. */
   initialSelected?: number;
+  /** Colours the type chip (subject.ts decides; primary when unknown). Never used on options. */
+  subject?: SubjectKey;
 }
 
-/** One full-screen question card (MCQ or flashcard) for the vertical feed. */
-export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance, isLast = false, initialResult, initialSelected }: Props) {
+/** One question card (MCQ or flashcard) for the vertical feed: content height, top-aligned. */
+export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance, isLast = false, initialResult, initialSelected, subject = 'primary' }: Props) {
   const [selected, setSelected] = useState<number | null>(initialSelected ?? null);
   const [result, setResult] = useState<AnswerResult | null>(initialResult ?? null);
   /** True until the first effect run when the card mounted already answered: no re-announce, no auto-advance. */
@@ -47,7 +54,12 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
   const restoredFlashcard = initialResult != null && question.type !== 'mcq';
   const [flipped, setFlipped] = useState(restoredFlashcard);
   const entry = useRef(new Animated.Value(0)).current;
+  /** Answer feedback: rises 8 px and fades in (0 → 1). */
   const pop = useRef(new Animated.Value(initialResult != null ? 1 : 0)).current;
+  /** Correct option's check icon scale (0.8 → 1). */
+  const checkPop = useRef(new Animated.Value(initialResult != null ? 1 : MOTION.popFrom)).current;
+  /** Wrong pick's sideways nudge in px. */
+  const nudge = useRef(new Animated.Value(0)).current;
   const flip = useRef(new Animated.Value(restoredFlashcard ? 1 : 0)).current;
   // Latest onAdvance without re-running the post-answer effect (parents pass a fresh closure every render).
   const advanceRef = useRef(onAdvance);
@@ -57,6 +69,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
   /** Local to the card: closed whenever a card mounts; toggling never submits or changes progress. */
   const [hintOpen, setHintOpen] = useState(false);
   const reduceMotion = useReducedMotion();
+  const theme = useTheme();
   const reduceRef = useRef(reduceMotion);
   reduceRef.current = reduceMotion;
 
@@ -83,7 +96,24 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
       restoredRef.current = false;
       return;
     }
-    settle(pop, 1, 5, 90);
+    // Feedback rises and fades in; correct: the check pops; wrong: the pick nudges (2 x 4 px).
+    // Reduced motion: every value jumps to its end state.
+    if (reduceRef.current) {
+      pop.setValue(1);
+      checkPop.setValue(1);
+    } else {
+      Animated.timing(pop, { toValue: 1, duration: MOTION.riseMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      if (isMcq && result.is_correct) Animated.spring(checkPop, { toValue: 1, useNativeDriver: true, friction: 4, tension: 120 }).start();
+      else checkPop.setValue(1);
+      if (isMcq && !result.is_correct) {
+        const step = MOTION.nudgeMs / 4;
+        Animated.sequence(
+          [MOTION.nudgePx, -MOTION.nudgePx, MOTION.nudgePx, 0].map((toValue) =>
+            Animated.timing(nudge, { toValue, duration: step, easing: Easing.linear, useNativeDriver: true }),
+          ),
+        ).start();
+      }
+    }
     const verdict = isMcq
       ? result.is_correct
         ? 'Correct!'
@@ -104,7 +134,7 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
       cancelled = true;
       if (t) clearTimeout(t);
     };
-  }, [result, pop, isMcq]);
+  }, [result, pop, checkPop, nudge, isMcq]);
 
   const answerMcq = async (option: number) => {
     if (result != null || busy) return;
@@ -157,34 +187,62 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
     settle(flip, 1, 6, 60);
   };
 
+
   const frontRotate = flip.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
   const backRotate = flip.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] });
 
+  const chip = subjectColors(subject);
+  const chipFill = theme[chip.fill];
+  const chipText = theme[chip.text];
+  /** Feedback enters by rising 8 px while fading in (replaces the old 0.4 scale / -6 degree spin). */
+  const rise = {
+    opacity: pop,
+    transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [MOTION.risePx, 0] }) }],
+  };
+  const typeLabel = isMcq ? 'MCQ' : question.is_review ? 'Review' : 'New';
+  const typeIcon: keyof typeof Ionicons.glyphMap = isMcq ? 'list-outline' : question.is_review ? 'repeat' : 'sparkles-outline';
+
+  /** Feedback box: full 1px state border, the state's 16% tint and a leading icon (never a one-sided bar). */
+  const feedback = (tone: 'ok' | 'wrong' | 'pending', icon: keyof typeof Ionicons.glyphMap, title: string) => {
+    const edge = theme[tone];
+    const heading = theme[FEEDBACK_TEXT[tone]];
+    return (
+      <View style={[styles.feedback, { borderColor: edge, backgroundColor: softTint(edge) }]}>
+        <Ionicons name={icon} size={22} color={heading} style={styles.feedbackIcon} accessible={false} />
+        <Box className="flex-1 gap-0.5">
+          <UIText className="text-base" style={[Type.bodyBold, { color: heading }]}>
+            {title}
+          </UIText>
+          {result?.explanation != null && (
+            <UIText className="text-sm text-foreground" style={Type.body}>
+              {result.explanation}
+            </UIText>
+          )}
+        </Box>
+      </View>
+    );
+  };
+
   return (
     <Box className="flex-1">
-      <Confetti fire={confetti} />
+      <Confetti fire={confetti} colors={[chipFill, chipText]} />
       <Animated.View
-        style={[
-          styles.entry,
-          {
-            opacity: entry,
-            transform: [
-              { translateY: entry.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) },
-              { scale: entry.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
-            ],
-          },
-        ]}
+        style={{
+          opacity: entry,
+          transform: [
+            { translateY: entry.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) },
+            { scale: entry.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+          ],
+        }}
       >
-        <Box className="flex-1 justify-center bg-card p-6 rounded-3xl gap-6">
+        <Box className="bg-card border border-hairline p-6 rounded-3xl gap-6 shadow-sm dark:shadow-none">
           <View style={styles.metaRow}>
-            <Box style={styles.badge} className={`rounded-full px-2.5 py-1 ${isMcq ? 'bg-primary-soft' : question.is_review ? 'bg-warn-soft' : 'bg-purple-soft'}`}>
-              <UIText
-                className={`text-xs font-extrabold uppercase tracking-wide ${isMcq ? 'text-primary-text' : question.is_review ? 'text-warn-text' : 'text-purple-text'}`}
-                style={Type.bodyBold}
-              >
-                {isMcq ? '🤔 MCQ' : question.is_review ? '🔁 Review' : '✨ New'}
+            <View style={[styles.badge, { backgroundColor: softTint(chipFill) }]}>
+              <Ionicons name={typeIcon} size={14} color={chipText} accessible={false} />
+              <UIText className="text-xs" style={[Type.bodyBold, { color: chipText }]}>
+                {typeLabel}
               </UIText>
-            </Box>
+            </View>
             <UIText className="text-sm text-muted-foreground" style={[Type.bodySemi, styles.metaLabel]} numberOfLines={2}>
               {label}
             </UIText>
@@ -203,8 +261,9 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                 accessibilityLabel={hintOpen ? 'Hide hint' : 'Show hint'}
                 accessibilityState={{ expanded: hintOpen }}
               >
+                <Ionicons name={hintOpen ? 'bulb' : 'bulb-outline'} size={16} color={theme.warnText} accessible={false} />
                 <UIText className="text-sm font-bold text-warn-text" style={Type.bodyBold}>
-                  {hintOpen ? '💡 Hide hint' : '💡 Show hint'}
+                  {hintOpen ? 'Hide hint' : 'Show hint'}
                 </UIText>
               </Pressable>
               {hintOpen && (
@@ -220,65 +279,41 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
           {isMcq ? (
             <Box className="gap-3">
               {question.options?.map((option, i) => {
-                const isSelected = selected === i;
-                const showResult = result != null;
-                const isCorrectOption = showResult && result.correct_option === i;
-                const isWrongPick = showResult && isSelected && !result.is_correct;
+                const v = optionVisual({ index: i, selected, result });
+                const look = optionLook(v.state);
+                const fg = theme[look.text];
                 return (
-                  <Pressable
-                    key={i}
-                    onPress={() => answerMcq(i)}
-                    disabled={result != null || busy}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: isSelected, disabled: result != null || busy }}
-                    accessibilityLabel={`${'ABCD'[i]}. ${option}${isCorrectOption ? ', correct answer' : isWrongPick ? ', your answer, incorrect' : ''}`}
-                    style={({ pressed }) => [
-                      styles.option,
-                      pressed && styles.optionPressed,
-                      isSelected && !showResult && styles.optionSelected,
-                      isCorrectOption && styles.optionCorrect,
-                      isWrongPick && styles.optionWrong,
-                    ]}
-                  >
-                    <UIText className="text-base text-foreground" style={Type.bodySemi}>
-                      {showResult && isCorrectOption ? '✅ ' : showResult && isWrongPick ? '❌ ' : `${'ABCD'[i]}. `}
-                      {option}
-                    </UIText>
-                  </Pressable>
+                  <Animated.View key={i} style={v.state === 'wrong-pick' ? { transform: [{ translateX: nudge }] } : undefined}>
+                    <Pressable
+                      onPress={() => answerMcq(i)}
+                      disabled={result != null || busy}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected === i, disabled: result != null || busy }}
+                      accessibilityLabel={`${v.letter}. ${option}${v.a11y}`}
+                      style={({ pressed }) => [
+                        styles.option,
+                        { borderColor: theme[look.border], backgroundColor: theme[look.bg] },
+                        pressed && styles.optionPressed,
+                      ]}
+                    >
+                      {v.icon != null && (
+                        <Animated.View style={[styles.optionIcon, v.state === 'correct' && { transform: [{ scale: checkPop }] }]}>
+                          <Ionicons name={v.icon} size={20} color={theme[look.icon]} accessible={false} />
+                        </Animated.View>
+                      )}
+                      <UIText className="text-base flex-1" style={[Type.bodySemi, { color: fg }]}>
+                        {`${v.letter}. ${option}`}
+                      </UIText>
+                    </Pressable>
+                  </Animated.View>
                 );
               })}
 
               {result && (
-                <Animated.View
-                  style={{
-                    opacity: pop,
-                    transform: [
-                      { translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
-                      { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
-                      { rotate: pop.interpolate({ inputRange: [0, 1], outputRange: ['-6deg', '0deg'] }) },
-                    ],
-                  }}
-                >
-                  <Box
-                    className={`flex-row gap-2.5 items-start rounded-2xl p-3.5 border mt-2 ${
-                      result.is_correct ? 'bg-success-soft border-success' : 'bg-danger-soft border-danger'
-                    }`}
-                  >
-                    <Text style={styles.feedbackEmoji}>{result.is_correct ? '🎉' : '💪'}</Text>
-                    <Box className="flex-1 gap-0.5">
-                      <UIText
-                        className={`text-base font-extrabold ${result.is_correct ? 'text-success-text' : 'text-danger-text'}`}
-                        style={Type.bodyBold}
-                      >
-                        {result.is_correct ? 'Correct! Great job' : 'Not quite — you learn every time'}
-                      </UIText>
-                      {result.explanation != null && (
-                        <UIText className="text-sm text-muted-foreground" style={Type.body}>
-                          {result.explanation}
-                        </UIText>
-                      )}
-                    </Box>
-                  </Box>
+                <Animated.View style={rise}>
+                  {result.is_correct
+                    ? feedback('ok', 'checkmark-circle', 'Correct! Great job')
+                    : feedback('wrong', 'close-circle', 'Not quite — you learn every time')}
                 </Animated.View>
               )}
             </Box>
@@ -297,14 +332,15 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                 <Button
                   variant="outline"
                   size="lg"
-                  className="rounded-2xl"
-                  style={{ backgroundColor: SHOW_ANSWER_BG, borderColor: SHOW_ANSWER_BG }}
+                  className="rounded-2xl gap-2"
+                  style={{ backgroundColor: theme.reveal, borderColor: theme.reveal }}
                   onPress={doFlip}
                   disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Show answer"
                 >
-                  <ButtonText style={{ ...Type.bodyBold, color: SHOW_ANSWER_FG }}>
-                    👀 Show Answer
-                  </ButtonText>
+                  <Ionicons name="eye-outline" size={18} color={theme.onReveal} accessible={false} />
+                  <ButtonText style={{ ...Type.bodyBold, color: theme.onReveal }}>Show answer</ButtonText>
                 </Button>
                 <UIText className="text-sm text-muted-foreground text-center" style={Type.body}>
                   Think hard, then flip!
@@ -326,27 +362,10 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
                 {result == null ? (
                   <RatingButtons values={FLASHCARD_RATINGS} busy={busy} pending={pendingEval as RatingValue | null} onPick={(v) => void answerFlashcard(v)} />
                 ) : (
-                  <Animated.View style={{ opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
-                    <Box
-                      className={`flex-row gap-2.5 items-start rounded-2xl p-3.5 border ${
-                        result.is_correct ? 'bg-success-soft border-success' : 'bg-warn-soft border-warn'
-                      }`}
-                    >
-                      <Text style={styles.feedbackEmoji}>{result.is_correct ? '🧠' : '📚'}</Text>
-                      <Box className="flex-1 gap-0.5">
-                        <UIText
-                          className={`text-base font-extrabold ${result.is_correct ? 'text-success-text' : 'text-warn-text'}`}
-                          style={Type.bodyBold}
-                        >
-                          {result.is_correct ? 'Great recall!' : 'Added back for practice'}
-                        </UIText>
-                        {result.explanation != null && (
-                          <UIText className="text-sm text-muted-foreground" style={Type.body}>
-                            {result.explanation}
-                          </UIText>
-                        )}
-                      </Box>
-                    </Box>
+                  <Animated.View style={rise}>
+                    {result.is_correct
+                      ? feedback('ok', 'checkmark-circle', 'Great recall!')
+                      : feedback('pending', 'repeat', 'Added back for practice')}
                   </Animated.View>
                 )}
               </Animated.View>
@@ -377,12 +396,13 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
             <Button
               variant="default"
               size="lg"
-              className="min-h-11 rounded-2xl"
+              className="min-h-11 rounded-2xl gap-2"
               onPress={onAdvance}
               accessibilityRole="button"
               accessibilityLabel={isLast ? 'Finish' : 'Next question'}
             >
-              <ButtonText style={Type.bodyBold}>{isLast ? 'Finish' : 'Next →'}</ButtonText>
+              <ButtonText style={Type.bodyBold}>{isLast ? 'Finish' : 'Next'}</ButtonText>
+              {!isLast && <Ionicons name="arrow-forward" size={18} color={theme.onPrimary} accessible={false} />}
             </Button>
           )}
         </Box>
@@ -393,23 +413,45 @@ export function QuestionCard({ question, label, onSubmit, onAnswered, onAdvance,
 
 const FLASHCARD_RATINGS = ['again', 'good', 'easy'] as const;
 
+/** Heading/icon colour inside each feedback tint (contrast pairs in theme-contrast.test.ts). */
+const FEEDBACK_TEXT = { ok: 'successText', wrong: 'dangerText', pending: 'warnText' } as const satisfies Record<string, ColorKey>;
+
+/**
+ * Option colours per optionVisual state. Status colour only (never subject colour); answered,
+ * not-picked options dim with secondary text, not opacity (opacity drops light-mode text below 4.5:1).
+ */
+function optionLook(state: OptionState): { border: ColorKey; bg: ColorKey; text: ColorKey; icon: ColorKey } {
+  switch (state) {
+    case 'picked':
+      return { border: 'primary', bg: 'primarySoft', text: 'text', icon: 'primaryText' };
+    case 'correct':
+      return { border: 'ok', bg: 'ok', text: 'onOk', icon: 'onOk' };
+    case 'wrong-pick':
+      return { border: 'wrong', bg: 'backgroundSelected', text: 'text', icon: 'dangerText' };
+    case 'dimmed':
+      return { border: 'hairline', bg: 'backgroundSelected', text: 'textSecondary', icon: 'textSecondary' };
+    default:
+      return { border: 'border', bg: 'backgroundSelected', text: 'text', icon: 'text' };
+  }
+}
+
 const styles = StyleSheet.create({
-  entry: { flex: 1 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Badge keeps its size; the label takes the rest and wraps/truncates instead of overflowing the card (Android).
-  badge: { flexShrink: 0 },
+  badge: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   metaLabel: { flex: 1, flexShrink: 1, minWidth: 0 },
   option: {
-    borderWidth: 1,
-    borderColor: Accents.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1.5,
     borderRadius: 14,
     padding: 16,
   },
+  optionIcon: { flexShrink: 0 },
   optionPressed: { transform: [{ scale: 0.97 }], opacity: 0.85 },
-  optionSelected: { borderColor: Accents.primary, backgroundColor: Accents.primarySoft },
-  optionCorrect: { borderColor: Accents.success, backgroundColor: Accents.successSoft },
-  optionWrong: { borderColor: Accents.danger, backgroundColor: Accents.dangerSoft },
-  feedbackEmoji: { fontSize: 26 },
+  feedback: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', borderRadius: 16, borderWidth: 1, padding: 14, marginTop: 8 },
+  feedbackIcon: { marginTop: 1 },
   flipArea: { position: 'relative', minHeight: 230 },
   flipFace: { position: 'absolute', top: 0, left: 0, right: 0, gap: 12, backfaceVisibility: 'hidden' },
   flipFront: { alignItems: 'stretch' },
@@ -417,5 +459,5 @@ const styles = StyleSheet.create({
   // instead of overflowing onto the Next button at large font scales.
   flipBack: { gap: 12, backfaceVisibility: 'hidden' },
   hintArea: { gap: 8, marginTop: -8 },
-  hintToggle: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', paddingRight: 12 },
+  hintToggle: { minHeight: 44, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 12 },
 });

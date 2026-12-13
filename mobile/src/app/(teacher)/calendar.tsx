@@ -16,15 +16,14 @@ import { getSyllabus } from '@/api/client';
 import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorState } from '@/components/error-state';
 import { FormSheet } from '@/components/form-sheet';
-import { MonthGrid, type DayDisplay } from '@/components/month-grid';
+import { TabHeader } from '@/components/headers';
+import { MonthGrid, withAlpha, type DayDisplay } from '@/components/month-grid';
 import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
-import { Heading } from '@/components/ui/heading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, Type } from '@/constants/theme';
-import { PRIMARY_SOLID } from '@/components/teacher-home/tokens';
 import { useTheme } from '@/hooks/use-theme';
 import {
   copyLastWeek,
@@ -37,9 +36,11 @@ import {
   monthOf,
   partialCopyMessage,
   shiftMonth,
-  tintFromPct,
+  PARTICIPATION_STEPS,
+  participationStep,
   type CopyProposal,
 } from '@/lib/calendar';
+import { dayQuestionsHref, participationHref } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { onSignOut } from '@/lib/session-cleanup';
 import { localDateString } from '@/lib/sm2';
@@ -53,7 +54,6 @@ interface PendingConfirm {
   run: () => Promise<void>;
 }
 
-const DOT_QUESTIONS = Accents.primary;
 const DOT_TOPICS = Accents.success;
 /** Day-panel cache lifetime: short, because teachers add questions/activations in other tabs. */
 const DAY_TTL_MS = 60_000;
@@ -134,16 +134,21 @@ export default function CalendarScreen() {
       if (planMode && past) display.labelExtra = ['in the past, cannot be planned'];
       if (d) {
         const dots: string[] = [];
-        if (d.created_count > 0) dots.push(DOT_QUESTIONS);
+        if (d.created_count > 0) dots.push(theme.primary);
         if (d.activated_section_count > 0) dots.push(DOT_TOPICS);
         display.dots = dots;
-        display.intensity = tintFromPct(d.participation_pct);
-        display.intensityColor = Accents.success;
+        const step = participationStep(d.participation_pct);
+        if (step) {
+          const tint = PARTICIPATION_STEPS[step];
+          display.intensity = tint.alpha;
+          display.intensityColor = theme.ok;
+          if (tint.filled) display.intensityText = theme.onOk;
+        }
         display.summary = d;
       }
       return display;
     },
-    [byDate, planMode, today],
+    [byDate, planMode, today, theme.primary, theme.ok, theme.onOk],
   );
 
   // ── Day panel ──
@@ -227,7 +232,12 @@ export default function CalendarScreen() {
 
   const openParticipation = (date: string) => {
     setDayDate(null);
-    router.push(`/(teacher)/participation?date=${encodeURIComponent(date)}` as Href);
+    router.push(participationHref(date) as Href);
+  };
+
+  const openQuestions = (date: string) => {
+    setDayDate(null);
+    router.push(dayQuestionsHref(date) as Href);
   };
 
   const openQuestion = (id: string) => {
@@ -390,27 +400,27 @@ export default function CalendarScreen() {
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.headerRow}>
-            <Heading style={[Type.heading, styles.headerTitle]} accessibilityRole="header">
-              Calendar
-            </Heading>
-            <Pressable
-              onPress={togglePlanMode}
-              accessibilityRole="button"
-              accessibilityState={{ selected: planMode }}
-              accessibilityLabel={planMode ? 'Leave plan mode' : 'Plan ahead'}
-              style={({ pressed }) => [
-                styles.pill,
-                { borderColor: planMode ? PRIMARY_SOLID : Accents.primary, backgroundColor: planMode ? PRIMARY_SOLID : 'transparent' },
-                pressed && { opacity: 0.7 },
-              ]}
-            >
-              <Ionicons name={planMode ? 'close' : 'calendar-outline'} size={16} color={planMode ? '#ECEFF4' : theme.primaryText} />
-              <Text style={[styles.pillText, { color: planMode ? '#ECEFF4' : theme.primaryText }]}>
-                {planMode ? 'Done' : 'Plan ahead'}
-              </Text>
-            </Pressable>
-          </View>
+          <TabHeader
+            title="Calendar"
+            right={
+              <Pressable
+                onPress={togglePlanMode}
+                accessibilityRole="button"
+                accessibilityState={{ selected: planMode }}
+                accessibilityLabel={planMode ? 'Leave plan mode' : 'Plan ahead'}
+                style={({ pressed }) => [
+                  styles.pill,
+                  { borderColor: theme.primary, backgroundColor: planMode ? theme.primary : 'transparent' },
+                  pressed && { opacity: 0.7 },
+                ]}
+              >
+                <Ionicons name={planMode ? 'close' : 'calendar-outline'} size={16} color={planMode ? theme.onPrimary : theme.primaryText} />
+                <Text style={[styles.pillText, { color: planMode ? theme.onPrimary : theme.primaryText }]}>
+                  {planMode ? 'Done' : 'Plan ahead'}
+                </Text>
+              </Pressable>
+            }
+          />
 
           <UIText className="text-sm text-muted-foreground" style={Type.body} accessibilityLiveRegion="polite">
             {planMode
@@ -431,9 +441,20 @@ export default function CalendarScreen() {
           />
 
           <View style={styles.legend} accessibilityLabel="Legend">
-            <LegendItem color={DOT_QUESTIONS} label="Questions added" textColor={theme.textSecondary} />
+            <LegendItem color={theme.primary} label="Questions added" textColor={theme.textSecondary} />
             <LegendItem color={DOT_TOPICS} label="Topics activated" textColor={theme.textSecondary} />
-            <LegendItem color={Accents.successSoft} label="Green day = students took part" textColor={theme.textSecondary} square />
+          </View>
+          <View style={styles.legend} accessibilityLabel="Participation legend">
+            {([1, 2, 3] as const).map((step) => (
+              <LegendItem
+                key={step}
+                color={withAlpha(theme.ok, PARTICIPATION_STEPS[step].alpha)}
+                edge={theme.ok}
+                label={PARTICIPATION_STEPS[step].label}
+                textColor={theme.textSecondary}
+                square
+              />
+            ))}
           </View>
 
           {fetching && !current ? (
@@ -514,6 +535,7 @@ export default function CalendarScreen() {
             onRetry={() => void loadDay(dayDate)}
             onOpenQuestion={openQuestion}
             onOpenParticipation={openParticipation}
+            onOpenQuestions={openQuestions}
           />
         ) : null}
       </FormSheet>
@@ -609,16 +631,12 @@ export default function CalendarScreen() {
   );
 }
 
-function LegendItem({ color, label, textColor, square }: { color: string; label: string; textColor: string; square?: boolean }) {
+function LegendItem({ color, edge, label, textColor, square }: { color: string; edge?: string; label: string; textColor: string; square?: boolean }) {
   return (
     <View style={styles.legendItem}>
       <View
         accessible={false}
-        style={[
-          square ? styles.legendSquare : styles.legendDot,
-          { backgroundColor: color },
-          square && { borderWidth: 1, borderColor: Accents.success },
-        ]}
+        style={[square ? styles.legendSquare : styles.legendDot, { backgroundColor: color }, edge != null && { borderWidth: 1, borderColor: edge }]}
       />
       <Text style={[styles.legendText, { color: textColor }]}>{label}</Text>
     </View>
@@ -626,14 +644,15 @@ function LegendItem({ color, label, textColor, square }: { color: string; label:
 }
 
 function Check({ state }: { state: 'on' | 'off' | 'mixed' }) {
+  const theme = useTheme();
   return (
     <View
       style={[
         styles.check,
-        { borderColor: state === 'off' ? Accents.border : PRIMARY_SOLID, backgroundColor: state === 'off' ? 'transparent' : PRIMARY_SOLID },
+        { borderColor: state === 'off' ? Accents.border : theme.primary, backgroundColor: state === 'off' ? 'transparent' : theme.primary },
       ]}
     >
-      {state !== 'off' ? <Ionicons name={state === 'on' ? 'checkmark' : 'remove'} size={14} color="#ECEFF4" /> : null}
+      {state !== 'off' ? <Ionicons name={state === 'on' ? 'checkmark' : 'remove'} size={14} color={theme.onPrimary} /> : null}
     </View>
   );
 }
@@ -645,6 +664,7 @@ function DayPanel({
   onRetry,
   onOpenQuestion,
   onOpenParticipation,
+  onOpenQuestions,
 }: {
   date: string;
   data: CalendarDayResponse | null;
@@ -652,6 +672,8 @@ function DayPanel({
   onRetry: () => void;
   onOpenQuestion: (id: string) => void;
   onOpenParticipation: (date: string) => void;
+  /** The day's read-only question list (only offered when topics were activated). */
+  onOpenQuestions: (date: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
   const theme = useTheme();
@@ -705,6 +727,18 @@ function DayPanel({
         <UIText className="font-bold text-foreground" style={Type.bodyBold} accessibilityRole="header">
           Topics activated ({data.activated_sections.length})
         </UIText>
+        {data.activated_sections.length > 0 ? (
+          <Pressable
+            onPress={() => onOpenQuestions(date)}
+            accessibilityRole="link"
+            accessibilityLabel="See the questions students get"
+            style={({ pressed }) => [styles.linkRow, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="list-outline" size={18} color={theme.primaryText} accessible={false} />
+            <Text style={[styles.linkText, styles.flex, { color: theme.primaryText }]}>See the questions students get</Text>
+            <Ionicons name="chevron-forward" size={16} color={theme.primaryText} accessible={false} />
+          </Pressable>
+        ) : null}
         {data.activated_sections.length === 0 ? (
           <UIText className="text-muted-foreground" style={Type.body}>
             None.
@@ -743,7 +777,7 @@ function DayPanel({
               accessibilityLabel={`Edit question: ${q.question_text}`}
               style={({ pressed }) => [styles.rowCard, { borderColor: Accents.border }, pressed && { opacity: 0.7 }]}
             >
-              <View style={[styles.legendDot, { backgroundColor: DOT_QUESTIONS }]} />
+              <View style={[styles.legendDot, { backgroundColor: theme.primary }]} />
               <UIText className="flex-1 text-foreground" style={Type.body} numberOfLines={2}>
                 {q.question_text}
               </UIText>
@@ -775,8 +809,6 @@ function DayPanel({
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 12, gap: 12, paddingBottom: 24 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  headerTitle: { flexShrink: 1, fontSize: 28, lineHeight: 34 },
   pill: {
     minHeight: 44,
     flexDirection: 'row',
@@ -799,6 +831,7 @@ const styles = StyleSheet.create({
   copySub: { ...Type.body, fontSize: 11 },
   linkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
   linkText: { ...Type.bodyBold, fontSize: 14 },
+  flex: { flex: 1 },
   clearBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   clearText: { ...Type.bodyBold, fontSize: 14 },
   checkRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },

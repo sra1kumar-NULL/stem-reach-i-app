@@ -19,7 +19,8 @@ An npm-workspaces TypeScript monorepo.
 | `content/` | Version-controlled question bank JSON |
 
 Stack: Supabase (Postgres + Auth + RLS) as the database of record. Nord theme, Fredoka + Nunito
-fonts.
+fonts; colour tokens, type weights and motion follow
+[ADR-0005](docs/ADR/0005-mobile-design-tokens.md).
 
 Design docs: `docs/01-PRD.md`, `docs/03-HLD.md`, `docs/04-LLD.md`, `docs/05-ROADMAP.md`,
 `docs/ARCHITECTURE.md`, `docs/ADR/`.

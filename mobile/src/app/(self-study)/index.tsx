@@ -23,7 +23,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, Scrims, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
@@ -32,8 +32,6 @@ import { getSelfStudyDb, newLocalId, type LocalDeck } from '@/lib/self-study-db'
 import { SQL } from '@/lib/self-study-owner';
 import { localDateString } from '@/lib/sm2';
 
-/** Nord Polar Night scrim (nord0 @ 60%) — reads the same in light and dark (confirm-sheet idiom). */
-const SCRIM = `${Nord.nord0}99`;
 
 interface DeckRow extends LocalDeck {
   /** Cards whose due_date is today or earlier. */
@@ -153,7 +151,7 @@ export default function SelfStudyScreen() {
         </UIText>
 
         {loading ? (
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <ErrorState message={error} onRetry={load} />
         ) : (
@@ -196,7 +194,7 @@ export default function SelfStudyScreen() {
                     {item.cards} {item.cards === 1 ? 'card' : 'cards'}
                   </UIText>
                 </Box>
-                <Box className="rounded-full bg-primary-soft px-2.5 py-1">
+                <Box className="rounded-full bg-primary/15 px-2.5 py-1">
                   <UIText className="text-xs font-bold text-primary-text" style={Type.bodyBold}>
                     {item.due} due
                   </UIText>
@@ -216,7 +214,7 @@ export default function SelfStudyScreen() {
         >
           <View style={styles.modalRoot}>
             <Pressable
-              style={[styles.scrim, { backgroundColor: SCRIM }]}
+              style={[styles.scrim, { backgroundColor: Scrims.base }]}
               onPress={() => setModalVisible(false)}
               accessibilityRole="button"
               accessibilityLabel="Close"
@@ -236,7 +234,7 @@ export default function SelfStudyScreen() {
                     placeholderTextColor={theme.textSecondary}
                     autoCapitalize="words"
                     className="px-4 py-3 text-base"
-                    style={{ color: theme.text, fontFamily: Fonts.sans }}
+                    style={{ color: theme.text, ...Type.body }}
                   />
                 </Input>
 
@@ -249,7 +247,7 @@ export default function SelfStudyScreen() {
                     placeholderTextColor={theme.textSecondary}
                     multiline
                     className="px-4 py-3 text-base"
-                    style={{ color: theme.text, fontFamily: Fonts.sans, minHeight: 80, textAlignVertical: 'top' }}
+                    style={{ color: theme.text, ...Type.body, minHeight: 80, textAlignVertical: 'top' }}
                   />
                 </Input>
 
@@ -288,7 +286,7 @@ export default function SelfStudyScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ disabled: saving || !title.trim(), busy: saving }}
                   >
-                    {saving ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+                    {saving ? <ActivityIndicator color={theme.onPrimary} /> : null}
                     <ButtonText style={Type.bodyBold}>Save</ButtonText>
                   </Button>
                 </View>

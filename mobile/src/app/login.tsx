@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, type DimensionValue } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Fonts, Nord } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useAuth } from '@/state/auth';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useRouteGuard } from '@/hooks/use-route-guard';
@@ -18,10 +18,10 @@ import { Heading } from '@/components/ui/heading';
 import { Text } from '@/components/ui/text';
 
 const DECOR: { icon: string; color: string; top?: DimensionValue; left?: DimensionValue; right?: DimensionValue; bottom?: DimensionValue; size: number; rot: string }[] = [
-  { icon: 'book-outline', color: Nord.nord9, top: '12%', left: '12%', size: 40, rot: '-15deg' },
-  { icon: 'school-outline', color: Nord.nord7, top: '16%', right: '14%', size: 46, rot: '10deg' },
-  { icon: 'star-outline', color: Nord.nord13, bottom: '28%', left: '16%', size: 34, rot: '0deg' },
-  { icon: 'flask-outline', color: Nord.nord15, bottom: '34%', right: '18%', size: 38, rot: '12deg' },
+  { icon: 'book-outline', color: Accents.frost, top: '12%', left: '12%', size: 40, rot: '-15deg' },
+  { icon: 'school-outline', color: Accents.teal, top: '16%', right: '14%', size: 46, rot: '10deg' },
+  { icon: 'star-outline', color: Accents.warn, bottom: '28%', left: '16%', size: 34, rot: '0deg' },
+  { icon: 'flask-outline', color: Accents.purple, bottom: '34%', right: '18%', size: 38, rot: '12deg' },
 ];
 
 export default function LoginScreen() {
@@ -124,7 +124,7 @@ export default function LoginScreen() {
               <Ionicons name="rocket" size={52} color={theme.textSecondary} />
             </Box>
           </Animated.View>
-          <Heading className="text-center text-3xl" style={{ fontFamily: Fonts.rounded }}>
+          <Heading className="text-center text-3xl" style={Type.headingBold}>
             Daily Revision
           </Heading>
 
@@ -152,21 +152,21 @@ export default function LoginScreen() {
             />
 
             {notice && !error && (
-              <Text accessibilityRole="alert" className="text-center text-warn-text text-sm" style={{ fontFamily: Fonts.sans }}>
+              <Text accessibilityRole="alert" className="text-center text-warn-text text-sm" style={Type.body}>
                 {notice}
               </Text>
             )}
             {error && (
-              <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={{ fontFamily: Fonts.sans }}>
+              <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={Type.body}>
                 {error}
               </Text>
             )}
 
             <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={submit} disabled={busy} accessibilityState={{ busy }}>
               {busy ? (
-                <ActivityIndicator color={Nord.nord6} />
+                <ActivityIndicator color={theme.onPrimary} />
               ) : (
-                <ButtonText style={{ fontFamily: Fonts.sans }}>Sign in</ButtonText>
+                <ButtonText style={Type.bodyBold}>Sign in</ButtonText>
               )}
             </Button>
             <Pressable
@@ -175,7 +175,7 @@ export default function LoginScreen() {
               accessibilityRole="link"
               accessibilityLabel="Forgot password? Get help signing in"
             >
-              <Text className="text-primary-text text-sm font-bold underline" style={{ fontFamily: Fonts.sans }}>
+              <Text className="text-primary-text text-sm underline" style={Type.bodyBold}>
                 Forgot password?
               </Text>
             </Pressable>
@@ -185,7 +185,7 @@ export default function LoginScreen() {
               accessibilityRole="link"
               accessibilityLabel="New here? Create an account"
             >
-              <Text className="text-primary-text text-sm font-bold" style={{ fontFamily: Fonts.sans }}>
+              <Text className="text-primary-text text-sm" style={Type.bodyBold}>
                 New here? Create an account
               </Text>
             </Pressable>
@@ -199,7 +199,7 @@ export default function LoginScreen() {
             accessibilityRole="link"
             accessibilityLabel="Study offline, no account needed"
           >
-            <ButtonText style={{ fontFamily: Fonts.sans }}>Study offline (no account)</ButtonText>
+            <ButtonText style={Type.bodyBold}>Study offline (no account)</ButtonText>
           </Button>
         </KeyboardAvoidingView>
       </SafeAreaView>

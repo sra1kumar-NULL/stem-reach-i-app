@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command local test stack: Postgres (podman) + mock Supabase Auth + real API + web app.
 #   e2e/stack.sh start    # build everything and start it (about 1-2 minutes)
-#   e2e/stack.sh reset    # clear test data + restart the auth stand-in (use between full e2e runs)
+#   e2e/stack.sh reset    # clear test data, rebuild the date fixtures, restart the auth stand-in (between full e2e runs)
 #   e2e/stack.sh api|web  # restart just the API or the web app
 #   e2e/stack.sh stop     # stop all servers and remove the database container
 #   e2e/stack.sh status
@@ -44,18 +44,32 @@ seed_db() {
     ('b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9','Mrs. Kavya','teacher',null),
     ('2881f8ca-3197-4a65-be6b-8bf1cdd953d0','Ananya','student','10A'),
     ('3a1f0c11-0000-4000-8000-000000000002','Bhavya','student','10A'),
-    ('3a1f0c11-0000-4000-8000-000000000003','Chetan','student','10B')" \
-    -c "insert into daily_sets (set_date, activated_by) values ((now() at time zone 'Asia/Kolkata')::date,'b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9') on conflict do nothing" \
-    -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s where ds.set_date=(now() at time zone 'Asia/Kolkata')::date on conflict do nothing"
-  # Past questions (feedback round D): Ananya joined 10 days ago and missed a day 3 days ago whose
-  # topic is NOT in today's set (topics also on today's feed are never offered as missed).
+    ('3a1f0c11-0000-4000-8000-000000000003','Chetan','student','10B')"
+  seed_fixtures
+}
+
+# Date-relative fixtures (school timezone), rebuilt by `reset` too, so a stack started on an earlier
+# day still matches the suites. Every set up to today is replaced (submissions are already cleared):
+#   today: every bank topic (chapters 1-12), as at seed: the student feed and the teacher home.
+#   -10  : a missed day outside the 7-day window (99.1 'Past topic', 2 flashcards: practisable) that
+#          also lists 98.1, whose questions are pending on -2 (practising them is refused, 409).
+#   -2   : a pending day inside the window (98.1 'Pending topic', 3 MCQs): late answers count.
+# Topics on today's feed are never offered on a past day, so the fixture topics stay off today's set.
+# Ananya joined 14 days ago, so both days are hers.
+seed_fixtures() {
+  local today="(now() at time zone 'Asia/Kolkata')::date" teacher="'b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9'"
   psql_ -v ON_ERROR_STOP=1 \
-    -c "update profiles set created_at = now() - interval '10 days' where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'" \
-    -c "insert into chapters (ncert_no, name, subject, sort_order) values (99,'Past practice','general',99)" \
-    -c "insert into sections (chapter_id, section_no, name) select id,'99.1','Past topic' from chapters where ncert_no=99" \
-    -c "insert into questions (section_id, qtype, question_text, answer, explanation) select s.id,'flashcard','Past card '||g,'the answer','because' from sections s, generate_series(1,2) g where s.section_no='99.1'" \
-    -c "insert into daily_sets (set_date, activated_by) values ((now() at time zone 'Asia/Kolkata')::date - 3,'b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9')" \
-    -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s where ds.set_date=(now() at time zone 'Asia/Kolkata')::date - 3 and s.section_no='99.1'"
+    -c "update profiles set created_at = now() - interval '14 days' where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'" \
+    -c "insert into chapters (ncert_no, name, subject, sort_order) values (99,'Past practice','general',99), (98,'Pending practice','general',98) on conflict do nothing" \
+    -c "insert into sections (chapter_id, section_no, name) select id,'99.1','Past topic' from chapters where ncert_no=99 on conflict do nothing" \
+    -c "insert into sections (chapter_id, section_no, name) select id,'98.1','Pending topic' from chapters where ncert_no=98 on conflict do nothing" \
+    -c "insert into questions (section_id, qtype, question_text, answer, explanation) select s.id,'flashcard','Past card '||g,'the answer','because' from sections s, generate_series(1,2) g where s.section_no='99.1' on conflict do nothing" \
+    -c "insert into questions (section_id, qtype, question_text, options, correct_option, explanation) select s.id,'mcq','Pending question '||g,'[\"Red\",\"Green\",\"Blue\",\"Yellow\"]'::jsonb,2,'Blue is the answer to pending question '||g from sections s, generate_series(1,3) g where s.section_no='98.1' on conflict do nothing" \
+    -c "delete from daily_sets where set_date <= $today" \
+    -c "insert into daily_sets (set_date, activated_by) values ($today,$teacher), ($today - 10,$teacher), ($today - 2,$teacher)" \
+    -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s join chapters c on c.id=s.chapter_id where ds.set_date=$today and c.ncert_no <= 12" \
+    -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s where ds.set_date=$today - 10 and s.section_no in ('99.1','98.1')" \
+    -c "insert into daily_set_sections select ds.id, s.id from daily_sets ds, sections s where ds.set_date=$today - 2 and s.section_no='98.1'"
 }
 
 case "${1:-}" in
@@ -69,12 +83,13 @@ case "${1:-}" in
   reset)
     psql_ -c "truncate submissions, practice_attempts, streaks, review_states, password_resets" \
       -c "delete from question_revisions" -c "delete from questions where created_by is not null" \
-      -c "delete from chapters where ncert_no > 12 and ncert_no <> 99" \
+      -c "delete from chapters where ncert_no > 12 and ncert_no not in (98, 99)" \
       -c "update profiles set question_language='en' where role='student'" \
       -c "update profiles set full_name='Ananya' where id='2881f8ca-3197-4a65-be6b-8bf1cdd953d0'" \
       -c "update profiles set full_name='Mrs. Kavya' where id='b2c48512-5bc1-4a33-a1cc-9c56c09fd8b9'" \
       -c "delete from profiles where full_name='New Teacher'"
-    start_mock; start_api; echo "test data cleared, auth stand-in and API restarted (in-memory rate limits cleared)"
+    seed_fixtures
+    start_mock; start_api; echo "test data cleared, date fixtures rebuilt, auth stand-in and API restarted (in-memory rate limits cleared)"
     ;;
   stop)
     for p in 8301 3100 9999; do kill_port "$p"; done

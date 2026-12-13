@@ -1,6 +1,6 @@
 /**
  * Test-only: like `fakeDb` in test-utils.ts, but also records the arguments
- * passed to `.values()`, `.set()` and `.where()` so tests can assert what would be
+ * passed to `select()`, `.values()`, `.set()` and `.where()` so tests can assert what would be
  * written/filtered (still no SQL is executed, so grouping/joins stay unverified).
  */
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -12,6 +12,8 @@ export function spyDb(results: unknown[][] = []) {
   const values: { op: string; args: unknown }[] = [];
   const sets: { op: string; args: Record<string, unknown> }[] = [];
   const wheres: unknown[] = [];
+  /** The field map given to each `select(...)` (undefined for a bare `select()`), in call order. */
+  const selects: (Record<string, unknown> | undefined)[] = [];
   let transactions = 0;
   const makeChain = (op: string): unknown =>
     new Proxy(function () {}, {
@@ -46,7 +48,10 @@ export function spyDb(results: unknown[][] = []) {
       },
     });
   const db = {
-    select: () => makeChain("select"),
+    select: (fields?: Record<string, unknown>) => {
+      selects.push(fields);
+      return makeChain("select");
+    },
     insert: () => makeChain("insert"),
     update: () => makeChain("update"),
     delete: () => makeChain("delete"),
@@ -61,6 +66,7 @@ export function spyDb(results: unknown[][] = []) {
     values,
     sets,
     wheres,
+    selects,
     get transactions() {
       return transactions;
     },

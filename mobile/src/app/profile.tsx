@@ -17,7 +17,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useConfirmSignOut } from '@/hooks/use-confirm-sign-out';
 import { useTheme } from '@/hooks/use-theme';
 import { validateNewPassword } from '@/lib/auth-links';
@@ -28,8 +28,6 @@ import { useThemePreference } from '@/state/theme';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** Selected segment fill: white label gives >= 6:1 in both themes. */
-const SEGMENT_SELECTED = '#446083';
 
 const THEME_LABEL = { system: 'System', light: 'Light', dark: 'Dark' } as const;
 
@@ -169,7 +167,7 @@ export default function ProfileScreen() {
     me.srs.learned === 0 &&
     me.srs.reviewed === 0;
   const version = Constants.expoConfig?.version ?? '1.0.0';
-  const avatarBg = isStudent ? Accents.primary : Accents.purple;
+  const avatarBg = isStudent ? theme.primary : Accents.purple;
 
   return (
     <Box className="flex-1 bg-background">
@@ -193,7 +191,7 @@ export default function ProfileScreen() {
                     accessibilityRole="image"
                     accessibilityLabel={`Avatar for ${profile.full_name}`}
                   >
-                    <UIText style={[Type.headingBold, { fontSize: 26, color: onAccent(avatarBg) }]}>{initials(profile.full_name)}</UIText>
+                    <UIText style={[Type.headingBold, { fontSize: 26, color: isStudent ? theme.onPrimary : onAccent(avatarBg) }]}>{initials(profile.full_name)}</UIText>
                   </View>
                   <View style={styles.identityText}>
                     <Heading accessibilityRole="header" className="text-xl" style={Type.heading} numberOfLines={2}>
@@ -234,7 +232,7 @@ export default function ProfileScreen() {
                       accessibilityLabel="Full name"
                       returnKeyType="done"
                       onSubmitEditing={() => void saveName()}
-                      style={[styles.input, { color: theme.text, borderColor: nameError ? Accents.danger : Accents.border, backgroundColor: theme.background, fontFamily: Fonts.sans }]}
+                      style={[styles.input, { color: theme.text, borderColor: nameError ? Accents.danger : Accents.border, backgroundColor: theme.background, ...Type.body }]}
                     />
                     {nameError ? (
                       <UIText accessibilityRole="alert" className="text-sm text-danger-text" style={Type.body}>
@@ -246,7 +244,7 @@ export default function ProfileScreen() {
                         <ButtonText style={Type.bodyBold}>Cancel</ButtonText>
                       </Button>
                       <Button variant="default" className="min-h-11 flex-1 rounded-xl" onPress={() => void saveName()} disabled={savingName} accessibilityLabel="Save name" accessibilityState={{ disabled: savingName, busy: savingName }}>
-                        {savingName ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={Type.bodyBold}>Save</ButtonText>}
+                        {savingName ? <ActivityIndicator color={theme.onPrimary} /> : <ButtonText style={Type.bodyBold}>Save</ButtonText>}
                       </Button>
                     </View>
                   </View>
@@ -279,11 +277,11 @@ export default function ProfileScreen() {
                           accessibilityLabel={`${opt.label}. ${opt.hint}`}
                           style={({ pressed }) => [
                             styles.segmentItem,
-                            selected && { backgroundColor: SEGMENT_SELECTED },
+                            selected && { backgroundColor: theme.primary },
                             pressed && styles.pressed,
                           ]}
                         >
-                          <UIText style={[Type.bodyBold, { fontSize: 15, color: selected ? '#FFFFFF' : theme.text }]} numberOfLines={1}>
+                          <UIText style={[Type.bodyBold, { fontSize: 15, color: selected ? theme.onPrimary : theme.text }]} numberOfLines={1}>
                             {opt.label}
                           </UIText>
                         </Pressable>
@@ -304,10 +302,10 @@ export default function ProfileScreen() {
                   <>
                     <Divider />
                     <Row
-                      icon="time-outline"
-                      label="Past questions"
-                      hint="Retake old questions and catch up on missed days"
-                      onPress={() => router.push('/(student)/past' as Href)}
+                      icon="calendar-outline"
+                      label="Calendar"
+                      hint="Review past days, answer what still counts and practise"
+                      onPress={() => router.push('/(student)/my-calendar' as Href)}
                     />
                   </>
                 ) : null}
@@ -328,7 +326,7 @@ export default function ProfileScreen() {
                         <Stat icon="flame" color={Accents.warn} label="Streak" value={`${me.streak.current}`} suffix="days" />
                         <Stat icon="trophy" color={Accents.purple} label="Best streak" value={`${me.streak.best}`} suffix="days" />
                         <Stat icon="checkmark-circle" color={Accents.success} label="Accuracy" value={percent(me.totals.accuracy)} />
-                        <Stat icon="help-circle" color={Accents.primary} label="Answered" value={`${me.totals.questions_answered}`} />
+                        <Stat icon="help-circle" color={theme.primary} label="Answered" value={`${me.totals.questions_answered}`} />
                       </View>
                       <UIText className="text-xs text-muted-foreground" style={Type.bodyBold}>
                         Deck cards due
@@ -374,7 +372,7 @@ export default function ProfileScreen() {
                       placeholder="New password"
                       placeholderTextColor={theme.textSecondary}
                       accessibilityLabel="New password"
-                      style={[styles.input, { color: theme.text, borderColor: Accents.border, backgroundColor: theme.background, fontFamily: Fonts.sans }]}
+                      style={[styles.input, { color: theme.text, borderColor: Accents.border, backgroundColor: theme.background, ...Type.body }]}
                     />
                     <TextInput
                       value={pwConfirm}
@@ -390,7 +388,7 @@ export default function ProfileScreen() {
                       accessibilityLabel="Confirm new password"
                       returnKeyType="go"
                       onSubmitEditing={() => void submitPassword()}
-                      style={[styles.input, { color: theme.text, borderColor: pwError ? Accents.danger : Accents.border, backgroundColor: theme.background, fontFamily: Fonts.sans }]}
+                      style={[styles.input, { color: theme.text, borderColor: pwError ? Accents.danger : Accents.border, backgroundColor: theme.background, ...Type.body }]}
                     />
                     {pwError ? (
                       <UIText accessibilityRole="alert" className="text-sm text-danger-text" style={Type.body}>
@@ -398,7 +396,7 @@ export default function ProfileScreen() {
                       </UIText>
                     ) : null}
                     <Button variant="default" className="min-h-11 rounded-xl" onPress={() => void submitPassword()} disabled={pwBusy} accessibilityState={{ disabled: pwBusy, busy: pwBusy }}>
-                      {pwBusy ? <ActivityIndicator color={Nord.nord6} /> : <ButtonText style={Type.bodyBold}>Update password</ButtonText>}
+                      {pwBusy ? <ActivityIndicator color={theme.onPrimary} /> : <ButtonText style={Type.bodyBold}>Update password</ButtonText>}
                     </Button>
                   </View>
                 ) : null}
@@ -501,7 +499,7 @@ function Row({
       accessibilityLabel={[label, value, hint].filter(Boolean).join(', ')}
       accessibilityState={expanded === undefined ? undefined : { expanded }}
     >
-      <Ionicons name={icon} size={20} color={Accents.primary} />
+      <Ionicons name={icon} size={20} color={theme.primary} />
       <View style={styles.rowText}>
         <UIText className="text-base text-foreground" style={Type.bodySemi}>
           {label}
@@ -540,8 +538,9 @@ function Stat({ icon, color, label, value, suffix }: { icon: IconName; color: st
 }
 
 function Chip({ label, value }: { label: string; value: number }) {
+  const theme = useTheme();
   return (
-    <View style={[styles.chip, { backgroundColor: Accents.primarySoft }]}>
+    <View style={[styles.chip, { backgroundColor: theme.primarySoft }]}>
       <UIText className="text-sm text-foreground" style={Type.bodyBold}>
         {value}
       </UIText>

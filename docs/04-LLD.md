@@ -102,30 +102,59 @@ Base URL: `/api` · Auth: `Authorization: Bearer <supabase JWT>` · Errors: `{er
 ```json
 200 {
   "set":      {"id": "…", "date": "2026-08-02"},
-  "sections": [{"id": "…", "section_no": "12.1", "chapter": "Magnetic Effects of Electric Current", "name": "Magnetic Field and Field Lines"}],
+  "sections": [{"id": "…", "section_no": "12.1", "chapter": "Magnetic Effects of Electric Current", "name": "Magnetic Field and Field Lines", "subject": "physics"}],
   "questions": [{"id": "…", "section_id": "…", "type": "mcq|flashcard", "question_text": "…", "options": ["A…","B…","C…","D…"] | null}],
   "progress": {"answered": 2, "total": 5, "completed": false}
 }
 ```
 Edge cases: no set today → `200 {empty: true}` · set exists but student answered everything → `completed: true` + summary payload.
+`sections[].subject` (the chapter's subject) is additive: older API builds omit it.
 
 **`POST /api/submissions`**
 ```json
 req  {"question_id": "…", "daily_set_id": "…", "selected_option": 1}           // MCQ
 req  {"question_id": "…", "daily_set_id": "…", "self_eval": "got_it"}          // Flashcard
 200  {"is_correct": true, "correct_option": 1, "explanation": "…", "progress": {"answered": 3, "total": 5, "completed": false}}
+200  {…, "late": true}                                                          // a past day's set (ADR-0004)
 ```
 Idempotent: same (student, question, set) → returns stored result, never duplicates.
+Past day's set (ADR-0004): a new answer counts only for a question **pending** on that day — the set is
+visible to the student's class, on or after they joined, not in the future (else 404 "daily set not found",
+the same body as an unknown set), inside the window `0 < today - set_date <= 7` (else 409 `day_expired`,
+"That day has closed. Refresh to get today's questions."), and the question is pending on it now (else 409
+`not_pending`, "This question doesn't count any more. Refresh to get today's questions."; installed feed
+builds show the message; due reviews are accepted for today's set only). Same transaction as today
+(submission + SRS + streak for **today**, never back-filled). `progress` is that day's
+(`completed` = nothing pending, so a replay after the day closed says `completed: true`); `late` = answered
+on a school day after `set_date` (`isLateSql`). Past-set answers (replays and refusals included) are capped
+at 300 per student per hour, checked before the window is loaded (after the set, question and
+stored-answer lookups): 429 `too_many_attempts` with `Retry-After`; today's
+set is never limited by it.
 
 **`GET /api/me`** → `{profile, streak: {current, best, last_active_date}, totals: {questions_answered, accuracy}}`
 
-**Practice (past days, ADR-0003)** — student only; never changes streaks, progress, SRS or reports.
-- `GET /api/practice/days?before=&limit=` → `{days: [{daily_set_id, date, answered, total, missed, practiced}], next_before}`
-  (newest first; days before the student joined or for other classes are not listed; `limit` 1-60, default 30).
-- `GET /api/practice/days/:setId` → `{daily_set_id, date, questions: [question + status: correct|wrong|missed]}`
-  (no answer key; 404 for today, future, other-class or pre-join days).
+**Past days: practice (ADR-0003) and pending questions (ADR-0004)** — student only. Practice never
+changes streaks, progress, SRS or reports; pending questions are answered through `POST /api/submissions`.
+One classifier (`classifyWindow`, `api/src/lib/practice.ts`) over the student's whole 7-day window,
+loaded once (`loadWindow`, `api/src/lib/past-days.ts`), decides answered / pending / missed for every
+endpoint below and for late submissions. Per past day and counted topic (topics on today's feed are
+left out): `target = min(5, servable)`; inside the window the days take, **oldest first**, the next
+unanswered questions the student has never answered (any set) or practised, so no question is pending
+on two days; the shortfall is missed. Outside the window nothing is pending. A day's missed list takes
+questions not pending on any window day first (pool order), then the rest. `loadWindow` reads only the
+student's answers in the loaded sets or on pool questions and their practice attempts on pool questions;
+the day list and late answers read the pool as `{id, sectionId}` only. The day list and day view share a
+cap of 600 reads per student per hour (429 `too_many_attempts`).
+- `GET /api/practice/days?before=&limit=` → `{days: [{daily_set_id, date, answered, total, missed, pending, practiced}], next_before}`
+  (newest first; days before the student joined or for other classes are not listed; `limit` 1-60, default 30;
+  `answered + pending + missed = total`; `pending` is a count, which questions it means can change between fetches).
+- `GET /api/practice/days/:setId` → `{daily_set_id, date, pending_until, sections, questions: [question + status: correct|wrong|pending|missed (+ review)]}`
+  (answered first with `review: {selected_option, self_eval (stored legacy value), correct_option, explanation, late}`,
+  then pending, then missed; no answer key on pending or missed; `pending_until` = `set_date + 7`, null outside the
+  window; `sections` = labels with `subject`; 404 for today, future, other-class or pre-join days).
 - `POST /api/practice/attempts` (same body as `/api/submissions`) → `{is_correct, correct_option, explanation}`;
-  409 `practice_today` for today's set, 400 when the question is not part of that day, 429 over 300 attempts/hour.
+  409 `practice_today` for today's set, 409 `answer_pending_first` for a question pending on any window day
+  (the message names that day), 400 when the question is not part of that day, 429 over 300 attempts/hour.
 
 ### Teacher endpoints
 
@@ -147,8 +176,26 @@ req {"date": "2026-08-02"?, "section_ids": ["…","…"]}   // date defaults to 
 
 **`GET /api/reports/participation?date=&class_section=`**
 ```json
-200 {"total_students": 40, "done": [{"id","name","answered","completed"}], "pending": [{"id","name"}]}
+200 {"total_students": 40, "done": [{"id","name","answered","completed","late"}], "pending": [{"id","name"}]}
 ```
+`late` (additive, ADR-0004): how many of `answered` came on a later school day; they still count toward the day.
+It counts distinct questions in the day's activated topics, as `answered` does.
+
+**`GET /api/calendar/day?date=`** also returns `late_answers` (additive): answers to that day's set given on a later
+school day (0 when nothing was activated). It counts every late row in the set (due reviews included), so it can
+differ from the sum of participation's `done[].late`. The month grid's `participation_pct` rises with late answers
+and carries no late flag; the flag is at day level only.
+
+**`GET /api/calendar/day/questions?date=`** (teacher only, read-only)
+```json
+200 {"date": "…", "sections": [{"id","section_no","name","chapter","subject",
+      "served_per_student": {"en": 5, "kn": 2, "both": 5}, "truncated": false, "questions": [TeacherQuestionDto…]}]}
+```
+Per activated topic: the questions students can be served now (enabled, published, STEMRI switch; every language),
+at most 200 per topic (`truncated` when there are more), and `min(5, servable)` per language preference.
+`sections: []` when nothing was activated. Three reads however many topics: the day's topics, one grouped count
+per (topic, language), one list capped per topic with `row_number()`. Gated by the teacher role only, not
+org-scoped, like the other teacher calendar routes (org milestone; ADR-0004 accepted risks).
 
 **`GET /api/reports/performance?section_id=&from=&to=`**
 ```json

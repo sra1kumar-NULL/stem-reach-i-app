@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { ErrorState } from '@/components/error-state';
 import { hapticFlip, hapticLight, hapticSuccess } from '@/components/haptics';
-import { RatingButtons, SHOW_ANSWER_BG, SHOW_ANSWER_FG, type RatingValue } from '@/components/student/rating-buttons';
+import { RatingButtons, type RatingValue } from '@/components/student/rating-buttons';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { useToast } from '@/components/toast';
 import { ZettelText } from '@/components/zettel-text';
@@ -15,8 +15,9 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { DateDisplay } from '@/components/ui/date-display';
 import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
+import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { getSelfStudyDb, normalizeDeckId, type LocalCard } from '@/lib/self-study-db';
 import { SQL } from '@/lib/self-study-owner';
@@ -32,6 +33,7 @@ export default function ReviewScreen() {
   const params = useLocalSearchParams<{ deckId?: string | string[] }>();
   const deckId = normalizeDeckId(params.deckId) ?? '';
   const ownerId = useSelfStudyOwner();
+  const theme = useTheme();
   const { showToast } = useToast();
   const [cards, setCards] = useState<LocalCard[]>([]);
   const [idx, setIdx] = useState(0);
@@ -165,7 +167,7 @@ export default function ReviewScreen() {
 
         {loading ? (
           <Box className="flex-1 items-center justify-center bg-background">
-            <ActivityIndicator size="large" color={Accents.primary} />
+            <ActivityIndicator size="large" color={theme.primary} />
           </Box>
         ) : !deckId ? (
           <Box className="flex-1 items-center justify-center gap-4 bg-background p-8">
@@ -231,8 +233,8 @@ export default function ReviewScreen() {
           <Box className="flex-1 rounded-3xl bg-card">
             <ScrollView contentContainerStyle={styles.cardBody} keyboardShouldPersistTaps="handled">
               <View style={styles.metaRow}>
-                <Box className="rounded-full bg-primary-soft px-2.5 py-1">
-                  <UIText className="text-xs font-extrabold uppercase tracking-wide text-primary-text" style={Type.bodyBold}>
+                <Box className="rounded-full bg-primary/15 px-2.5 py-1">
+                  <UIText className="text-xs uppercase tracking-wide text-primary-text" style={Type.bodyBold}>
                     📚 Deck card
                   </UIText>
                 </Box>
@@ -264,14 +266,14 @@ export default function ReviewScreen() {
                   variant="outline"
                   size="lg"
                   className="min-h-11 rounded-2xl"
-                  style={{ backgroundColor: SHOW_ANSWER_BG, borderColor: SHOW_ANSWER_BG }}
+                  style={{ backgroundColor: theme.reveal, borderColor: theme.reveal }}
                   onPress={reveal}
                   accessibilityRole="button"
                   accessibilityLabel="Show answer"
                   accessibilityState={{ expanded: revealed }}
                   accessibilityHint="Shows the back of the card"
                 >
-                  <ButtonText style={{ ...Type.bodyBold, color: SHOW_ANSWER_FG }}>👀 Show Answer</ButtonText>
+                  <ButtonText style={{ ...Type.bodyBold, color: theme.onReveal }}>👀 Show Answer</ButtonText>
                 </Button>
               )}
 

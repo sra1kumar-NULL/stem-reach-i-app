@@ -445,7 +445,7 @@ export default function QuestionEditorScreen() {
       <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
         <TopBar title={title} onBack={goBack} />
         {loadState === 'loading' ? (
-          <ActivityIndicator style={{ marginTop: 48 }} size="large" color={Accents.primary} accessibilityLabel="Loading question" />
+          <ActivityIndicator style={{ marginTop: 48 }} size="large" color={theme.primary} accessibilityLabel="Loading question" />
         ) : loadState === 'error' ? (
           <ErrorState message={loadError} onRetry={init} />
         ) : (
@@ -690,7 +690,7 @@ export default function QuestionEditorScreen() {
               accessibilityRole="button"
               accessibilityState={{ expanded: symbolsOpen }}
               accessibilityLabel={symbolsOpen ? 'Hide symbols' : 'Show symbols'}
-              style={[styles.symBtn, { borderColor: symbolsOpen ? Accents.primary : Accents.border, backgroundColor: symbolsOpen ? Accents.primarySoft : 'transparent' }]}
+              style={[styles.symBtn, { borderColor: symbolsOpen ? theme.primary : Accents.border, backgroundColor: symbolsOpen ? theme.primarySoft : 'transparent' }]}
             >
               <Text style={[Type.bodyBold, { color: theme.primaryText, fontSize: 18 }]}>Σ</Text>
             </Pressable>
@@ -709,7 +709,7 @@ export default function QuestionEditorScreen() {
                 accessibilityState={{ disabled: busy != null, busy: busy === 'another' }}
                 className={`min-h-11 flex-1 rounded-xl ${busy != null ? 'opacity-50' : ''}`}
               >
-                {busy === 'another' ? <ActivityIndicator color={Accents.primary} /> : null}
+                {busy === 'another' ? <ActivityIndicator color={theme.primary} /> : null}
                 <ButtonText style={Type.bodyBold}>Save &amp; add another</ButtonText>
               </Button>
             ) : null}
@@ -721,7 +721,7 @@ export default function QuestionEditorScreen() {
               accessibilityState={{ disabled: busy != null, busy: busy === 'save' }}
               className={`min-h-11 rounded-xl ${id ? 'flex-1' : ''} ${busy != null ? 'opacity-50' : ''}`}
             >
-              {busy === 'save' ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+              {busy === 'save' ? <ActivityIndicator color={theme.onPrimary} /> : null}
               <ButtonText style={Type.bodyBold}>Save</ButtonText>
             </Button>
           </View>
@@ -785,7 +785,7 @@ function TopBar({ title, onBack, onMenu, menuOpen }: { title: string; onBack: ()
   return (
     <View style={styles.topBar}>
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn}>
-        <Ionicons name="chevron-back" size={22} color={Accents.primary} />
+        <Ionicons name="chevron-back" size={22} color={theme.primary} />
         <Text style={[Type.bodyBold, { color: theme.primaryText, fontSize: 17 }]}>Back</Text>
       </Pressable>
       <Text accessibilityRole="header" numberOfLines={1} style={[Type.heading, styles.topTitle, { color: theme.text }]}>

@@ -36,7 +36,7 @@ export function SymbolToolbar({ onInsert, targetLabel }: Props) {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${g.title} symbols`}
-              style={[styles.tab, { backgroundColor: on ? Accents.primarySoft : 'transparent', borderColor: on ? Accents.primary : 'transparent' }]}
+              style={[styles.tab, { backgroundColor: on ? theme.primarySoft : 'transparent', borderColor: on ? theme.primary : 'transparent' }]}
             >
               <Text style={[Type.bodyBold, styles.tabText, { color: on ? theme.primaryText : theme.text }]}>{g.title}</Text>
             </Pressable>

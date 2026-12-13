@@ -13,6 +13,7 @@ import {
 import { type AnswerBody, type AnswerResult, QuestionCard } from '@/components/question-card';
 import { FeedNav, type NextKind } from '@/components/student/feed-nav';
 import {
+  canFinishEarly,
   createQueue,
   uniqueById,
   type FeedQueue,
@@ -24,6 +25,8 @@ import {
   stepIndex,
   stripItems,
 } from '@/lib/feed-queue';
+import type { SubjectKey } from '@/lib/subject';
+import { topicCounts, type TopicCounts } from '@/lib/summary';
 import type { QuestionDto } from '@stemreach/core';
 
 /** Visible strip of the next card under the current one (px at font scale 1). */
@@ -32,6 +35,8 @@ const PEEK_BASE = 28;
 export interface PagerStats {
   correct: number;
   attempted: number;
+  /** The same answers per section (display only: the summary's topic rows). */
+  bySection: TopicCounts;
 }
 
 interface Remembered {
@@ -43,11 +48,18 @@ interface Props<Q extends QuestionDto> {
   questions: Q[];
   /** Meta line on each card, e.g. "Electricity · Card 2 of 12". */
   labelFor: (question: Q, index: number, count: number) => string;
+  /** Subject colour for a card's chip, answered dot and confetti (default primary; see lib/subject.ts). */
+  subjectFor?: (question: Q) => SubjectKey;
   onSubmit: (questionId: string, body: AnswerBody) => Promise<AnswerResult>;
   /** Called once per card, the first time it is answered this session. */
   onAnswered?: (questionId: string, isCorrect: boolean) => void;
   /** Every card answered and the student moved on (card Next/Finish, or the bar's Finish). */
   onFinish: (stats: PagerStats) => void;
+  /**
+   * Offers "Finish for today" in the bar once at least one card is answered and some are left;
+   * called with this session's stats when it is pressed (the parent confirms and navigates).
+   */
+  onFinishEarly?: (stats: PagerStats) => void;
   /** A real forward swipe by the student (not a button or keyboard move). */
   onSwipe?: () => void;
   /** Current card index, for parents that show cues. */
@@ -68,9 +80,11 @@ interface Props<Q extends QuestionDto> {
 export function QuestionPager<Q extends QuestionDto>({
   questions,
   labelFor,
+  subjectFor,
   onSubmit,
   onAnswered,
   onFinish,
+  onFinishEarly,
   onSwipe,
   onIndexChange,
   paused,
@@ -100,12 +114,28 @@ export function QuestionPager<Q extends QuestionDto>({
     onIndexChange?.(current);
   }, [current, onIndexChange]);
 
+  const sectionOf = useMemo(() => new Map(cards.map((q) => [q.id, q.section_id] as const)), [cards]);
+  const sectionOfRef = useRef(sectionOf);
+  sectionOfRef.current = sectionOf;
+
+  const sessionStats = useCallback((): PagerStats => {
+    const answered = Object.entries(resultsRef.current);
+    const bySection = topicCounts(
+      answered.flatMap(([id, r]) => {
+        const sectionId = sectionOfRef.current.get(id);
+        return sectionId ? [{ sectionId, correct: r.result.is_correct }] : [];
+      }),
+    );
+    return { correct: answered.filter(([, r]) => r.result.is_correct).length, attempted: answered.length, bySection };
+  }, []);
+
   const finish = useCallback(() => {
     if (finishedRef.current) return;
     finishedRef.current = true;
-    const answered = Object.values(resultsRef.current);
-    onFinish({ correct: answered.filter((r) => r.result.is_correct).length, attempted: answered.length });
-  }, [onFinish]);
+    onFinish(sessionStats());
+  }, [onFinish, sessionStats]);
+
+  const finishEarly = useCallback(() => onFinishEarly?.(sessionStats()), [onFinishEarly, sessionStats]);
 
   /** Button, strip, keyboard and auto-advance moves: not counted as a swipe. */
   const goTo = useCallback((index: number) => {
@@ -187,8 +217,25 @@ export function QuestionPager<Q extends QuestionDto>({
     [itemHeight, onSwipe],
   );
 
+  // The bar grows when "Finish for today" appears, so every card gets shorter: keep the current
+  // card aligned to the top instead of leaving the list part-way between two cards.
+  const shownHeightRef = useRef(itemHeight);
+  useEffect(() => {
+    if (shownHeightRef.current === itemHeight) return;
+    shownHeightRef.current = itemHeight;
+    if (currentRef.current === 0) return;
+    programmaticRef.current = true;
+    const t = setTimeout(() => {
+      programmaticRef.current = false;
+    }, 300);
+    listRef.current?.scrollToOffset({ offset: currentRef.current * itemHeight, animated: false });
+    return () => clearTimeout(t);
+  }, [itemHeight]);
+
   const count = queue.order.length;
-  const items = useMemo(() => stripItems(queue, current), [queue, current]);
+  const subjectById = useMemo(() => new Map(cards.map((q) => [q.id, subjectFor?.(q) ?? 'primary'] as const)), [cards, subjectFor]);
+  const items = useMemo(() => stripItems(queue, current, (id) => subjectById.get(id) ?? 'primary'), [queue, current, subjectById]);
+  const earlyOk = onFinishEarly != null && canFinishEarly(queue);
 
   return (
     <View style={styles.root}>
@@ -213,6 +260,7 @@ export function QuestionPager<Q extends QuestionDto>({
                 <QuestionCard
                   question={question}
                   label={labelFor(question, index, count)}
+                  subject={subjectFor?.(question) ?? 'primary'}
                   isLast={isComplete(queue)}
                   initialResult={remembered?.result}
                   initialSelected={remembered?.selected}
@@ -245,6 +293,7 @@ export function QuestionPager<Q extends QuestionDto>({
         onNext={onNext}
         canPrev={current > 0}
         nextKind={nextKind}
+        onFinishEarly={earlyOk ? finishEarly : undefined}
       />
     </View>
   );

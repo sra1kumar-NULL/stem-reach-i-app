@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { subjectColors, subjectIcon, subjectKey, subjectLabel as subjectName } from '@/lib/subject';
 import { chapterSelection, type ChapterGroup } from '@/lib/teacher-home';
 import { TopicCard } from './topic-card';
 
@@ -16,14 +17,15 @@ interface Props {
   onToggleChapter: (group: ChapterGroup) => void;
 }
 
-const SUBJECT_LABEL: Record<string, string> = { physics: 'Physics', chemistry: 'Chemistry', biology: 'Biology', maths: 'Maths' };
-const subjectLabel = (s: string) => SUBJECT_LABEL[s] ?? s.charAt(0).toUpperCase() + s.slice(1);
+/** The whitelist name; a subject this build does not know is shown as sent (its colour stays primary). */
+const subjectLabel = (s: string) => subjectName(subjectKey(s)) ?? s.charAt(0).toUpperCase() + s.slice(1);
 
 export function ChapterSection({ group, selected, todaySections, defaultCollapsed, onToggleTopic, onToggleChapter }: Props) {
   const theme = useTheme();
   const [open, setOpen] = useState(!defaultCollapsed);
   const sel = chapterSelection(group, selected);
   const allOn = sel.state === true;
+  const subject = subjectKey(group.subject);
 
   return (
     <View style={styles.section}>
@@ -38,6 +40,7 @@ export function ChapterSection({ group, selected, todaySections, defaultCollapse
           style={({ pressed }) => [styles.headMain, pressed && { opacity: 0.7 }]}
         >
           <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={theme.textSecondary} />
+          <Ionicons name={subjectIcon(subject)} size={18} color={theme[subjectColors(subject).text]} accessible={false} />
           <View style={styles.headText}>
             <Text style={[styles.chapter, { color: theme.text }]} numberOfLines={2}>
               {group.name}
@@ -65,6 +68,7 @@ export function ChapterSection({ group, selected, todaySections, defaultCollapse
               key={t.id}
               topic={t}
               chapterName={group.name}
+              subject={subject}
               selected={selected.has(t.id)}
               wasActive={todaySections.has(t.id)}
               onToggle={onToggleTopic}

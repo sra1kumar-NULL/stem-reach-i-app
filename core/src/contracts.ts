@@ -114,6 +114,8 @@ export const SectionDto = z.object({
   section_no: z.string(),
   name: z.string(),
   chapter: z.string(),
+  /** The chapter's subject (additive; older API builds omit it, clients fall back to a neutral colour). */
+  subject: SUBJECT.optional(),
 });
 export type SectionDto = z.infer<typeof SectionDto>;
 
@@ -234,6 +236,11 @@ export const SubmissionResponse = z.object({
   correct_option: z.number().int().min(0).max(3).nullable(),
   explanation: z.string().nullable(),
   progress: ProgressDto,
+  /**
+   * Additive (ADR-0004): sent for answers to a past day's set; true when the
+   * answer came after that day (school timezone). Absent for today's set.
+   */
+  late: z.boolean().optional(),
 });
 export type SubmissionResponse = z.infer<typeof SubmissionResponse>;
 
@@ -327,7 +334,16 @@ export type ActivationResponse = z.infer<typeof ActivationResponse>;
 
 export const ParticipationReport = z.object({
   total_students: z.number().int(),
-  done: z.array(z.object({ id: z.string().uuid(), name: z.string(), answered: z.number().int(), completed: z.boolean() })),
+  done: z.array(
+    z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      answered: z.number().int(),
+      completed: z.boolean(),
+      /** Additive (ADR-0004): how many of `answered` came after the day (school timezone). */
+      late: z.number().int().min(0).optional(),
+    }),
+  ),
   pending: z.array(z.object({ id: z.string().uuid(), name: z.string() })),
 });
 export type ParticipationReport = z.infer<typeof ParticipationReport>;
@@ -570,8 +586,32 @@ export const CalendarDayResponse = z.object({
   activated_sections: z.array(ActivatedSectionDto),
   questions_created: z.array(TeacherQuestionDto),
   participation: z.object({ answered_students: z.number().int(), total_students: z.number().int() }).nullable(),
+  /** Additive (ADR-0004): answers to this day's set given on a later day (school timezone); 0 when nothing was activated. */
+  late_answers: z.number().int().min(0).optional(),
 });
 export type CalendarDayResponse = z.infer<typeof CalendarDayResponse>;
+
+/** GET /api/calendar/day/questions?date= — teacher only, read-only. */
+export const DayQuestionsQuery = CalendarDayQuery;
+export type DayQuestionsQuery = z.infer<typeof DayQuestionsQuery>;
+/**
+ * One activated topic of a day: the questions students can be served from it
+ * (servable now, every language, capped per topic) and how many each language
+ * preference is served per student (min(5, servable in that language)).
+ */
+export const DayQuestionsSectionDto = SectionDto.extend({
+  served_per_student: z.object({ en: z.number().int().min(0), kn: z.number().int().min(0), both: z.number().int().min(0) }),
+  /** True when the topic has more servable questions than are listed. */
+  truncated: z.boolean(),
+  questions: z.array(TeacherQuestionDto),
+});
+export type DayQuestionsSectionDto = z.infer<typeof DayQuestionsSectionDto>;
+/** `sections` is empty when nothing was activated that day. */
+export const DayQuestionsResponse = z.object({
+  date: ISO_DATE,
+  sections: z.array(DayQuestionsSectionDto),
+});
+export type DayQuestionsResponse = z.infer<typeof DayQuestionsResponse>;
 
 export const ActivationRangeQuery = z.object({ from: ISO_DATE, to: ISO_DATE });
 export type ActivationRangeQuery = z.infer<typeof ActivationRangeQuery>;
@@ -647,7 +687,11 @@ export const PracticeDaysQuery = z.object({
 });
 export type PracticeDaysQuery = z.infer<typeof PracticeDaysQuery>;
 
-/** One past day the student could see. `missed` comes from daily submissions only; practice shows as `practiced`. */
+/**
+ * One past day the student could see. Counts come from daily submissions only;
+ * practice shows as `practiced`. `answered + pending + missed = total`
+ * (ADR-0004; an API older than ADR-0004 sends no `pending`).
+ */
 export const PracticeDayDto = z.object({
   daily_set_id: z.string().uuid(),
   date: ISO_DATE,
@@ -655,7 +699,14 @@ export const PracticeDayDto = z.object({
   answered: z.number().int().min(0),
   /** The day's target with today's servable questions (min(5, servable) per topic). */
   total: z.number().int().min(0),
+  /** Missed and expired, or not answerable any more (ADR-0004). Before ADR-0004: everything not answered. */
   missed: z.number().int().min(0),
+  /**
+   * Additive (ADR-0004): questions still unanswered that count when answered
+   * before the day's `pending_until`. A count, not a list: which questions they
+   * are can change between fetches.
+   */
+  pending: z.number().int().min(0).optional(),
   /** Distinct questions of that day the student has practised. */
   practiced: z.number().int().min(0),
 });
@@ -668,17 +719,43 @@ export const PracticeDaysResponse = z.object({
 });
 export type PracticeDaysResponse = z.infer<typeof PracticeDaysResponse>;
 
-export const PRACTICE_STATUS = z.enum(["correct", "wrong", "missed"]);
+/** `pending` (additive, ADR-0004): unanswered and still counts if answered through POST /api/submissions. */
+export const PRACTICE_STATUS = z.enum(["correct", "wrong", "missed", "pending"]);
 export type PracticeStatus = z.infer<typeof PRACTICE_STATUS>;
 
+/**
+ * The student's stored answer to an answered question, for review. Only on
+ * `correct` / `wrong` items, never on `pending` or `missed` (no answer key
+ * before answering). `self_eval` is the stored legacy value for flashcards
+ * (`got_it` / `need_practice`); the precise grade lives in spaced repetition.
+ */
+export const PracticeAnswerReview = z.object({
+  /** MCQ only; null for flashcards. */
+  selected_option: z.number().int().min(0).max(3).nullable(),
+  /** Flashcards only; null for MCQs. */
+  self_eval: z.enum(["got_it", "need_practice"]).nullable(),
+  correct_option: z.number().int().min(0).max(3).nullable(),
+  explanation: z.string().nullable(),
+  /** Answered after the day (school timezone). */
+  late: z.boolean(),
+});
+export type PracticeAnswerReview = z.infer<typeof PracticeAnswerReview>;
+
 /** A question as served for practice: same fields as the feed (no answer key) plus how the student did that day. */
-export const PracticeQuestionDto = QuestionDto.extend({ status: PRACTICE_STATUS });
+export const PracticeQuestionDto = QuestionDto.extend({ status: PRACTICE_STATUS, review: PracticeAnswerReview.optional() });
 export type PracticeQuestionDto = z.infer<typeof PracticeQuestionDto>;
 
 export const PracticeDayResponse = z.object({
   daily_set_id: z.string().uuid(),
   date: ISO_DATE,
   questions: z.array(PracticeQuestionDto),
+  /**
+   * Additive (ADR-0004): the last day (school timezone) `pending` questions of
+   * this day count when answered; null once the day is outside the window.
+   */
+  pending_until: ISO_DATE.nullable().optional(),
+  /** Additive: labels (with subject) for the topics of the listed questions. */
+  sections: z.array(SectionDto).optional(),
 });
 export type PracticeDayResponse = z.infer<typeof PracticeDayResponse>;
 

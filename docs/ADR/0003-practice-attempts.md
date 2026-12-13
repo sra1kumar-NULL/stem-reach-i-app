@@ -1,6 +1,8 @@
 # 0003 — Practice attempts live apart from daily submissions
 
-Status: **Accepted** · Date: 2026-12-05 · Supersedes: nothing · Superseded by: nothing
+Status: **Accepted** · Date: 2026-12-05 · Supersedes: nothing · Superseded in part by: [0004](0004-pending-late-answers.md)
+(inside the 7-day window late answers to pending questions now count; this ADR still governs older days,
+the practice table, its endpoints, rate limit and the today exclusion)
 
 ## Context
 

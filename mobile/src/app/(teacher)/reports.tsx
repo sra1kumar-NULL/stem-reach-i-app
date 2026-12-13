@@ -9,9 +9,9 @@ import { FilterChip } from '@/components/teacher-home/filter-chip';
 import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { AnimatedBar } from '@/components/ui/animated-bar';
 import { Box } from '@/components/ui/box';
-import { Heading } from '@/components/ui/heading';
+import { TabHeader } from '@/components/headers';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { addDays } from '@/lib/sm2';
@@ -77,11 +77,7 @@ export default function ReportsScreen() {
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
         {/* Tab root: no Back link. */}
-        <View style={styles.headerRow}>
-          <Heading style={[Type.heading, styles.title]} accessibilityRole="header">
-            Performance
-          </Heading>
-        </View>
+        <TabHeader title="Performance" />
 
         <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="Time range">
           {RANGES.map(({ key, label }) => (
@@ -90,18 +86,18 @@ export default function ReportsScreen() {
         </View>
 
         {loading ? (
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => load(range)} />
         ) : (
           <FlatList
             data={report?.per_section ?? []}
             keyExtractor={(s) => s.section_id}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(range, true)} tintColor={Accents.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(range, true)} tintColor={theme.primary} />}
             renderItem={({ item }) => {
               const pct = item.attempts > 0 ? item.accuracy * 100 : 0;
               const color = item.attempts > 0 ? accuracyColor(pct) : Accents.border;
-              const badgeBg = item.attempts > 0 ? color : Nord.nord2;
+              const badgeBg = item.attempts > 0 ? color : theme.backgroundSelected;
               return (
                 <Box className="bg-card rounded-2xl p-3.5 mt-2.5 gap-2.5">
                   <View style={styles.sectionHead}>
@@ -144,12 +140,12 @@ export default function ReportsScreen() {
                 </UIText>
                 {students.map((s, i) => {
                   const answered = s.questions_answered > 0;
-                  const accColor = answered ? accuracyColor(s.avg_accuracy * 100) : Nord.nord2;
+                  const accColor = answered ? accuracyColor(s.avg_accuracy * 100) : theme.backgroundSelected;
                   const avColor = avatarColor(s.id);
                   return (
                     <Box key={s.id} className="bg-card flex-row items-center gap-3 rounded-2xl p-3">
                       <Avatar className="rounded-full" style={[styles.avatar, { backgroundColor: avColor }]}>
-                        <AvatarFallbackText className="font-extrabold" style={[styles.avatarText, { color: AVATAR_FG }]}>
+                        <AvatarFallbackText style={[styles.avatarText, { color: AVATAR_FG }]}>
                           {initials(s.name)}
                         </AvatarFallbackText>
                       </Avatar>
@@ -169,7 +165,7 @@ export default function ReportsScreen() {
                 })}
                 {students.length === 0 && (
                   <UIText className="text-sm text-muted-foreground text-center p-4" style={Type.body}>
-                    No answers in this range yet — ask students to start their revision! 🚀
+                    No answers in this range yet — ask students to start their revision.
                   </UIText>
                 )}
               </Box>
@@ -189,8 +185,6 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16, gap: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { fontSize: 28, lineHeight: 34 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   statsRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   statValue: { ...Type.headingBold, fontSize: 22 },
@@ -198,10 +192,8 @@ const styles = StyleSheet.create({
   sectionTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   pctBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
   pctBadgeText: { ...Type.headingBold, fontSize: 14 },
-  barTrack: { height: 8, borderRadius: 4, backgroundColor: Accents.track },
-  barFill: { height: 8, borderRadius: 4 },
   avatar: {},
-  avatarText: { fontSize: 15 },
+  avatarText: { ...Type.bodyBold, fontSize: 15 },
   accuracyChip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   accuracyChipText: { ...Type.headingBold, fontSize: 13 },
 });

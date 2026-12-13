@@ -14,18 +14,17 @@ import {
   updateSection,
 } from '@/api/catalog';
 import { ApiError, getSyllabus } from '@/api/client';
-import { BackButton } from '@/components/back-button';
+import { PushedHeader } from '@/components/headers';
 import { ConfirmSheet } from '@/components/confirm-sheet';
 import { ErrorState } from '@/components/error-state';
 import { FormSheet } from '@/components/form-sheet';
 import { useToast } from '@/components/toast';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
-import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, onAccent, Type } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toFriendlyError } from '@/lib/friendly-error';
 import { deleteBlockedHint, formatQuestionCounts } from '@/lib/question-editor';
@@ -129,21 +128,18 @@ export default function CatalogScreen() {
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <BackButton fallback={'/(teacher)' as Href} />
-          <Heading className="text-2xl" style={Type.heading} accessibilityRole="header">
-            Chapters and topics
-          </Heading>
+          <PushedHeader title="Chapters and topics" fallback={'/(teacher)' as Href} />
           <UIText className="text-sm text-muted-foreground" style={Type.body}>
             Organise what students revise. Live questions are published and active, so students can get them. Hidden ones are drafts or archived. A chapter or topic can only be deleted when it is empty.
           </UIText>
 
           <View style={styles.actionRow}>
             <Button variant="default" className="min-h-11 rounded-2xl" onPress={() => setForm({ kind: 'chapter', chapter: null })}>
-              <Ionicons name="add" size={18} color={onAccent(Accents.primary)} />
+              <Ionicons name="add" size={18} color={theme.onPrimary} />
               <ButtonText style={Type.bodyBold}>Add chapter</ButtonText>
             </Button>
             <Link href={'/(teacher)/import' as Href} asChild>
-              <Button variant="outline" className="min-h-11 rounded-2xl" accessibilityRole="link">
+              <Button variant="ghost" className="min-h-11 rounded-2xl" accessibilityRole="link">
                 <ButtonText style={Type.bodyBold}>Import / export</ButtonText>
               </Button>
             </Link>
@@ -339,7 +335,8 @@ function SmallButton({
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.smallBtn,
-        { borderColor: danger ? Accents.danger : Accents.border, opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },
+        { opacity: disabled ? 0.35 : pressed ? 0.7 : 1 },
+        pressed && { backgroundColor: theme.backgroundSelected },
       ]}
     >
       <Ionicons name={icon} size={16} color={color} />
@@ -419,7 +416,7 @@ function TextField({
           maxLength={maxLength}
           autoFocus={autoFocus}
           className="px-3 py-2 text-base"
-          style={{ color: theme.text, fontFamily: Fonts.sans }}
+          style={{ color: theme.text, ...Type.body }}
         />
       </Input>
       {error ? (
@@ -481,7 +478,7 @@ function ChapterForm({
             <ButtonText style={Type.bodyBold}>Cancel</ButtonText>
           </Button>
           <Button variant="default" className={`min-h-11 flex-1 rounded-2xl ${busy ? 'opacity-50' : ''}`} onPress={() => void submit()} disabled={busy} accessibilityState={{ busy }}>
-            {busy ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+            {busy ? <ActivityIndicator color={theme.onPrimary} /> : null}
             <ButtonText style={Type.bodyBold}>{chapter ? 'Save' : 'Add'}</ButtonText>
           </Button>
         </>
@@ -501,9 +498,9 @@ function ChapterForm({
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={cap(s)}
-                style={[styles.chip, { borderColor: on ? Accents.primary : Accents.border, backgroundColor: on ? Accents.primary : 'transparent' }]}
+                style={[styles.chip, { borderColor: on ? theme.primary : Accents.border, backgroundColor: on ? theme.primary : 'transparent' }]}
               >
-                <Text style={[styles.chipText, { color: on ? onAccent(Accents.primary) : theme.text }]}>{cap(s)}</Text>
+                <Text style={[styles.chipText, { color: on ? theme.onPrimary : theme.text }]}>{cap(s)}</Text>
               </Pressable>
             );
           })}
@@ -533,6 +530,7 @@ function TopicForm({
   onSwitchSaved: () => Promise<void>;
   onSwitchError: (message: string) => void;
 }) {
+  const theme = useTheme();
   // Optimistic STEMRI switch; reverted (with a toast) if the save fails.
   const [includeDefault, setIncludeDefault] = useState(topic?.include_default ?? true);
   const [switchBusy, setSwitchBusy] = useState(false);
@@ -590,7 +588,7 @@ function TopicForm({
             <ButtonText style={Type.bodyBold}>Cancel</ButtonText>
           </Button>
           <Button variant="default" className={`min-h-11 flex-1 rounded-2xl ${busy ? 'opacity-50' : ''}`} onPress={() => void submit()} disabled={busy} accessibilityState={{ busy }}>
-            {busy ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+            {busy ? <ActivityIndicator color={theme.onPrimary} /> : null}
             <ButtonText style={Type.bodyBold}>{topic ? 'Save' : 'Add'}</ButtonText>
           </Button>
         </>
@@ -612,7 +610,7 @@ function TopicForm({
             value={includeDefault}
             onValueChange={(v) => void toggleDefault(v)}
             disabled={switchBusy || busy}
-            trackColor={{ true: Accents.primary, false: Accents.track }}
+            trackColor={{ true: theme.primary, false: theme.track }}
             accessibilityRole="switch"
             accessibilityLabel="Include STEMRI questions"
             accessibilityHint="Off means only questions written by teachers are served in this topic."
@@ -639,8 +637,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 12,
-    borderWidth: 1,
+    paddingHorizontal: 10,
     borderRadius: 12,
   },
   smallBtnText: { ...Type.bodyBold, fontSize: 13 },

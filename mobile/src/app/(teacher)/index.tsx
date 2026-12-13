@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { activate, getActivations, getSyllabus } from '@/api/client';
+import { activate, getActivations, getParticipation, getSyllabus } from '@/api/client';
 import { getStudentSections } from '@/api/students';
 import { ErrorState } from '@/components/error-state';
 import { ActionBar } from '@/components/teacher-home/action-bar';
@@ -26,7 +26,9 @@ import { Text as UIText } from '@/components/ui/text';
 import { useToast } from '@/components/toast';
 import { Accents, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { dayQuestionsHref } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
+import { participationSplit, type ParticipationSplit } from '@/lib/reports';
 import {
   buildGroups,
   dateFromIso,
@@ -61,6 +63,8 @@ export default function ActivateScreen() {
   const [sections, setSections] = useState<string[]>([]);
   /** Which cohorts will receive the activation. Empty = all students. */
   const [selectedCohorts, setSelectedCohorts] = useState<string[]>([]);
+  /** Today's done / started / not yet for the class overview bar; null until loaded or when it cannot be. */
+  const [split, setSplit] = useState<ParticipationSplit | null>(null);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const activeRef = useRef(todaySections);
@@ -71,7 +75,16 @@ export default function ActivateScreen() {
    * (Re)loads the syllabus + today's activation. Runs on every focus so a topic added or a question published in
    * another tab shows here; unsaved selection edits survive a background reload (see `reconcileSelection`).
    */
+  const loadSplit = useCallback(() => {
+    // Best effort and separate: the overview bar never blocks or fails the activation screen. A failed
+    // load hides the bar rather than leaving an earlier day's or pre-activation split on screen.
+    getParticipation()
+      .then((r) => setSplit(participationSplit(r)))
+      .catch(() => setSplit(null));
+  }, []);
+
   const load = useCallback((isRefresh = false) => {
+    loadSplit();
     if (!loadedOnce.current || isRefresh) setError(null);
     if (isRefresh) setRefreshing(true);
     Promise.all([getSyllabus(), getActivations(), getStudentSections()])
@@ -97,7 +110,7 @@ export default function ActivateScreen() {
         if (!loadedOnce.current || isRefresh) setError(toFriendlyError(e, 'Could not load the syllabus.'));
       })
       .finally(() => setRefreshing(false));
-  }, []);
+  }, [loadSplit]);
 
   useFocusEffect(useCallback(() => load(), [load]));
 
@@ -132,6 +145,7 @@ export default function ActivateScreen() {
       showToast(`Revision activated for ${res.date} — ${plural(res.sections.length, 'topic')}, ${liveQuestions(total)}!`);
       setTodaySections(new Set(res.sections.map((s) => s.id)));
       setTodayQuestions(total);
+      loadSplit();
     } catch (e) {
       showToast(toFriendlyError(e, 'Activation failed. Please try again.'), 'error');
     } finally {
@@ -158,7 +172,7 @@ export default function ActivateScreen() {
           style={styles.flex}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={Accents.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
         >
           <View style={styles.header}>
             <Text style={[styles.date, { color: theme.textSecondary }]}>{headerDate(schoolDate ? dateFromIso(schoolDate) : new Date())}</Text>
@@ -178,6 +192,18 @@ export default function ActivateScreen() {
                 </Text>
               </View>
             )}
+            {hasActivation && schoolDate ? (
+              <Pressable
+                onPress={() => router.push(dayQuestionsHref(schoolDate) as Href)}
+                accessibilityRole="link"
+                accessibilityLabel="See today's questions"
+                style={({ pressed }) => [styles.dayLink, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="list-outline" size={18} color={theme.primaryText} accessible={false} />
+                <Text style={[styles.dayLinkText, { color: theme.primaryText }]}>See today&apos;s questions</Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.primaryText} accessible={false} />
+              </Pressable>
+            ) : null}
           </View>
 
           {error && <ErrorState message={error} onRetry={() => load()} />}
@@ -218,26 +244,26 @@ export default function ActivateScreen() {
               <Text style={[styles.cohortLabel, { color: theme.textSecondary }]}>Who sees this?</Text>
               <View style={styles.cohortChips} accessibilityRole="radiogroup" accessibilityLabel="Target students">
                 <Pressable
-                  style={[styles.cohortChip, { borderColor: Accents.border }, selectedCohorts.length === 0 && { backgroundColor: Accents.primary, borderColor: Accents.primary }]}
+                  style={[styles.cohortChip, { borderColor: Accents.border }, selectedCohorts.length === 0 && { backgroundColor: theme.primary, borderColor: theme.primary }]}
                   onPress={() => setSelectedCohorts([])}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selectedCohorts.length === 0 }}
                   accessibilityLabel="All students"
                 >
-                  <Text style={[styles.cohortChipText, { color: selectedCohorts.length === 0 ? '#fff' : theme.text }]}>All students</Text>
+                  <Text style={[styles.cohortChipText, { color: selectedCohorts.length === 0 ? theme.onPrimary : theme.text }]}>All students</Text>
                 </Pressable>
                 {sections.map((s) => {
                   const active = selectedCohorts.includes(s);
                   return (
                     <Pressable
                       key={s}
-                      style={[styles.cohortChip, { borderColor: Accents.border }, active && { backgroundColor: Accents.primary, borderColor: Accents.primary }]}
+                      style={[styles.cohortChip, { borderColor: Accents.border }, active && { backgroundColor: theme.primary, borderColor: theme.primary }]}
                       onPress={() => setSelectedCohorts((prev) => prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s])}
                       accessibilityRole="checkbox"
                       accessibilityState={{ checked: active }}
                       accessibilityLabel={`Target ${s}`}
                     >
-                      <Text style={[styles.cohortChipText, { color: active ? '#fff' : theme.text }]}>{s}</Text>
+                      <Text style={[styles.cohortChipText, { color: active ? theme.onPrimary : theme.text }]}>{s}</Text>
                     </Pressable>
                   );
                 })}
@@ -245,7 +271,7 @@ export default function ActivateScreen() {
             </View>
           )}
 
-          <ClassOverview />
+          <ClassOverview split={split} />
         </ScrollView>
 
         <ActionBar topics={totals.topics} questions={totals.questions} hasActivation={hasActivation} changed={isChanged} busy={busy} onPress={save} />
@@ -289,6 +315,8 @@ const styles = StyleSheet.create({
   date: { ...Type.bodySemi, fontSize: 13 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   status: { ...Type.bodyBold, fontSize: 14 },
+  dayLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  dayLinkText: { ...Type.bodyBold, fontSize: 14 },
   empty: { alignItems: 'center', gap: 8, borderRadius: 16, padding: 24 },
   emptyTitle: { ...Type.heading, fontSize: 18 },
   emptyBody: { ...Type.body, fontSize: 14, textAlign: 'center', marginBottom: 6 },

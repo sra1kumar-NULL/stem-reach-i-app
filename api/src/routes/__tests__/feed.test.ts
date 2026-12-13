@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import type { FeedResponse } from "@stemreach/core";
 import { fakeCtx, fakeDb, harness } from "../../test-utils.js";
+import { spyDb } from "../../test-spy.js";
 import * as feed from "../feed.js";
 
 const SET = "55555555-5555-4555-8555-555555555555";
@@ -52,4 +53,23 @@ test("no set today → empty feed", async () => {
   const res = await harness(feed.routes(fakeCtx(db)), "student").request("/today");
   const body = (await res.json()) as FeedResponse;
   assert.equal(body.empty, true);
+});
+
+test("section labels carry the chapter's subject (selected from chapters, passed through)", async () => {
+  const spy = spyDb([
+    [{ id: SET, setDate: "2026-10-03" }],
+    [],
+    [{ id: SEC }],
+    [],
+    [{ sectionId: SEC, count: 0 }],
+    [],
+    [{ question: reviewCard, review: {} }],
+    [{ questionId: Q }],
+    [],
+    [{ id: OTHER_SEC, section_no: "11.2", name: "Earlier", chapter: "Electricity", subject: "physics" }],
+  ]);
+  const res = await harness(feed.routes(fakeCtx(spy.db)), "student").request("/today");
+  const body = (await res.json()) as FeedResponse;
+  assert.deepEqual(Object.keys(spy.selects.at(-1) ?? {}).sort(), ["chapter", "id", "name", "section_no", "subject"]);
+  assert.equal(body.sections[0]?.subject, "physics");
 });

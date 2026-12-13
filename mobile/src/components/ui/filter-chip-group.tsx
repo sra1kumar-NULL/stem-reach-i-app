@@ -34,18 +34,18 @@ export function FilterChipGroup<T extends string>({ options, value, onChange, ac
             style={({ pressed }) => [
               styles.chip,
               {
-                borderColor: selected ? Accents.primary : Accents.border,
-                backgroundColor: selected ? Accents.primary : 'transparent',
+                borderColor: selected ? theme.primary : Accents.border,
+                backgroundColor: selected ? theme.primary : 'transparent',
               },
               pressed && { opacity: 0.7 },
             ]}
           >
-            {selected ? <Ionicons name="checkmark" size={16} color={onAccent(Accents.primary)} /> : null}
+            {selected ? <Ionicons name="checkmark" size={16} color={theme.onPrimary} /> : null}
             <Text
               style={[
                 Type.bodyBold,
                 styles.text,
-                { color: selected ? onAccent(Accents.primary) : theme.text },
+                { color: selected ? theme.onPrimary : theme.text },
               ]}
             >
               {opt.label}

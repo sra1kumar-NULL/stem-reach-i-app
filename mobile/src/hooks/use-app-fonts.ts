@@ -1,8 +1,11 @@
-import { useFonts } from 'expo-font';
+import { useFonts, type FontSource } from 'expo-font';
+
+import type { NativeFamily } from '@/constants/typography';
 
 /**
- * Native: registers only the font files the app actually uses (deep imports,
- * not the package barrel, so unused weights are not bundled).
+ * Native: registers exactly the font files `Type` names (deep imports, not the package barrel,
+ * so unused weights are not bundled). `satisfies` fails the build if a Type family is missing
+ * here or an unused one is added.
  * Web uses self-hosted @font-face rules instead — see `use-app-fonts.web.ts`.
  */
 import { Fredoka_500Medium } from '@expo-google-fonts/fredoka/500Medium';
@@ -20,6 +23,6 @@ export function useAppFonts(): boolean {
     Nunito_400Regular,
     Nunito_600SemiBold,
     Nunito_700Bold,
-  });
+  } satisfies Record<NativeFamily, FontSource>);
   return loaded;
 }

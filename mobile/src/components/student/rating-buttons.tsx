@@ -1,25 +1,23 @@
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Button, ButtonText } from '@/components/ui/button';
-import { Nord, Type } from '@/constants/theme';
+import { type ColorKey, Type } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 export type RatingValue = 'again' | 'hard' | 'good' | 'easy';
 
 /**
- * Fills and label colours for the self-grade buttons. Every pair is >= 4.5:1
- * (Again: white on deep red 6.5; the pastels use dark Nord text, 6.0 to 8.0).
- * The wire value `good` is unchanged, only the label reads "Average".
+ * Icon, label and fill/label tokens for the self-grade buttons (palette `rating*`; every pair is
+ * >= 4.5:1, checked in theme-contrast.test.ts). The wire value `good` is unchanged, only the label
+ * reads "Average".
  */
-const RATINGS: Record<RatingValue, { emoji: string; label: string; bg: string; fg: string }> = {
-  again: { emoji: '🔁', label: 'Again', bg: '#9C3F48', fg: '#FFFFFF' },
-  hard: { emoji: '😅', label: 'Hard', bg: Nord.nord13, fg: Nord.nord0 },
-  good: { emoji: '👌', label: 'Average', bg: Nord.nord14, fg: Nord.nord0 },
-  easy: { emoji: '⚡', label: 'Easy', bg: Nord.nord7, fg: Nord.nord0 },
+const RATINGS: Record<RatingValue, { icon: keyof typeof Ionicons.glyphMap; label: string; bg: ColorKey; fg: ColorKey }> = {
+  again: { icon: 'refresh', label: 'Again', bg: 'ratingAgain', fg: 'onRatingAgain' },
+  hard: { icon: 'barbell-outline', label: 'Hard', bg: 'ratingHard', fg: 'onRatingHard' },
+  good: { icon: 'thumbs-up-outline', label: 'Average', bg: 'ratingGood', fg: 'onRatingGood' },
+  easy: { icon: 'checkmark-done', label: 'Easy', bg: 'ratingEasy', fg: 'onRatingEasy' },
 };
-
-/** "Show Answer" fill and label (5.5:1). */
-export const SHOW_ANSWER_BG = '#C4A1BE';
-export const SHOW_ANSWER_FG = Nord.nord0;
 
 interface Props {
   values: readonly RatingValue[];
@@ -31,22 +29,24 @@ interface Props {
 
 /** Again / (Hard) / Average / Easy buttons shared by the daily feed and deck review. */
 export function RatingButtons({ values, busy = false, pending = null, onPick }: Props) {
+  const theme = useTheme();
   const { width } = useWindowDimensions();
   // Four labels do not fit in one row on a narrow phone: use a 2x2 grid there.
   const grid = values.length > 3 && width < 560;
-  // On the narrowest phones the emoji sits above the label so every label stays on one line.
+  // On the narrowest phones the icon sits above the label so every label stays on one line.
   const stacked = width < 360;
   return (
     <View style={styles.row}>
       {values.map((value) => {
         const r = RATINGS[value];
+        const fg = theme[r.fg];
         const loading = busy && pending === value;
         return (
           <Button
             key={value}
             variant="default"
-            className={`min-h-11 rounded-2xl ${stacked ? 'flex-col gap-0 px-1 py-1.5' : ''} ${busy && !loading ? 'opacity-40' : ''}`}
-            style={[{ backgroundColor: r.bg }, grid ? styles.cell : styles.flex]}
+            className={`min-h-11 rounded-2xl ${stacked ? 'flex-col gap-0 px-1 py-1.5' : 'gap-1.5'} ${busy && !loading ? 'opacity-40' : ''}`}
+            style={[{ backgroundColor: theme[r.bg] }, grid ? styles.cell : styles.flex]}
             onPress={() => onPick(value)}
             disabled={busy}
             accessibilityRole="button"
@@ -54,12 +54,12 @@ export function RatingButtons({ values, busy = false, pending = null, onPick }: 
             accessibilityState={{ disabled: busy, busy: loading }}
           >
             {loading ? (
-              <ActivityIndicator size="small" color={r.fg} />
+              <ActivityIndicator size="small" color={fg} />
             ) : (
               <>
-                {stacked ? <ButtonText style={{ color: r.fg, fontSize: 16, lineHeight: 20 }}>{r.emoji}</ButtonText> : null}
-                <ButtonText numberOfLines={1} style={{ ...Type.bodyBold, color: r.fg }}>
-                  {stacked ? r.label : `${r.emoji} ${r.label}`}
+                <Ionicons name={r.icon} size={stacked ? 18 : 16} color={fg} accessible={false} />
+                <ButtonText numberOfLines={1} style={{ ...Type.bodyBold, color: fg }}>
+                  {r.label}
                 </ButtonText>
               </>
             )}

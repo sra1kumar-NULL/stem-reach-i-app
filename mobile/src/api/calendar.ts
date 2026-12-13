@@ -2,6 +2,7 @@ import type {
   ActivationRangeResponse,
   CalendarDayResponse,
   CalendarMonthResponse,
+  DayQuestionsResponse,
   PlanActivationsRequest,
 } from '@stemreach/core';
 
@@ -13,6 +14,10 @@ export const getCalendarMonth = (month: string) =>
 
 export const getCalendarDay = (date: string) =>
   apiFetch<CalendarDayResponse>(`/api/calendar/day?date=${encodeURIComponent(date)}`);
+
+/** Teacher, read-only: per activated topic, the questions students can be served now (capped per topic). */
+export const getDayQuestions = (date: string) =>
+  apiFetch<DayQuestionsResponse>(`/api/calendar/day/questions?date=${encodeURIComponent(date)}`);
 
 /** Max 62 days per call (server-enforced). */
 export const getActivationRange = (from: string, to: string) =>

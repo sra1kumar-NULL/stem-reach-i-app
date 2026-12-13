@@ -19,12 +19,40 @@ teacher experiences.
 - Every async call needs all four: loading, empty, error, and success. "No revision today yet" is a
   real state, not an error.
 - Effects that fetch must handle unmount and out-of-order responses.
-- Animate with the existing spring/reanimated approach. Respect `prefers-reduced-motion` where the
-  platform exposes it.
-- The UI is deliberately bright, rounded, and kid-friendly — Nord palette, Fredoka headings, Nunito
-  body. Match it. A new screen that looks like a different product is a defect.
+- Motion: React Native `Animated` with `useNativeDriver: true` (transform and opacity only), always
+  through `useReducedMotion()` (`hooks/use-reduced-motion.ts`). With reduced motion every change is
+  instant and there is no confetti. No flashing, no autoplaying sound.
+- The audience is students aged 15–16. The UI is bright and rounded, not childish — Nord palette,
+  Fredoka headings, Nunito body, Ionicons. No mascots, and no emoji in UI chrome (labels, buttons,
+  badges, empty states); question content may contain emoji. A new screen that looks like a
+  different product is a defect.
 - Keep client-side logic to presentation. Scoring, streak rules, and feed composition are the API's
   job; duplicating them in the app guarantees the two drift apart.
+
+## Design tokens (ADR-0005)
+
+`docs/ADR/0005-mobile-design-tokens.md` is the rule; tests enforce it.
+
+- **No colour literals** in `src/app` or `src/components`: no hex, `rgb()`/`rgba()`, `white`/`black`,
+  `text-white`/`bg-white`/`text-black`, and no raw `Nord.*`. Every colour is a token in
+  `constants/palette.ts` (`Colors.light/dark`) mirrored per `@variant` in `global.css` (parity is
+  tested both ways); read it with `useTheme()` or a uniwind class. A new colour is added to both.
+- **`onPrimary`**: `primary` flips polarity per mode (light fill with a dark label in dark mode). Every
+  label, icon and spinner on a primary fill uses `theme.onPrimary` / `text-primary-foreground`, never
+  a fixed light colour. Same for `reveal`/`onReveal` and `ok`/`onOk`. `onAccent()` is only for fills
+  that do not follow the theme.
+- **`hairline` vs `border`**: `border`/`input` mark controls (inputs, outline buttons, unchecked
+  boxes) and keep >= 3:1 against adjacent surfaces. `hairline` is the decorative edge of
+  non-interactive containers and is never the only boundary of a control.
+- **Surfaces**: page (`background`) -> card (`backgroundElement`) -> raised (`backgroundSelected`).
+  Something inside a card uses raised, not card.
+- **Weight only via `Type.*`** (`constants/typography.ts`): native names one file per weight (Nunito
+  400/600/700, Fredoka 500/600/700) with a matching `fontWeight`. No bare `fontFamily`, no
+  `fontWeight` literal, no `font-extrabold`/800. A new weight is registered in `use-app-fonts.ts`
+  and `public/fonts/fonts.css` together.
+- Colour is never the only signal; subject colour never on answer options; correct/wrong colour never
+  on navigation; missed is neutral, never red.
+- Guard allowlists (`lib/__tests__/*`) name file and reason and fail when stale: they only shrink.
 
 ## TypeScript
 
@@ -37,8 +65,8 @@ teacher experiences.
 
 ## Accessibility
 
-This app is used by students in real classrooms, including children with disabilities and users on
-older or cheaper devices. Treat accessibility as a requirement, not a polish pass.
+This app is used by students aged 15–16 in real classrooms, including students with disabilities
+and users on older or cheaper devices. Treat accessibility as a requirement, not a polish pass.
 
 - **Labels** — every interactive element has an `accessibilityLabel` that a teacher would read
   aloud, not a raw id or an emoji alone. Decorative images get `accessibilityElementsHidden` or
@@ -52,10 +80,11 @@ older or cheaper devices. Treat accessibility as a requirement, not a polish pas
 - **Touch targets** — at least 44×44pt. Check the small chips, the close buttons, and the pager dots.
 - **Text scaling** — respect OS font scaling; no fixed heights that clip at larger sizes. Verify the
   layout does not break at the largest accessibility sizes.
-- **Contrast** — Nord's palette is good, but check text on `snowStorm` and `polarNight` surfaces
-  against WCAG AA (4.5:1 for body text).
+- **Contrast** — WCAG AA in both modes: 4.5:1 for text, 3:1 for icons, rings, state fills and control
+  borders. New token pairs go into `lib/__tests__/theme-contrast.test.ts`.
 - **Focus order** — logical left-to-right, top-to-bottom, and never trapped. Back must go back.
-- **Motion and sound** — no flashing, no autoplaying sound, nothing startling for young users.
+- **Motion and sound** — no flashing, no autoplaying sound, nothing startling; honour the OS
+  "remove animations" setting through `useReducedMotion()`.
 - **Not colour-only** — correct/incorrect feedback must carry an icon or text, since colour-blind
   students must also see the result.
 

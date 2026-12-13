@@ -217,7 +217,7 @@ export function normalizeRow(raw: Raw, opts: ParseOptions = {}): { row?: ImportR
   }
 
   if (!text) errors.push('text is required');
-  else if (text.length > 500) errors.push(`text is ${text.length} characters (max 500)`);
+  else if (text.length > LIMITS.text) errors.push(`text is ${text.length} characters (max ${LIMITS.text})`);
   if (!explanation) errors.push('explanation is required');
   else if (explanation.length > LIMITS.explanation) errors.push(`explanation is ${explanation.length} characters (max ${LIMITS.explanation})`);
 
@@ -226,8 +226,8 @@ export function normalizeRow(raw: Raw, opts: ParseOptions = {}): { row?: ImportR
     if (!options || options.length !== 4 || options.some((o) => o === '')) {
       errors.push('an mcq needs exactly 4 non-empty options');
     } else {
-      const long = options.findIndex((o) => o.length > 200);
-      if (long >= 0) errors.push(`option ${long + 1} is longer than 200 characters`);
+      const long = options.findIndex((o) => o.length > LIMITS.option);
+      if (long >= 0) errors.push(`option ${long + 1} is longer than ${LIMITS.option} characters`);
     }
     if (!hasCorrect) errors.push('correct is required for an mcq (1-4 or A-D)');
     else {

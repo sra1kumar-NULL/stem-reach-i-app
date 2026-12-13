@@ -6,10 +6,11 @@ import { AuthField, AuthShell } from '@/components/auth-shell';
 import { Box } from '@/components/ui/box';
 import { Button, ButtonText } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { Fonts, Nord } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { cooldownRemaining, isValidEmail } from '@/lib/auth-links';
 import { EMAIL_RESET_ENABLED } from '@/lib/features';
 import { useAuth } from '@/state/auth';
+import { useTheme } from '@/hooks/use-theme';
 
 const TEACHER_STEPS = [
   'Tell your teacher you forgot your password.',
@@ -36,23 +37,23 @@ export default function ForgotPasswordScreen() {
       icon="help-buoy"
     >
       <Box className="gap-2">
-        <Text className="text-foreground font-bold" style={{ fontFamily: Fonts.sans }}>
+        <Text className="text-foreground" style={Type.bodyBold}>
           Students
         </Text>
         {TEACHER_STEPS.map((step, i) => (
           <Box key={step} className="flex-row gap-2">
-            <Text className="text-primary-text font-bold" style={{ fontFamily: Fonts.sans }}>
+            <Text className="text-primary-text" style={Type.bodyBold}>
               {i + 1}.
             </Text>
-            <Text className="flex-1 text-muted-foreground" style={{ fontFamily: Fonts.sans }}>
+            <Text className="flex-1 text-muted-foreground" style={Type.body}>
               {step}
             </Text>
           </Box>
         ))}
-        <Text className="mt-2 text-foreground font-bold" style={{ fontFamily: Fonts.sans }}>
+        <Text className="mt-2 text-foreground" style={Type.bodyBold}>
           Teachers
         </Text>
-        <Text className="text-muted-foreground" style={{ fontFamily: Fonts.sans }}>
+        <Text className="text-muted-foreground" style={Type.body}>
           Ask your school admin to reset your password.
         </Text>
       </Box>
@@ -60,7 +61,7 @@ export default function ForgotPasswordScreen() {
       {EMAIL_RESET_ENABLED ? <EmailResetForm /> : null}
 
       <Button variant="default" size="lg" className="rounded-xl mt-1" onPress={goLogin} accessibilityLabel="Back to sign in">
-        <ButtonText style={{ fontFamily: Fonts.sans }}>Back to sign in</ButtonText>
+        <ButtonText style={Type.bodyBold}>Back to sign in</ButtonText>
       </Button>
     </AuthShell>
   );
@@ -68,6 +69,7 @@ export default function ForgotPasswordScreen() {
 
 /** Email-a-link form (only rendered when email reset is switched on). The success copy is identical for known and unknown addresses. */
 function EmailResetForm() {
+  const theme = useTheme();
   const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
@@ -106,7 +108,7 @@ function EmailResetForm() {
 
   return (
     <Box className="gap-3 border-t border-border pt-3">
-      <Text className="text-foreground font-bold" style={{ fontFamily: Fonts.sans }}>
+      <Text className="text-foreground" style={Type.bodyBold}>
         Or reset by email
       </Text>
       <AuthField
@@ -122,12 +124,12 @@ function EmailResetForm() {
       />
 
       {error && (
-        <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={{ fontFamily: Fonts.sans }}>
+        <Text accessibilityRole="alert" className="text-center text-danger-text text-sm" style={Type.body}>
           {error}
         </Text>
       )}
       {sent && !error && (
-        <Text accessibilityRole="alert" className="text-center text-success-text text-sm" style={{ fontFamily: Fonts.sans }}>
+        <Text accessibilityRole="alert" className="text-center text-success-text text-sm" style={Type.body}>
           If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.
         </Text>
       )}
@@ -141,9 +143,9 @@ function EmailResetForm() {
         accessibilityState={{ disabled: busy || wait > 0, busy }}
       >
         {busy ? (
-          <ActivityIndicator color={Nord.nord6} />
+          <ActivityIndicator color={theme.onPrimary} />
         ) : (
-          <ButtonText style={{ fontFamily: Fonts.sans }}>
+          <ButtonText style={Type.bodyBold}>
             {wait > 0 ? `Send again in ${wait}s` : sent ? 'Send again' : 'Send reset link'}
           </ButtonText>
         )}

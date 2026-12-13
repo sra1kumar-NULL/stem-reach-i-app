@@ -8,7 +8,7 @@ import { Box } from '@/components/ui/box';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
-import { Fonts, Type } from '@/constants/theme';
+import { Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 interface Props {
@@ -29,11 +29,11 @@ export function AuthShell({ title, subtitle, icon = 'lock-closed', children }: P
             <Box className="items-center mb-1" accessible={false} importantForAccessibility="no-hide-descendants">
               <Ionicons name={icon} size={48} color={theme.textSecondary} />
             </Box>
-            <Heading accessibilityRole="header" className="text-center text-3xl" style={{ fontFamily: Fonts.rounded }}>
+            <Heading accessibilityRole="header" className="text-center text-3xl" style={Type.headingBold}>
               {title}
             </Heading>
             {subtitle ? (
-              <Text className="text-center text-muted-foreground" style={{ fontFamily: Fonts.sans }}>
+              <Text className="text-center text-muted-foreground" style={Type.body}>
                 {subtitle}
               </Text>
             ) : null}
@@ -83,7 +83,7 @@ export function AuthField({ label, password = false, hint, accessibilityLabel, .
           autoCapitalize={rest.autoCapitalize ?? 'none'}
           autoCorrect={rest.autoCorrect ?? false}
           className="px-4 py-3 text-base"
-          style={{ color: theme.text, fontFamily: Fonts.sans }}
+          style={{ color: theme.text, ...Type.body }}
         />
         {password ? (
           <Pressable

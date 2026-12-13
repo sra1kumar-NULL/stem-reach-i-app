@@ -33,6 +33,37 @@ export function participationRows(report: {
   ];
 }
 
+/** Today's class split for the teacher-home overview bar (D6): finished, started, not started. */
+export interface ParticipationSplit {
+  done: number;
+  started: number;
+  notYet: number;
+  total: number;
+}
+
+/**
+ * From the participation report. The parts always add up to `total`: if the lists name more
+ * students than `total_students` (one added mid-day) the total grows; students in neither list
+ * have not started.
+ */
+export function participationSplit(report: { total_students: number; done: { completed: boolean }[]; pending: unknown[] }): ParticipationSplit {
+  const done = report.done.filter((s) => s.completed).length;
+  const started = report.done.length - done;
+  const total = Math.max(report.total_students, report.done.length + report.pending.length);
+  return { done, started, notYet: total - report.done.length, total };
+}
+
+/** "18 of 32 students done today". */
+export function overviewLine(s: ParticipationSplit): string {
+  if (s.total === 0) return 'No students yet';
+  return `${s.done} of ${s.total} ${s.total === 1 ? 'student' : 'students'} done today`;
+}
+
+/** The bar's spoken label: every part in words. */
+export function overviewA11y(s: ParticipationSplit): string {
+  return `${overviewLine(s)}, ${s.started} started, ${s.notYet} not yet`;
+}
+
 /** "Revised 8/15" for a started student; `total` is the day's live question count when known. */
 export function revisedLabel(row: ParticipationRow, total: number | null): string {
   if (!row.done) return 'Not started yet';

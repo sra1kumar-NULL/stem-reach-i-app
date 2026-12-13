@@ -213,10 +213,30 @@ export function groupBySections(proposals: CopyProposal[]): { section_ids: strin
   return [...groups.values()];
 }
 
-/** Participation 0..1 → 0.18..0.8 tint strength (floor keeps low values visible). */
-export function tintFromPct(pct: number | null | undefined): number | undefined {
-  if (pct == null) return undefined;
-  return 0.18 + 0.62 * Math.min(1, Math.max(0, pct));
+/** Teacher calendar participation as a stepped `ok` tint (D5a): under a third, under two thirds, the rest. */
+export type ParticipationStep = 1 | 2 | 3;
+
+export interface ParticipationTint {
+  /** Strength of the `ok` tint over the page (1 = the solid fill). */
+  alpha: number;
+  /** Solid `ok` fill: the day number switches to `onOk`. */
+  filled: boolean;
+  /** Legend text. */
+  label: string;
+}
+
+/** One table for the cells and the legend; theme-contrast.test.ts checks the day number on each step per mode. */
+export const PARTICIPATION_STEPS: Record<ParticipationStep, ParticipationTint> = {
+  1: { alpha: 0.16, filled: false, label: 'Under a third took part' },
+  2: { alpha: 0.36, filled: false, label: 'Up to two thirds' },
+  3: { alpha: 1, filled: true, label: 'Two thirds or more' },
+};
+
+/** Participation 0..1 → its step; no data, or nobody taking part, gets no tint. */
+export function participationStep(pct: number | null | undefined): ParticipationStep | undefined {
+  if (pct == null || !(pct > 0)) return undefined;
+  if (pct < 1 / 3) return 1;
+  return pct < 2 / 3 ? 2 : 3;
 }
 
 /** "27 Sep - 3 Oct" for the day range copy-last-week reads from. */
@@ -229,6 +249,41 @@ export function formatRangeShort(from: string, to: string): string {
 export function partialCopyMessage(copied: string[], failed: string[], fmt: (d: string) => string = (d) => d): string {
   const list = (ds: string[]) => ds.map(fmt).join(', ');
   return `Copied ${list(copied)}. Could not copy ${list(failed)} - try again for those days.`;
+}
+
+// ── Day states (student calendar, MonthGrid) ────────────────────────────────
+
+/** The states `dayStatus` (lib/practice.ts) returns; kept here so this file stays import-free. */
+export type DayState = 'done' | 'pending' | 'missed' | 'empty';
+
+export interface DayStateVisual {
+  state: DayState;
+  /** done = filled, pending = ring, missed = dashed outline, empty = nothing. */
+  shape: 'filled' | 'ring' | 'dashed' | 'none';
+  /** Ionicons badge: a clock on pending, a minus on missed (dashed borders can render solid on some Androids). */
+  badge: 'time' | 'remove' | null;
+  /** Legend text and part of the cell's spoken label. */
+  label: string;
+  /** Status token (palette `Status`); missed is neutral, never red. */
+  tone: 'ok' | 'pending' | 'missed' | null;
+}
+
+/** One table for the cells and the legend, so the two can never disagree. */
+export const DAY_STATE_VISUALS: Record<DayState, DayStateVisual> = {
+  done: { state: 'done', shape: 'filled', badge: null, label: 'Done', tone: 'ok' },
+  pending: { state: 'pending', shape: 'ring', badge: 'time', label: 'Pending', tone: 'pending' },
+  missed: { state: 'missed', shape: 'dashed', badge: 'remove', label: 'Missed', tone: 'missed' },
+  empty: { state: 'empty', shape: 'none', badge: null, label: 'Nothing to answer', tone: null },
+};
+
+/** Legend order. */
+export const DAY_STATE_LEGEND: readonly DayState[] = ['done', 'pending', 'missed'];
+
+/** Visual for a day state; an unknown state (a newer API) or junk renders as an empty day. */
+export function dayStateVisual(status: unknown): DayStateVisual {
+  return typeof status === 'string' && Object.hasOwn(DAY_STATE_VISUALS, status)
+    ? DAY_STATE_VISUALS[status as DayState]
+    : DAY_STATE_VISUALS.empty;
 }
 
 /** A cached value is fresh while younger than `ttlMs`. */

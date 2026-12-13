@@ -6,7 +6,7 @@ Nothing here ever contacts your Supabase project.
 
 | Suite | Covers |
 |---|---|
-| `student.mjs` | forgot-password screen, first-run tour, free navigation, grading, past questions (missed day practice), profile (tour, name edit, language filter, password change), per-account decks |
+| `student.mjs` | forgot-password screen, first-run tour, free navigation, grading, Finish for today, Calendar (pending and missed days, late answer on a past day, missed-day practice, practice refused for a pending question), profile (tour, name edit, language filter, password change), per-account decks |
 | `teacher-a.mjs` | tabs, draft + Kannada questions, student visibility, edit, history/restore, archive, delete rules, in-use lock |
 | `teacher-b.mjs` | chapters/topics, bulk import (dry run + commit), export, calendar, plan ahead |
 | `teacher-c.mjs` | student roster, teacher-set password, forced change at next sign-in, invite-code signup, teacher profile |
@@ -41,6 +41,7 @@ node student.mjs && node teacher-a.mjs && node teacher-b.mjs && node teacher-c.m
 ```
 
 Between full runs restart `mock-gotrue.mjs` (it resets passwords) and clear test rows
-(`./stack.sh reset` does both).
+(`./stack.sh reset` does both, and rebuilds the date fixtures: today's set, a missed day at -10 and a
+pending day at -2, so a stack started on an earlier day still matches).
 `teacher-c.mjs` checks that a temporary password never reaches the API log: run the API with its output teed to `e2e/api.log`
 (or set `API_LOG` to its path; `stack.sh` writes it to `/tmp/stem-e2e/api.log`, which is the default).

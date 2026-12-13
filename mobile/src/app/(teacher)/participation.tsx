@@ -6,14 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError, getActivations } from '@/api/client';
 import { getParticipation } from '@/api/reports';
-import { BackButton } from '@/components/back-button';
+import { PushedHeader } from '@/components/headers';
 import { ErrorState } from '@/components/error-state';
 import { Avatar, AvatarFallbackText } from '@/components/ui/avatar';
 import { Box } from '@/components/ui/box';
-import { Heading } from '@/components/ui/heading';
 import { Text as UIText } from '@/components/ui/text';
 import { Accents, onAccent, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { isIsoDate } from '@/lib/day-questions';
 import { toFriendlyError } from '@/lib/friendly-error';
 import type { ParticipationReport } from '@stemreach/core';
 import { initials } from '@/lib/profile';
@@ -34,7 +34,7 @@ export default function ParticipationScreen() {
   const router = useRouter();
   // Optional `?date=YYYY-MM-DD` (from the Calendar day panel); absent = the school's today.
   const params = useLocalSearchParams<{ date?: string }>();
-  const date = typeof params.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : undefined;
+  const date = isIsoDate(params.date) ? params.date : undefined;
 
   const load = useCallback(
     (refreshing = false) => {
@@ -73,20 +73,20 @@ export default function ParticipationScreen() {
   return (
     <Box className="flex-1 bg-background">
       <SafeAreaView style={styles.safe}>
-        <View style={styles.headerRow}>
-          <BackButton fallback="/(teacher)" />
-          <Heading className="text-2xl" style={Type.heading} accessibilityRole="header">
-            Participation
-          </Heading>
-        </View>
-        {date ? (
-          <UIText className="text-sm text-muted-foreground" style={Type.body}>
-            {formatLongDate(date)}
-          </UIText>
-        ) : null}
+        <PushedHeader
+          title="Participation"
+          fallback="/(teacher)"
+          subtitle={
+            date ? (
+              <UIText className="text-sm text-muted-foreground" style={Type.body}>
+                {formatLongDate(date)}
+              </UIText>
+            ) : null
+          }
+        />
 
         {loading ? (
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         ) : error ? (
           <ErrorState message={error} onRetry={() => load()} />
         ) : noActivation ? (
@@ -103,7 +103,7 @@ export default function ParticipationScreen() {
           <FlatList
             data={rows}
             keyExtractor={(r) => r.id}
-            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={Accents.primary} />}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} tintColor={theme.primary} />}
             renderItem={({ item }) => {
               // Pending = outlined chip in secondary text colour (>= 4.5:1 on the card in both themes).
               const chipBg = !item.done ? 'transparent' : item.completed ? Accents.success : Accents.warn;
@@ -117,7 +117,7 @@ export default function ParticipationScreen() {
                   accessibilityLabel={`${item.name}, ${statusLabel}, ${revisedText}`}
                 >
                   <Avatar accessible={false} className="rounded-full" style={[styles.avatar, { backgroundColor: avatarColor(item.id) }]}>
-                    <AvatarFallbackText className="font-extrabold" style={[styles.avatarText, { color: AVATAR_FG }]}>
+                    <AvatarFallbackText style={[styles.avatarText, { color: AVATAR_FG }]}>
                       {initials(item.name)}
                     </AvatarFallbackText>
                   </Avatar>
@@ -162,11 +162,10 @@ export default function ParticipationScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, padding: 16, gap: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   statsRow: { flexDirection: 'row', gap: 10, marginVertical: 12 },
-  statValue: { fontSize: 22, fontWeight: '800' },
+  statValue: { ...Type.headingBold, fontSize: 22 },
   avatar: {},
-  avatarText: { fontSize: 15 },
+  avatarText: { ...Type.bodyBold, fontSize: 15 },
   statusChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  statusText: { fontWeight: '800', fontSize: 13 },
+  statusText: { ...Type.bodyBold, fontSize: 13 },
 });

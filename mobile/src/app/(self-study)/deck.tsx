@@ -23,7 +23,7 @@ import { Button, ButtonText } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Input, InputField } from '@/components/ui/input';
 import { Text as UIText } from '@/components/ui/text';
-import { Accents, Fonts, Nord, onAccent, Type } from '@/constants/theme';
+import { Accents, Scrims, Type } from '@/constants/theme';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useSelfStudyOwner } from '@/hooks/use-self-study-owner';
@@ -32,8 +32,6 @@ import { getSelfStudyDb, newLocalId, normalizeDeckId, type LocalCard, type Local
 import { SQL } from '@/lib/self-study-owner';
 import { isLearned, localDateString } from '@/lib/sm2';
 
-/** Nord Polar Night scrim (nord0 @ 60%) — reads the same in light and dark (confirm-sheet idiom). */
-const SCRIM = `${Nord.nord0}99`;
 
 /** Editor target: a new card, an existing card, or the deck's own title/description. */
 type Editing = { mode: 'add' } | { mode: 'edit'; card: LocalCard } | { mode: 'deck' };
@@ -201,7 +199,7 @@ export default function DeckScreen() {
       <Box className="flex-1 bg-background">
         <SafeAreaView style={styles.safe}>
           {header}
-          <ActivityIndicator size="large" color={Accents.primary} style={{ marginTop: 40 }} />
+          <ActivityIndicator size="large" color={theme.primary} style={{ marginTop: 40 }} />
         </SafeAreaView>
       </Box>
     );
@@ -353,7 +351,7 @@ export default function DeckScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Rename or describe this deck"
               >
-                <Ionicons name="create-outline" size={16} color={Accents.primary} />
+                <Ionicons name="create-outline" size={16} color={theme.primary} />
                 <ButtonText className="text-primary-text" style={Type.bodyBold}>
                   Edit deck
                 </ButtonText>
@@ -384,7 +382,7 @@ export default function DeckScreen() {
         >
           <View style={styles.modalRoot}>
             <Pressable
-              style={[styles.scrim, { backgroundColor: SCRIM }]}
+              style={[styles.scrim, { backgroundColor: Scrims.base }]}
               onPress={closeEditor}
               accessibilityRole="button"
               accessibilityLabel="Close"
@@ -403,7 +401,7 @@ export default function DeckScreen() {
                     placeholderTextColor={theme.textSecondary}
                     multiline
                     className="px-4 py-3 text-base"
-                    style={{ color: theme.text, fontFamily: Fonts.sans, minHeight: 64, textAlignVertical: 'top' }}
+                    style={{ color: theme.text, ...Type.body, minHeight: 64, textAlignVertical: 'top' }}
                     accessibilityLabel={editing?.mode === 'deck' ? 'Deck title' : 'Card front'}
                   />
                 </Input>
@@ -416,7 +414,7 @@ export default function DeckScreen() {
                     placeholderTextColor={theme.textSecondary}
                     multiline
                     className="px-4 py-3 text-base"
-                    style={{ color: theme.text, fontFamily: Fonts.sans, minHeight: 80, textAlignVertical: 'top' }}
+                    style={{ color: theme.text, ...Type.body, minHeight: 80, textAlignVertical: 'top' }}
                     accessibilityLabel={editing?.mode === 'deck' ? 'Deck description, optional' : 'Card back'}
                   />
                 </Input>
@@ -453,7 +451,7 @@ export default function DeckScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ disabled: !canSave }}
                   >
-                    {saving ? <ActivityIndicator color={onAccent(Accents.primary)} /> : null}
+                    {saving ? <ActivityIndicator color={theme.onPrimary} /> : null}
                     <ButtonText style={Type.bodyBold}>{editing?.mode === 'add' ? 'Add' : 'Save'}</ButtonText>
                   </Button>
                 </View>

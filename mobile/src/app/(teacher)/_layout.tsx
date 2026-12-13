@@ -3,7 +3,7 @@ import { Redirect, Tabs, useSegments } from 'expo-router';
 import { Platform, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Accents, Fonts } from '@/constants/theme';
+import { Accents, Type } from '@/constants/theme';
 import { useRouteGuard } from '@/hooks/use-route-guard';
 import { useTheme } from '@/hooks/use-theme';
 import { LoadingScreen } from '@/components/ui/loading-screen';
@@ -17,7 +17,7 @@ function icon(active: IconName, idle: IconName) {
 }
 
 /** Routes that live in the teacher area but are reached from buttons, not the tab bar. */
-const HIDDEN = ['participation', 'students', 'catalog', 'import'] as const;
+const HIDDEN = ['participation', 'students', 'catalog', 'import', 'day-questions'] as const;
 
 export default function TeacherLayout() {
   const theme = useTheme();
@@ -39,7 +39,7 @@ export default function TeacherLayout() {
         tabBarActiveTintColor: theme.primaryText,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarHideOnKeyboard: true,
-        tabBarLabelStyle: { fontFamily: Fonts.sans, fontWeight: '700', fontSize: 11 },
+        tabBarLabelStyle: { ...Type.bodyBold, fontSize: 11 },
         tabBarItemStyle: { minHeight: 44, paddingVertical: 2 },
         tabBarStyle: {
           backgroundColor: theme.background,
